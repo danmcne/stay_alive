@@ -132,6 +132,19 @@ def main():
     print(f"   in water: limbs fail {hrs(f_water.get('limbs_fail'))}; in wind: {hrs(f_air.get('limbs_fail'))} "
           f"{'ok' if f_ok else 'FAIL'}")
 
+    print("\nStarting conditions in the same harsh air (reported; game hours at heat clock 0.21)")
+    dress = LUA.eval(f"function(src) return assert(loadstring(src))() end")(
+        (body.MOD.parent / "sa_start" / "clothing.lua").read_text())
+    print("   condition     clo   wet   wind      limbs fail             blackout")
+    for key in ("prepared", "partly", "unprepared"):
+        d = dress[key]
+        for wet in (0.0, 1.0):
+            for v in (0.5, 5.0):
+                f, _ = times(dict(base, clo_core=d["core"], clo_limbs=d["limbs"], wet=wet, v=v))
+                cells = [f"{hrs(f.get(k)):>12}" + (f" ({f[k] / 60 / 0.21:4.0f} g)" if k in f else " " * 9)
+                         for k in ("limbs_fail", "blackout")]
+                print(f"   {key:<12} {d['clo']:4.2f}  {'wet' if wet else 'dry'}  {v:>3} m/s  {'  '.join(cells)}")
+
     print("\nWater loss at rest, 20 C, 50% humidity, 0.6 clo (reported)")
     _, rows = body.simulate(LUA, M, {"tdb": 20, "tr": 20, "v": 0.2, "rh": 50, "met": 1.0, "clo": 0.6}, 120)
     w = rows[-1][1]["water_loss"]

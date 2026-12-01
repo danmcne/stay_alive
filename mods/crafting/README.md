@@ -42,8 +42,11 @@ be used twice: `default:wood, group:wood`.
 		* `output` - the result of the craft, eg: `default:stone 3`.
 		* `items`  - A list of ingredients, eg: `{"stone", "wood 3"}`.
 		* `tools`  - Optional. Items or groups the player must have but keeps,
-		             eg: `{"group:hammer"}` (added for Stay Alive). A tool must not
-		             also be an ingredient.
+		             eg: `{"group:hammer"}` (added for Stay Alive). A tool may also
+		             match an ingredient; then one more than the ingredients is needed.
+		* `after_craft` - Optional. `function(output, taken)` returning the output
+		             stack, to carry state (wear, meta) from the stacks used up
+		             (added for Stay Alive).
 		* `level`  - level of station required.
 		* `always_known` - If true, this recipe will never need to be unlocked.
 

@@ -7,6 +7,20 @@
 
 local modpath = minetest.get_modpath("sa_craft")
 
+sa_craft = {}
+
+-- The place key acts first on the node pointed at, if it has an action of its
+-- own (a fire, bedding, the crafting spot), unless the player sneaks, as the
+-- engine's own place action does (core.item_place). Returns that action's
+-- result, or nothing if there was none.
+function sa_craft.node_action(itemstack, placer, pointed_thing)
+	local under = pointed_thing.under and minetest.get_node(pointed_thing.under)
+	local udef = under and minetest.registered_nodes[under.name]
+	if udef and udef.on_rightclick and not (placer and placer:get_player_control().sneak) then
+		return udef.on_rightclick(pointed_thing.under, under, placer, itemstack, pointed_thing) or itemstack
+	end
+end
+
 -- Crafting spot: where you sit down to make things. Adapted from Exile
 -- (tech/craft_stations.lua, Dokimi, GPLv3; texture CC BY-SA 3.0).
 crafting.register_type("crafting_spot")
@@ -37,6 +51,54 @@ crafting.register_recipe({
 	always_known = true,
 })
 
+-- Grinding spot: a flat place on rock where stone is ground with sand, as
+-- Exile's grinding spot (tech/craft_stations.lua, Dokimi; texture CC BY-SA 3.0):
+-- free, but placed only on rock (stone, a boulder or sandstone).
+crafting.register_type("grinding_spot")
+local GRIND_ON = {["default:sandstone"] = true, ["default:desert_sandstone"] = true,
+	["default:silver_sandstone"] = true}
+minetest.register_node("sa_craft:grinding_spot", {
+	description = "Grinding Spot\n(place it on rock: stone, a boulder or sandstone)",
+	tiles = {"sa_craft_grinding_spot.png"},
+	drawtype = "nodebox",
+	node_box = {type = "fixed", fixed = {-0.5, -0.5, -0.5, 0.5, -0.45, 0.5}},
+	selection_box = {type = "fixed", fixed = {-0.5, -0.5, -0.5, 0.5, -0.25, 0.5}},
+	paramtype = "light",
+	sunlight_propagates = true,
+	use_texture_alpha = "clip",
+	walkable = false,
+	buildable_to = true,
+	floodable = true,
+	stack_max = 1,
+	groups = {dig_immediate = 3, attached_node = 1},
+	drop = "",
+	sounds = default.node_sound_stone_defaults(),
+	on_rightclick = crafting.make_on_rightclick("grinding_spot", 1, {x = 8, y = 3}),
+	on_place = function(itemstack, placer, pointed_thing)
+		local acted = sa_craft.node_action(itemstack, placer, pointed_thing)
+		if acted then
+			return acted
+		end
+		local under = pointed_thing.under and minetest.get_node(pointed_thing.under).name
+		if not under or not (GRIND_ON[under] or minetest.get_item_group(under, "stone") > 0
+				or minetest.get_item_group(under, "boulder") > 0) then
+			if placer then
+				minetest.chat_send_player(placer:get_player_name(),
+					"A grinding spot goes on rock: stone, a boulder or sandstone.")
+			end
+			return itemstack
+		end
+		return minetest.item_place_node(itemstack, placer, pointed_thing)
+	end,
+})
+
+crafting.register_recipe({
+	type = "inv",
+	output = "sa_craft:grinding_spot",
+	items = {},
+	always_known = true,
+})
+
 -- Fibre. Grasses pass the manual's test for cordage: pull it, twist it, tie an
 -- overhand knot in it (FM 21-76, 1992, p. 127). The manuals' first choices
 -- are inner bark and sinew (FM 21-76, p. 127; Canterbury, Bushcraft 101, 2014,
@@ -63,8 +125,8 @@ crafting.register_recipe({
 })
 
 -- Sticks. Breaking leafy twigs off a tree sometimes gives a stick; bush stems
--- and dead shrubs break into sticks. Rates are game choices. A stick digs soft
--- ground faster than the hand (a digging stick).
+-- break into sticks; a dead shrub gives itself (tinder, mods/sa_fire) and a
+-- stick. Rates are game choices.
 for name, def in pairs(minetest.registered_nodes) do
 	local drop = def.drop
 	if (def.groups.leaves or 0) > 0 and type(drop) == "table" and drop.items then
@@ -75,18 +137,133 @@ for name, def in pairs(minetest.registered_nodes) do
 	end
 end
 for _, name in ipairs({"default:bush_stem", "default:acacia_bush_stem", "default:pine_bush_stem"}) do
-	minetest.override_item(name, {drop = "default:stick 2"})
+	local groups = table.copy(minetest.registered_nodes[name].groups)
+	groups.brush = 1  -- what axes cut fast (the hand axe below, the stone axe in edges.lua)
+	minetest.override_item(name, {drop = "default:stick 2", groups = groups})
 end
-minetest.override_item("default:dry_shrub", {drop = "default:stick"})
+
+-- A tool in the hand is a better hand (the user, 2026-11-30). Whatever the bare
+-- hand gathers (soil and gravel, grass and leaves, the stems of bushes, a boulder
+-- prised loose), a tool gathers in 0.8 of the hand's time, and a stick, a raw
+-- material rather than a tool, in 0.9, only just faster. Where a tool has a time
+-- of its own (a digging stick in soil, a knife in grass, an axe in brush) the
+-- faster counts, so a blunt edge is never slower than a hand. What is not a
+-- tool, a water bottle, is a bare hand. Soil's grit wears a tool, some 15 digs
+-- blunting an edge or wearing out a flint blade; the rest costs it nothing.
+-- Rates are game choices.
+local AS_TOOL, AS_STICK, SOIL_USES = 0.8, 0.9, 5
+function sa_craft.better_hand(def, caps)
+	local f = def.type == "tool" and AS_TOOL or AS_STICK
+	caps = table.copy(caps)
+	caps.groupcaps = caps.groupcaps or {}
+	for group, hand in pairs(minetest.registered_items[""].tool_capabilities.groupcaps) do
+		local cap = caps.groupcaps[group]
+			or {times = {}, uses = group == "crumbly" and SOIL_USES or 0, maxlevel = hand.maxlevel}
+		for level, t in pairs(hand.times) do
+			cap.times[level] = math.min(cap.times[level] or math.huge, f * t)
+		end
+		caps.groupcaps[group] = cap
+	end
+	return caps
+end
+minetest.register_on_mods_loaded(function()
+	for name, def in pairs(minetest.registered_items) do
+		if name ~= "" and def.tool_capabilities then
+			minetest.override_item(name, {tool_capabilities = sa_craft.better_hand(def, def.tool_capabilities)})
+		end
+	end
+end)
+minetest.override_item("default:dry_shrub", {drop = {max_items = 2,
+	items = {{items = {"default:dry_shrub"}}, {items = {"default:stick"}}}}})
 
 minetest.override_item("default:stick", {
 	description = "Stick",
-	tool_capabilities = {  -- game choices; the hand digs soil in 0.7 s, gravel in 3 s
+	tool_capabilities = {full_punch_interval = 1.0, max_drop_level = 0, groupcaps = {},
+		damage_groups = {fleshy = 1}},
+})
+
+-- Digging stick: a stick with one end shaved to a point ("shave one end to a
+-- point. If possible, fire-harden the point", FM 3-05.70, 2002, para. 12-18, of
+-- a spear). It digs soil and gravel faster than the hand, which digs soil in
+-- 0.7 s and gravel in 3 s; a plain stick only just faster (above). Times and wear
+-- are game choices.
+minetest.register_tool("sa_craft:digging_stick", {
+	description = "Digging Stick",
+	inventory_image = "sa_craft_digging_stick.png",
+	tool_capabilities = {
 		full_punch_interval = 1.0,
 		max_drop_level = 0,
-		groupcaps = {crumbly = {times = {[2] = 1.6, [3] = 0.45}, uses = 0, maxlevel = 1}},
-		damage_groups = {fleshy = 1},
+		groupcaps = {crumbly = {times = {[2] = 1.2, [3] = 0.35}, uses = 60, maxlevel = 1}},
+		damage_groups = {fleshy = 2},
 	},
+})
+
+crafting.register_recipe({
+	type = "crafting_spot",
+	output = "sa_craft:digging_stick",
+	items = {"default:stick"},
+	tools = {"group:blade"},
+	always_known = true,
+})
+
+-- Lever: a stout stick kept to prise blocks round, which wears, as Exile's lever
+-- (tech/lever.lua; texture Dokimi, CC BY-SA 3.0), with Minetest Game's
+-- screwdriver rotation. Punch turns a block about its axis; the place key tips it
+-- onto another face, after the block's own action (sa_craft.node_action). Two
+-- sticks, as Exile; worn out after 200 turns (game choice). It and the slopes it
+-- turns (mods/sa_world) come last in the crafting list (the user, 2026-11-29:
+-- they matter to play, but are not what the game is about): their recipes are
+-- registered once every mod has loaded, the lever's first.
+minetest.register_tool("sa_craft:lever", {
+	description = "Lever\n(punch turns a block; place key tips it over)",
+	inventory_image = "sa_craft_lever.png",
+	on_use = function(itemstack, user, pointed_thing)
+		return screwdriver.handler(itemstack, user, pointed_thing, screwdriver.ROTATE_FACE, 200)
+	end,
+	on_place = function(itemstack, placer, pointed_thing)
+		return sa_craft.node_action(itemstack, placer, pointed_thing)
+			or screwdriver.handler(itemstack, placer, pointed_thing, screwdriver.ROTATE_AXIS, 200)
+	end,
+})
+
+minetest.register_on_mods_loaded(function()
+	crafting.register_recipe({
+		type = "crafting_spot",
+		output = "sa_craft:lever",
+		items = {"default:stick 2"},
+		always_known = true,
+	})
+end)
+
+
+-- Rock: there is no easy mining (the user, 2026-11-29), but a way out for the
+-- trapped: the axe breaks stone, slowly, some ten blocks blunting it and the
+-- first nicking it (mods/sa_craft/edges.lua; game choices). A knife's point
+-- would snap.
+local axe_caps = table.copy(minetest.registered_items["default:axe_steel"].tool_capabilities)
+axe_caps.groupcaps.cracky = {times = {[3] = 6}, uses = 10, maxlevel = 0}
+minetest.override_item("default:axe_steel", {tool_capabilities = axe_caps})
+
+-- Sticks from a log: split with an axe ("Split the half pieces into quarters and
+-- the quarters into eighths", Hillcourt, Official Boy Scout Handbook, 1986,
+-- p. 85), or with a full-tang knife (group split) driven with a stick as a baton
+-- ("Batoning is a method of cutting and splitting wood; you use a baton, or
+-- stick, to strike the spine of your knife", Canterbury, Bushcraft 101, 2014,
+-- ch. 2). The baton is kept. A folding knife cannot take it. Eight sticks a log:
+-- game choice.
+crafting.register_recipe({
+	type = "crafting_spot",
+	output = "default:stick 8",
+	items = {"group:tree"},
+	tools = {"group:axe"},
+	always_known = true,
+})
+crafting.register_recipe({
+	type = "crafting_spot",
+	output = "default:stick 8",
+	items = {"group:tree"},
+	tools = {"group:split", "default:stick"},
+	always_known = true,
 })
 
 -- Loose stones: rocks that fit the hand, flint nodules, and boulders. Meshes
@@ -94,10 +271,9 @@ minetest.override_item("default:stick", {
 -- CC BY-SA 3.0), textured with Minetest Game's stones.
 local function place_shape(shapes)
 	return function(itemstack, placer, pointed_thing)
-		local under = pointed_thing.under and minetest.get_node(pointed_thing.under)
-		local udef = under and minetest.registered_nodes[under.name]
-		if udef and udef.on_rightclick and not (placer and placer:get_player_control().sneak) then
-			return udef.on_rightclick(pointed_thing.under, under, placer, itemstack, pointed_thing)
+		local acted = sa_craft.node_action(itemstack, placer, pointed_thing)
+		if acted then
+			return acted
 		end
 		local shape = ItemStack(shapes[math.random(#shapes)])
 		local _, placed = minetest.item_place_node(shape, placer, pointed_thing, math.random(0, 3))
@@ -151,11 +327,16 @@ local desert_rock = register_loose("sa_craft:desert_rock", {
 	image = "sa_craft_rock.png^[multiply:#e0a080",
 	groups = rock_groups,
 })
--- Flint lies loose as nodules, as rocks do; picked up, it is Minetest Game's flint.
+-- Flint lies loose as nodules, as rocks do; picked up, it is Minetest Game's
+-- flint, which is a nodule too: a rounded stone (the user, 2026-11-29), not the
+-- knapped point Minetest Game draws, which is the flint blade's (below).
+local FLINT_IMAGE = "sa_craft_rock.png^[multiply:#5a524c"
+minetest.override_item("default:flint", {description = "Flint Nodule", inventory_image = FLINT_IMAGE,
+	wield_image = FLINT_IMAGE})
 local flint = register_loose("sa_craft:flint_nodule", {
 	description = "Flint Nodule",
 	tile = "default_stone.png^[multiply:#5a524c",
-	image = "default_flint.png",
+	image = FLINT_IMAGE,
 	drop = "default:flint",
 	groups = function()
 		return {dig_immediate = 3, attached_node = 1, not_in_creative_inventory = 1}
@@ -191,7 +372,8 @@ register_boulder("sa_craft:boulder", "Boulder", "default_stone.png", "sa_craft:r
 register_boulder("sa_craft:desert_boulder", "Desert Boulder", "default_desert_stone.png",
 	"sa_craft:desert_rock")
 
--- Where they lie. Fill ratios are game choices (Exile's are 0.0005-0.05).
+-- Where they lie. Fill ratios are game choices (Exile's are 0.0005-0.05), halved
+-- (the user, 2026-11-29: too many stones and boulders).
 local function scatter(nodes, place_on, fill_ratio, extra)
 	local deco = {
 		deco_type = "simple",
@@ -215,31 +397,35 @@ local soils = {"default:dirt_with_grass", "default:dirt_with_coniferous_litter",
 	"default:permafrost_with_stones"}
 local beaches = {"default:sand", "default:silver_sand"}
 
-scatter(rock, {"default:gravel"}, 0.03)
-scatter(rock, {"default:stone", "default:permafrost_with_stones"}, 0.01)
-scatter(rock, beaches, 0.005)
-scatter(rock, soils, 0.001)
-scatter(rock, {"default:stone"}, 0.02, {flags = "all_floors", y_max = -10})  -- caves
-scatter(desert_rock, {"default:desert_stone"}, 0.01)
-scatter(desert_rock, {"default:desert_sand"}, 0.003)
-scatter(flint, {"default:gravel"}, 0.006)
-scatter(flint, beaches, 0.001)
-scatter(flint, soils, 0.0002)
-scatter({"sa_craft:boulder"}, {"default:stone", "default:gravel"}, 0.004)
-scatter({"sa_craft:boulder"}, soils, 0.0003)
-scatter({"sa_craft:desert_boulder"}, {"default:desert_stone"}, 0.004)
-scatter({"sa_craft:desert_boulder"}, {"default:desert_sand"}, 0.0005)
+scatter(rock, {"default:gravel"}, 0.015)
+scatter(rock, {"default:stone", "default:permafrost_with_stones"}, 0.005)
+scatter(rock, beaches, 0.0025)
+scatter(rock, soils, 0.0005)
+scatter(rock, {"default:stone"}, 0.01, {flags = "all_floors", y_max = -10})  -- caves
+scatter(desert_rock, {"default:desert_stone"}, 0.005)
+scatter(desert_rock, {"default:desert_sand"}, 0.0015)
+scatter(flint, {"default:gravel"}, 0.003)
+scatter(flint, beaches, 0.0005)
+scatter(flint, soils, 0.0001)
+scatter({"sa_craft:boulder"}, {"default:stone", "default:gravel"}, 0.002)
+scatter({"sa_craft:boulder"}, soils, 0.00015)
+scatter({"sa_craft:desert_boulder"}, {"default:desert_stone"}, 0.002)
+scatter({"sa_craft:desert_boulder"}, {"default:desert_sand"}, 0.00025)
 
 -- Gravel is only gravel: rocks and flint come from where they lie.
 minetest.override_item("default:gravel", {drop = "default:gravel"})
 
--- Flint flake: a sharp-edged piece of stone, struck from flint with a rock.
+-- Flint blade: a sharp-edged piece of stone, struck from flint with a rock.
 -- "Some stones such as chert or flint can have very fine edges" (FM 21-76,
 -- p. 123). The manual's stone knife starts from such a piece, then is shaped
--- with a chipping and a flaking tool and lashed to a hilt (pp. 122-123).
+-- with a chipping and a flaking tool and lashed to a hilt (pp. 122-123); stone
+-- blades serve "for fine cutting and carving work or as knives, scrapers, and
+-- awls" (Plant, Primitive Technology, 2019, "Stone Blades"). Named a flake
+-- until 2026-11-29 (the item keeps its name). Minetest Game's flint image, a
+-- knapped point, is the same as Exile's stone knife (CC BY-SA 3.0).
 minetest.register_tool("sa_craft:flake", {
-	description = "Flint Flake",
-	inventory_image = "sa_craft_flake.png",
+	description = "Flint Blade",
+	inventory_image = "default_flint.png",
 	groups = {blade = 1},
 	tool_capabilities = {  -- game choices; the hand cuts grass in 0.4 s
 		full_punch_interval = 1.0,
@@ -257,4 +443,36 @@ crafting.register_recipe({
 	always_known = true,
 })
 
+-- Hand axe: a hard stone knapped to an edge on both faces with a hammerstone and
+-- held in the hand, not ground (the user, 2026-11-29). "Best used for light
+-- woodcutting tasks rather than large-scale logging ... I often use basalt,
+-- which is common, but flint and obsidian are also good options"; it cuts
+-- "small trees or saplings about 2 inches (5 cm) thick" (Plant, "Hand Axe").
+-- Grey rock stands for basalt; desert rock will not do. It cuts brush, the stems
+-- of bushes, into sticks in about a second, where a bare hand takes three and a
+-- half; it cannot fell a tree. Its edge is not honed: worn out, knap another.
+-- Time and wear are game choices. Texture drawn for Stay Alive from Minetest
+-- Game's stone (CC BY-SA 3.0).
+minetest.register_tool("sa_craft:hand_axe", {
+	description = "Hand Axe",
+	inventory_image = "sa_craft_hand_axe.png",
+	tool_capabilities = {
+		full_punch_interval = 1.0,
+		max_drop_level = 0,
+		groupcaps = {brush = {times = {[1] = 1.0}, uses = 60, maxlevel = 1}},
+		damage_groups = {fleshy = 3},
+	},
+	sound = {breaks = "default_tool_breaks"},
+})
+for _, stone in ipairs({"sa_craft:rock", "default:flint"}) do
+	crafting.register_recipe({
+		type = "crafting_spot",
+		output = "sa_craft:hand_axe",
+		items = {stone},
+		tools = {"group:hammer"},
+		always_known = true,
+	})
+end
+
 dofile(modpath .. "/marks.lua")
+dofile(modpath .. "/edges.lua")

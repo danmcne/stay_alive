@@ -1,0 +1,572 @@
+-- Stay Alive: fire. A fire is built, not struck into the world (ROADMAP, Phase 3):
+-- tinder and kindling are laid as a fire stack, a spark lights only that, and the
+-- fire burns the fuel it is fed. "You need three types of materials to build a
+-- fire--tinder, kindling, and fuel. Tinder is dry material that ignites with little
+-- heat--a spark starts a fire" (FM 21-76, 1992, p. 66).
+--
+-- The burning fire radiates heat: its node carries `_radiant_w`, which
+-- mods/sa_body turns into warmth for anyone nearby. It burns on the heat clock,
+-- as the body cools on it, so that a fire and a night are measured alike.
+
+-- Tinder: "dead grass ... fine wood shavings ... dead evergreen needles" (FM
+-- 3-05.70, 2002, fig. 7-4). Minetest Game's dry grass is dead grass, and its dry
+-- shrub a dead plant; green grass is not tinder. Shavings are carved from a stick
+-- with any blade.
+for _, name in ipairs({"default:dry_grass_1", "default:dry_grass_2", "default:dry_grass_3",
+		"default:dry_grass_4", "default:dry_grass_5", "default:dry_shrub"}) do
+	local groups = table.copy(minetest.registered_nodes[name].groups)
+	groups.tinder = 1
+	minetest.override_item(name, {groups = groups})
+end
+
+minetest.register_craftitem("sa_fire:shavings", {
+	description = "Wood Shavings",
+	inventory_image = "sa_fire_shavings.png",
+	groups = {tinder = 1},
+})
+
+crafting.register_recipe({
+	type = "crafting_spot",
+	output = "sa_fire:shavings",
+	items = {"default:stick"},
+	tools = {"group:blade"},
+	always_known = true,
+})
+
+-- Fuel, kg of dry wood (game choices): a stick is kindling; a trunk block stands
+-- for a length of log.
+local FUEL = {["default:stick"] = 0.2, ["sa_fire:shavings"] = 0.05}
+local function fuel_mass(stack)
+	local name = stack:get_name()
+	if name == "sa_fire:fire_out" then  -- a fire put out, with the wood it kept
+		return stack:get_meta():get_float("fuel")
+	end
+	if FUEL[name] then
+		return FUEL[name]
+	end
+	if minetest.get_item_group(name, "tree") > 0 or minetest.get_item_group(name, "wood") > 0 then
+		return 5
+	end
+	if minetest.get_item_group(name, "leaves") > 0 then
+		return 0.5
+	end
+	if minetest.get_item_group(name, "tinder") > 0 or minetest.get_item_group(name, "flora") > 0 then
+		return 0.05
+	end
+end
+
+-- Wet and dry (the user, 2026-11-29, after Exile). A thing is wet if it lies in
+-- or beside water, or is open to the sky while it rains, and for some game hours
+-- after (DRY_H, game choice). Rain is known at players (sa_body.rain_near); far
+-- from every player things are taken as dry. Wet things do not catch fire, wet
+-- tinder cannot be lit, and a fire put out by rain stays wet for as long.
+local DRY_H = 6
+local function dry_s()  -- DRY_H game hours, in seconds of game time (real seconds)
+	return DRY_H * 3600 / (tonumber(minetest.settings:get("time_speed")) or 72)
+end
+
+local function open_sky(pos)
+	local light = minetest.get_natural_light(vector.offset(pos, 0, 1, 0), 0.5)
+	return light ~= nil and light >= 15
+end
+
+local function rain_on(pos)  -- mm/h of rain falling on pos (not snow)
+	local w = open_sky(pos) and sa_body.rain_near(pos)
+	return w and not w.snow and w.mm_h or 0
+end
+
+local function wet(pos)
+	if minetest.find_node_near(pos, 1, {"group:water"}) then
+		return true
+	end
+	if not open_sky(pos) then
+		return false
+	end
+	local w = sa_body.rain_near(pos)
+	return w ~= nil and (w.mm_h > 0 and not w.snow
+		or w.last ~= nil and minetest.get_gametime() - w.last < dry_s())
+end
+
+-- What you carry stays dry, whatever your clothes (the user, 2026-12-01: when
+-- carried things were as wet as the clothes, no fire could be made after a swim).
+-- A thing is wet by where it is; a fire put out wet stays wet, carried or not.
+local function wet_when_placed(itemstack)
+	return itemstack:get_meta():get_int("wet_until")
+end
+
+-- The fire: a small campfire releasing 15 kW, 30% of it as radiation (game
+-- choices, within the range of small wood fires), from wood at 16 MJ/kg (air-dry
+-- wood is about 15-19 MJ/kg). So it burns 3.4 kg an hour of body time: a fire
+-- stack lasts about a quarter of an hour, a stick some three and a half minutes,
+-- a log an hour and a half, which on the heat clock is most of a game night (about
+-- seven game hours).
+local POWER, RADIANT, WOOD = 15e3, 0.3, 16e6
+local RATE = POWER / WOOD * 3600  -- kg per body hour
+local STEP = 5                    -- seconds between burn steps
+
+local function heat_clock()
+	return tonumber(minetest.settings:get("stay_alive_heat_clock")) or 0.21
+end
+
+local spread, put_out  -- below
+
+-- Rain on an open fire: the water it must boil off costs wood, 0.14 kg an hour
+-- for each mm/h on its square metre (2.26 MJ/kg to boil, against the wood's
+-- 16 MJ/kg); a fire with less than SMALL kg left in rain goes out, wet.
+local SMALL = 0.3
+
+-- Burn `real_seconds` of play from the fire at pos, and let it spread; when the
+-- fuel is gone, it leaves ash on the ground (nothing, if nothing is under it).
+local function burn(pos, real_seconds)
+	local meta = minetest.get_meta(pos)
+	local game_minutes = real_seconds * (tonumber(minetest.settings:get("time_speed")) or 72) / 60
+	local body_h = game_minutes * heat_clock() / 60
+	local rain = rain_on(pos)
+	local fuel = meta:get_float("fuel") - (RATE + 2.26 / 16 * rain) * body_h
+	if fuel <= 0 then
+		local below = minetest.registered_nodes[minetest.get_node(vector.offset(pos, 0, -1, 0)).name]
+		minetest.set_node(pos, {name = (below and below.walkable) and "sa_fire:ash" or "air"})
+		return false
+	end
+	meta:set_float("fuel", fuel)
+	if rain > 0 and fuel < SMALL then
+		put_out(pos, true)
+		return false
+	end
+	return spread(pos, real_seconds)
+end
+
+-- Putting a fire out: "When water is scarce, work sand or dirt into the coals.
+-- Keep stirring soil through the fire until it is out" (Birkby, The Boy Scout
+-- Handbook, 10th ed., 1990, p. 93). Struck with loose earth (Minetest Game's
+-- crumbly nodes: soil, sand, gravel, clay, snow), a fire goes out and keeps its
+-- unburnt wood, to be relit or carried, as in Exile (tech/fires.lua). Nothing
+-- else puts it out; a bare hand is burned. Water that flows onto it drowns it.
+local function smothers(item)
+	return minetest.get_item_group(item, "crumbly") > 0
+end
+
+function put_out(pos, wetted)
+	minetest.swap_node(pos, {name = "sa_fire:fire_out"})  -- keeps the fuel
+	if wetted then
+		minetest.get_meta(pos):set_int("wet_until", minetest.get_gametime() + dry_s())
+	end
+	minetest.get_node_timer(pos):stop()
+	minetest.sound_play("default_cool_lava", {pos = pos, gain = 0.25, max_hear_distance = 16}, true)
+end
+
+minetest.register_node("sa_fire:fire", {
+	description = "Campfire",
+	drawtype = "firelike",
+	tiles = {{
+		name = "fire_basic_flame_animated.png",
+		animation = {type = "vertical_frames", aspect_w = 16, aspect_h = 16, length = 1},
+	}},
+	inventory_image = "fire_basic_flame.png",
+	paramtype = "light",
+	light_source = 13,
+	walkable = false,
+	buildable_to = false,
+	floodable = true,
+	sunlight_propagates = true,
+	damage_per_second = 4,
+	groups = {not_in_creative_inventory = 1, radiant = 1},  -- no digging it
+	drop = "",
+	_radiant_w = POWER * RADIANT,
+	on_timer = function(pos, elapsed)
+		return burn(pos, elapsed)
+	end,
+	on_punch = function(pos, node, puncher)
+		if not (puncher and puncher:is_player()) then
+			return
+		end
+		local item = puncher:get_wielded_item():get_name()
+		if smothers(item) then
+			put_out(pos)
+		elseif item == "" then
+			puncher:set_hp(puncher:get_hp() - 1)
+		end
+	end,
+	-- Feeding the fire: the place key with fuel in hand. Wet wood (a fire put out
+	-- wet) heavier than the fire's own smothers it.
+	on_rightclick = function(pos, node, clicker, itemstack)
+		local mass = fuel_mass(itemstack)
+		if mass then
+			local meta = minetest.get_meta(pos)
+			local fuel = meta:get_float("fuel")
+			meta:set_float("fuel", fuel + mass)
+			if itemstack:get_meta():get_int("wet_until") > minetest.get_gametime() and mass > fuel then
+				put_out(pos, true)
+			end
+			if not minetest.is_creative_enabled(clicker and clicker:get_player_name() or "") then
+				itemstack:take_item()
+			end
+		end
+		return itemstack
+	end,
+})
+
+-- The fire stack: tinder under a tepee of kindling. "Arrange the tinder and a
+-- few sticks of kindling in the shape of a tepee or cone. Light the center"
+-- (FM 21-76, p. 66). Texture from Exile (Dokimi, CC BY-SA 3.0).
+local STACK = {tinder = 2, sticks = 4}  -- game choices
+minetest.register_node("sa_fire:fire_stack", {
+	description = "Fire Stack (tinder and kindling)",
+	drawtype = "nodebox",
+	node_box = {type = "fixed", fixed = {
+		{-0.3, -0.5, -0.3, 0.3, -0.25, 0.3},
+		{-0.15, -0.25, -0.15, 0.15, 0, 0.15},
+	}},
+	tiles = {"sa_fire_fire_stack.png"},
+	paramtype = "light",
+	sunlight_propagates = true,
+	walkable = false,
+	floodable = true,
+	stack_max = 1,
+	groups = {dig_immediate = 3, attached_node = 1, flammable = 1},
+	sounds = default.node_sound_wood_defaults(),
+	preserve_metadata = function(pos, oldnode, oldmeta, drops)
+		local wet_until = tonumber(oldmeta.wet_until) or 0
+		for _, item in ipairs(drops) do
+			item:get_meta():set_int("wet_until", wet_until)
+			if wet_until > minetest.get_gametime() then
+				item:get_meta():set_string("description", "Fire Stack (tinder and kindling, wet)")
+			end
+		end
+	end,
+	after_place_node = function(pos, placer, itemstack)
+		minetest.get_meta(pos):set_int("wet_until", wet_when_placed(itemstack))
+	end,
+})
+
+crafting.register_recipe({
+	type = "crafting_spot",
+	output = "sa_fire:fire_stack",
+	items = {"group:tinder " .. STACK.tinder, "default:stick " .. STACK.sticks},
+	always_known = true,
+})
+
+-- A fire put out, with the wood it had left; dug, it is carried with it.
+-- Texture from Exile (Dokimi, CC BY-SA 3.0).
+minetest.register_node("sa_fire:fire_out", {
+	description = "Extinguished Fire",
+	drawtype = "nodebox",
+	node_box = {type = "fixed", fixed = {-0.4, -0.5, -0.4, 0.4, -0.3, 0.4}},
+	tiles = {"sa_fire_fire_out.png"},
+	paramtype = "light",
+	sunlight_propagates = true,
+	walkable = false,
+	floodable = true,
+	stack_max = 1,
+	groups = {dig_immediate = 3, attached_node = 1, flammable = 1, not_in_creative_inventory = 1},
+	sounds = default.node_sound_dirt_defaults(),
+	preserve_metadata = function(pos, oldnode, oldmeta, drops)
+		local fuel = tonumber(oldmeta.fuel) or 0
+		local wet_until = tonumber(oldmeta.wet_until) or 0
+		for _, item in ipairs(drops) do
+			item:get_meta():set_float("fuel", fuel)
+			item:get_meta():set_int("wet_until", wet_until)
+			item:get_meta():set_string("description", ("Extinguished Fire (%.1f kg of wood%s)"):format(fuel,
+				wet_until > minetest.get_gametime() and ", wet" or ""))
+		end
+	end,
+	after_place_node = function(pos, placer, itemstack)
+		local meta = minetest.get_meta(pos)
+		meta:set_float("fuel", itemstack:get_meta():get_float("fuel"))
+		meta:set_int("wet_until", wet_when_placed(itemstack))
+	end,
+})
+
+-- What a fire leaves when its wood has burnt. Texture from Exile (cx384, WTFPL).
+minetest.register_node("sa_fire:ash", {
+	description = "Wood Ash",
+	drawtype = "nodebox",
+	node_box = {type = "fixed", fixed = {-0.5, -0.5, -0.5, 0.5, -0.4, 0.5}},
+	tiles = {"sa_fire_ash.png"},
+	paramtype = "light",
+	sunlight_propagates = true,
+	walkable = false,
+	floodable = true,
+	groups = {crumbly = 3, attached_node = 1},
+	sounds = default.node_sound_dirt_defaults(),
+})
+
+-- Lighting a fire stack, or relighting a fire put out (with the wood it kept).
+local function light(pos)
+	local out = minetest.get_node(pos).name == "sa_fire:fire_out"
+	local fuel = out and minetest.get_meta(pos):get_float("fuel")
+		or STACK.tinder * 0.05 + STACK.sticks * FUEL["default:stick"]
+	minetest.set_node(pos, {name = "sa_fire:fire"})
+	minetest.get_meta(pos):set_float("fuel", fuel)
+	minetest.get_node_timer(pos):start(STEP)
+end
+local LIGHTS = {["sa_fire:fire_stack"] = true, ["sa_fire:fire_out"] = true}
+
+-- Whether the tinder or wood at pos is too wet to light.
+local function soaked(pos)
+	return wet(pos) or minetest.get_meta(pos):get_int("wet_until") > minetest.get_gametime()
+end
+
+-- Spread (the user, 2026-11-28/29: fire should be dangerous as well as useful;
+-- woods differ, grouped into a few kinds) by flammability (the user, 2026-12-01): a
+-- number from -1 to 1 for each thing touching a burning fire. Above 0 it catches:
+-- across a face of the fire's square, on average in a minute times (1 - f) / f. At
+-- 1 it catches at once, at any touch: tinder ("Tinder is dry material that ignites
+-- with little heat--a spark starts a fire", FM 21-76, p. 66), a fire stack, and wood
+-- that has burnt (a fire put out). Dead wood (a fallen log, wood cut and placed,
+-- planks) is 1/2, a minute; pine, resinous even live, 1/4, three minutes; green
+-- leaves and grass, a mat made of them, and live broadleaf trunks 1/20, some twenty.
+-- Below 0 it puts the fire out (wet), by the same rule: water, -1, at once, at any
+-- touch. Snow and ice melt as they do it: snow, -1/2, melts away, ice, -1/6, to water
+-- ("make a platform on which to build the fire so that melting snow will not
+-- extinguish it", FM 21-76, p. 201). At 0, nothing: rock, earth, anything else, and
+-- anything wet. Across an edge it takes twice as long, across a corner four times
+-- (the user, 2026-12-01); flames rise, so what is above takes half as long. Nothing
+-- further off is touched: "Clear a circle at least 1 meter in diameter so there is
+-- little chance of the fire spreading" (FM 21-76, p. 64); "A small fire kept at least
+-- 6.5 feet (2 m) below the grass thatch should be safe" (Plant, "A-Frame Hut"). The
+-- values and the minute are game choices.
+local F = {tinder = 1, dead = 1 / 2, resin = 1 / 4, green = 1 / 20, water = -1}
+local MELT = {["default:snow"] = {-1 / 2, "air"}, ["default:snowblock"] = {-1 / 2, "air"},
+	["default:ice"] = {-1 / 6, "default:water_source"}, ["default:cave_ice"] = {-1 / 6, "default:water_source"}}
+local MINUTE = 60  -- real seconds, across a face at f = 1/2
+
+local function kind(pos, node)
+	local name = node.name
+	local function is(group)
+		return minetest.get_item_group(name, group) > 0
+	end
+	if is("water") then
+		return "water"
+	end
+	if LIGHTS[name] or is("tinder") then
+		return "tinder"
+	end
+	local pine = name:find("pine") ~= nil
+	if is("tree") then
+		local lying = node.param2 >= 4  -- a trunk on its side: a fallen log
+		if lying or minetest.get_meta(pos):get_int("cut") == 1 then
+			return "dead"
+		end
+		return pine and "resin" or "green"
+	end
+	if is("leaves") or is("flora") or is("grass") or is("thatch") then
+		return pine and "resin" or "green"
+	end
+	return "dead"
+end
+
+-- The flammability of the thing at pos, -1 to 1 (0 for what is not flammable, nor
+-- water, snow or ice).
+local function flammability(pos, node)
+	if MELT[node.name] then
+		return MELT[node.name][1]
+	end
+	if minetest.get_item_group(node.name, "flammable") == 0 and minetest.get_item_group(node.name, "water") == 0 then
+		return 0
+	end
+	local f = F[kind(pos, node)]
+	if f > 0 and soaked(pos) then
+		return 0
+	end
+	return f
+end
+
+-- Wood that is cut and placed is dead wood, as against a standing tree.
+for name, def in pairs(minetest.registered_nodes) do
+	if (def.groups.tree or 0) > 0 then
+		local after = def.after_place_node
+		minetest.override_item(name, {after_place_node = function(pos, ...)
+			minetest.get_meta(pos):set_int("cut", 1)
+			if after then
+				return after(pos, ...)
+			end
+		end})
+	end
+end
+
+local function ignite(pos, node)
+	if LIGHTS[node.name] then
+		return light(pos)
+	end
+	minetest.set_node(pos, {name = "sa_fire:fire"})
+	minetest.get_meta(pos):set_float("fuel", fuel_mass(ItemStack(node.name)) or 0.5)
+	minetest.get_node_timer(pos):start(STEP)
+end
+
+local TOUCH = {1, 1 / 2, 1 / 4}  -- by the number of axes apart: a face, an edge, a corner
+local NEAR = {"group:flammable", "group:water"}
+for name in pairs(MELT) do
+	NEAR[#NEAR + 1] = name
+end
+
+-- Let the fire at pos act on what touches it for `real_seconds`. Returns false if
+-- it was put out.
+function spread(pos, real_seconds)
+	local r = vector.new(1, 1, 1)
+	for _, p in ipairs(minetest.find_nodes_in_area(vector.subtract(pos, r), vector.add(pos, r), NEAR)) do
+		local node = minetest.get_node(p)
+		local f = flammability(p, node)
+		if f ~= 0 then
+			local touch = TOUCH[math.abs(p.x - pos.x) + math.abs(p.y - pos.y) + math.abs(p.z - pos.z)]
+			local a = math.abs(f)
+			local rate = a < 1 and a / (1 - a) / MINUTE * touch * (p.y > pos.y and 2 or 1) or math.huge
+			if math.random() >= math.exp(-rate * real_seconds) then
+				if f > 0 then
+					ignite(p, node)
+				else
+					if MELT[node.name] then
+						minetest.set_node(p, {name = MELT[node.name][2]})
+					end
+					put_out(pos, true)
+					return false
+				end
+			end
+		end
+	end
+	return true
+end
+
+-- Friction builds heat in the notch until there is an ember: "work the bow
+-- faster. This action will grind hot black powder into the tinder, causing a
+-- spark to catch" (FM 3-05.70, para. 7-29). Each try adds a share of the heat
+-- needed, 1/strokes on average (from half to one and a half of it: technique
+-- varies); the notch cools when the work stops, losing two thirds of its heat in
+-- a minute. So an ember comes after some `strokes` tries made close together; a
+-- player out of breath halfway must rest, and loses some of the heat. Smoke shows
+-- how near it is. Rates are game choices.
+local COOL_S = 60
+local function friction(pos, strokes)
+	local meta = minetest.get_meta(pos)
+	local now = minetest.get_gametime()
+	local heat = meta:get_float("heat") * math.exp(-(now - meta:get_int("heat_t")) / COOL_S)
+		+ (0.5 + math.random()) / strokes
+	meta:set_float("heat", heat)
+	meta:set_int("heat_t", now)
+	minetest.add_particlespawner({
+		amount = math.ceil(4 + 30 * math.min(heat, 1)),
+		time = 1.5,
+		minpos = vector.offset(pos, -0.15, -0.3, -0.15), maxpos = vector.offset(pos, 0.15, -0.2, 0.15),
+		minvel = {x = -0.1, y = 0.4, z = -0.1}, maxvel = {x = 0.1, y = 0.9, z = 0.1},
+		minexptime = 1, maxexptime = 2.5, minsize = 1, maxsize = 3,
+		texture = "default_item_smoke.png",
+	})
+	return heat >= 1
+end
+
+-- Practice: "repetition and skill are required to master the technique. I
+-- practiced for weeks before being able to start a fire on the first try, but
+-- now it's a routine part of a typical day in the bush" (Plant, "Fire Sticks").
+-- Each try with a friction drill is practice with that kind of drill: after
+-- PRACTICE tries an ember takes half the strokes, after three times as many a
+-- quarter, and so on, until one try does it (game choice: by hand, some 40
+-- fires).
+local PRACTICE = 50
+local function practised(strokes, tries)
+	return strokes / (1 + tries / PRACTICE)
+end
+
+-- Each use (punch) of a fire-lighter at a fire stack or a fire put out is one
+-- try: a spark that catches with chance `chance`, or friction over `strokes`
+-- tries. A try costs `effort` J of hard work (stamina and reserve, through
+-- sa_body.exert) and wears the tool out after `uses` tries. Without the stamina
+-- for it there is no try, and no wear. At anything else, nothing happens.
+local function lighter(name, def)
+	minetest.register_tool(name, {
+		description = def.description,
+		inventory_image = def.image,
+		on_use = function(itemstack, user, pointed_thing)
+			if pointed_thing.type ~= "node" then
+				return
+			end
+			local pos = pointed_thing.under
+			if not LIGHTS[minetest.get_node(pos).name] then
+				return
+			end
+			if soaked(pos) then
+				if user then
+					minetest.chat_send_player(user:get_player_name(),
+						"It is wet. Make fire under cover, or wait for it to dry.")
+				end
+				return
+			end
+			if def.effort > 0 and user and not sa_body.exert(user, def.effort) then
+				minetest.chat_send_player(user:get_player_name(), "You are too out of breath. Rest a moment.")
+				return
+			end
+			minetest.sound_play(def.sound, {pos = pos, gain = 0.5, max_hear_distance = 8}, true)
+			local strokes = def.strokes
+			if strokes and user then
+				local meta, key = user:get_meta(), "practice:" .. name
+				strokes = practised(strokes, meta:get_int(key))
+				meta:set_int(key, meta:get_int(key) + 1)
+			end
+			if def.chance and math.random() < def.chance or strokes and friction(pos, strokes) then
+				light(pos)
+			end
+			if def.uses then
+				itemstack:add_wear(math.ceil(65535 / def.uses))
+			end
+			return itemstack
+		end,
+	})
+end
+
+-- Flint and steel: a spark from steel struck on flint. "The flint and steel
+-- method is the most reliable of the direct spark methods ... This method
+-- requires a loose-jointed wrist and practice" (FM 21-76, p. 69). One strike in
+-- three lights the stack (game choice); the work of a strike is small. Texture
+-- from Minetest Game.
+lighter("sa_fire:flint_and_steel", {
+	description = "Flint and Steel",
+	image = "fire_flint_steel.png",
+	sound = "fire_flint_and_steel",
+	chance = 1 / 3, effort = 0,
+})
+-- The starting kit's flint and steel had this name before it moved here.
+minetest.register_alias("sa_start:flint_and_steel", "sa_fire:flint_and_steel")
+
+-- Friction fire. The bow drill: a drill, a fire board, a socket to press the
+-- drill down, and a bow strung with cord (FM 3-05.70, 2002, para. 7-29; FM
+-- 21-76, pp. 69-70; Canterbury, ch. 6). "The technique ... is simple, but you
+-- must exert much effort and be persistent to produce a fire" (FM 3-05.70); such
+-- methods "require the use of a lot of energy" (Fears, The Scouting Guide to
+-- Survival, 2018). The hand drill (Plant's "fire sticks"), a thin dry spindle
+-- spun between the palms on a baseboard, needs no cord and is harder to learn:
+-- "a bow drill is a good alternative if you find it difficult to start a fire
+-- with a hand drill" (Plant, Primitive Technology, 2019, "Bow Drill"). The tries
+-- needed, the work of each and the wear are game choices: for a beginner, some
+-- five tries with the bow, nine by hand, and a drill lasts some 24 fires with the
+-- bow, 13 by hand. Practice shortens it (below).
+lighter("sa_fire:bow_drill", {
+	description = "Bow Drill",
+	image = "sa_fire_bow_drill.png",
+	sound = "default_dig_choppy",
+	strokes = 5, effort = 4000, uses = 120,
+})
+lighter("sa_fire:hand_drill", {
+	description = "Hand Drill",
+	image = "sa_fire_hand_drill.png",
+	sound = "default_dig_choppy",
+	strokes = 9, effort = 6000, uses = 120,
+})
+
+-- Made from sticks with a blade: drill and fire board (hand drill); drill, fire
+-- board, socket and bow, strung with cord (bow drill).
+crafting.register_recipe({
+	type = "crafting_spot",
+	output = "sa_fire:hand_drill",
+	items = {"default:stick 2"},
+	tools = {"group:blade"},
+	always_known = true,
+})
+crafting.register_recipe({
+	type = "crafting_spot",
+	output = "sa_fire:bow_drill",
+	items = {"default:stick 4", "group:cord"},
+	tools = {"group:blade"},
+	always_known = true,
+})
+
+sa_fire = {RATE = RATE, light = light, burn = burn, fuel_mass = fuel_mass, put_out = put_out,
+	flammability = flammability, wet = wet}

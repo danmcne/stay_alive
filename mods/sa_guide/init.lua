@@ -1,0 +1,216 @@
+-- Stay Alive: the field guide (the user, 2026-11-28: "a kind of manual ...
+-- describing, to some extent, the recipes and effects/uses of the various
+-- tools ... at least for the prepared character ... part of the purpose of the
+-- game is to teach"). The prepared carry one (mods/sa_start).
+--
+-- Each chapter is a few entries: what a thing is for and how it works, in the
+-- game and in life, and the source. Under each entry, how it is made, read from
+-- the recipes themselves (mods/crafting) when the guide is opened, so the guide
+-- cannot fall out of step with the game. Texture: Minetest Game's written book
+-- (CC BY-SA 3.0).
+
+local CHAPTERS = {
+	{title = "Keeping warm", entries = {
+		{title = "Heat in and out", text = [[Your body makes heat, more when you work, and loses it to the air, to wind, to water and to the ground you lie on. The panel at the top right shows the balance: Net, then what you are losing and to what, and what you are making. While Net is below zero you are cooling. Cold limbs slow you and then fail; a cold core blacks you out, and alone in the cold that kills.]]},
+		{title = "Keep clothing dry", text = [[Wet clothing keeps out far less cold. Rain soaks you in the open, more in wind, and water soaks whatever it covers; in the air clothes dry, slowly. Rain gear sheds most rain: the prepared wear a poncho.]],
+			source = [["D - Keep clothing dry" (FM 21-76, 1992, p. 148)]]},
+		{title = "Out of the wind", text = [[Wind carries heat away. Walls keep it off: with walls of leaves, or of any blocks, on three sides, three quarters of the wind stays out, and a roof keeps off the rain.]],
+			source = [["place the lean-to's backside into the wind" (FM 21-76, p. 46)]]},
+		{title = "In the water", text = [[Water draws heat far faster than air, and cold water soon numbs the limbs. Out of your depth, hold the jump key to keep your head up: floating still costs little; swimming is slow, hard work that soon takes your stamina, and it does not warm you. Without stamina, or with limbs failing from the cold, you cannot keep your head up, and you go under. Do not swim very cold water if you can go round it.]],
+			source = [["Floating on your back takes the least energy" (FM 21-76, p. 164); "You must not try to swim or wade across a stream or river when the water is at very low temperatures. This swim could be fatal." (p. 186)]]},
+		{item = "sa_shelter:bedding", text = [[Lying on bare ground, the ground draws heat through your clothes, pressed flat under you. A mat of leaves, pine needles or grass keeps most of it in. Lie down with the place key and an empty hand, on the mat or on the ground; move to get up. Only lying down rests you fully. Keep fires a square away: a mat is dry, and burns.]],
+			source = [["Place straw, leaves, pine needles, or grass inside the shelter for bedding" (FM 21-76, p. 46)]]},
+		{item = "sa_start:tarp", text = [[The prepared carry a tarp. Stand facing where you want it and place it on the ground: it is pitched as a lean-to over the square you point at and the one to its right, open towards you, and runs down to the ground a square behind them. Under it no rain falls, and the wind from behind is kept off; leaves or blocks at the two ends keep off more. Lie along it, a fire in front. Dig any part to take it down.]],
+			source = [["Ensure that the back of your lean-to will be into the wind" (FM 21-76, pp. 39-40, the poncho lean-to)]]},
+		{item = "sa_start:sleeping_pad", text = [[The prepared carry a foam pad. Place it as a mat of leaves is placed, and lie on it: it keeps out the ground's cold a little better than leaves, and it is there at once, wet weather or dry.]],
+			source = [["When at rest, you lose as much as 80 percent of your body heat to the ground" (FM 21-76, p. 40)]]},
+	}},
+	{title = "Fire", entries = {
+		{item = "sa_fire:fire_stack", items = {"sa_fire:fire_stack", "sa_fire:shavings"}, text = [[Tinder catches a spark or an ember, and the sticks over it carry the flame to the wood. Place the stack where you want the fire. Tinder must be dry: dead grass, a dead shrub, or shavings carved from a stick. Green grass will not do. What you carry is as wet as your clothes: soaked through, by rain or by wading deep, your tinder will not light until they dry.]],
+			source = [["The tinder must be absolutely dry" (FM 21-76, p. 66); "dead grass ... fine wood shavings" (FM 3-05.70, 2002, fig. 7-4)]]},
+		{item = "sa_fire:flint_and_steel", text = [[Punch a fire stack to strike. About one strike in three throws a spark that catches, for little effort.]],
+			source = [["The flint and steel method is the most reliable of the direct spark methods" (FM 21-76, p. 69)]]},
+		{item = "sa_fire:bow_drill", text = [[Punch a fire stack to drill. Each try heats the notch, and the smoke grows; tries close together make an ember, but stopping lets the notch cool, two thirds of its heat in a minute. It is hard work: out of breath, rest and try again. A drill wears out after some 120 tries.]],
+			source = [["you must exert much effort and be persistent to produce a fire" (FM 3-05.70, para. 7-29)]]},
+		{item = "sa_fire:hand_drill", text = [[A thin spindle spun between the palms on a baseboard: it needs no cord, but it is harder and more tiring than the bow. Practice makes either drill easier, a little with every try, until one try brings an ember.]],
+			source = [["I practiced for weeks before being able to start a fire on the first try"; "a bow drill is a good alternative if you find it difficult to start a fire with a hand drill" (Plant, Primitive Technology, 2019, "Fire Sticks" and "Bow Drill")]]},
+		{item = "sa_fire:fire", title = "Feeding and putting out", text = [[Feed a fire with the place key: sticks, logs, or a fire put out. A log keeps it going most of a game night, and its heat warms you if nothing stands between. Put it out by striking it with earth or sand: it keeps its unburnt wood, to dig up, carry and light again. Nothing else puts it out, and a bare hand is burned. Burnt out, a fire leaves ash.]]},
+		{title = "Fire spreads; wet does not burn", text = [[A fire acts on what touches its square, across a face most readily, across an edge less, across a corner least. Dry grass, shavings, a fire stack and charred wood catch at once, at any touch; dead wood (a fallen or cut log, planks) in about a minute; pine in a few minutes; green leaves and grass, a mat made of them, and living broadleaf trees slowly. Flames climb, so what is above catches sooner; nothing two squares away catches, so clear the squares around a fire. Water touching a fire puts it out at once; snow and ice melt and put it out, so clear the snow from around a fire, or build it on a platform. Rock and earth do nothing. Wet things do not catch, and wet tinder will not light: anything beside water, or open to the sky in rain and for six game hours after. In rain, light the fire under a roof. Rain costs an open fire wood and puts out a small one; that wood stays wet as long, and fed to a smaller fire it puts it out.]],
+			source = [["Clear a circle at least 1 meter in diameter so there is little chance of the fire spreading" (FM 21-76, p. 64); "make a platform on which to build the fire so that melting snow will not extinguish it" (p. 201)]]},
+	}},
+	{title = "Stone, wood and cord", entries = {
+		{item = "sa_craft:crafting_spot", text = [[Most things are made sitting at a crafting spot. Make one from nothing in your own crafting page, place it, and use it with the place key: it lists what you can make from what you carry. A tool a recipe names is kept, not used up.]]},
+		{item = "sa_craft:grinding_spot", text = [[A flat rock to grind on with sand. It is free, like the crafting spot, but it can only be placed on stone, a boulder or sandstone. Stone axe heads and sharpening stones are ground here.]],
+			source = [["Use the grinding stone and water to grind and polish the cutting edge" (Plant, "Celt Axe")]]},
+		{item = "sa_craft:rock", items = {"sa_craft:rock", "sa_craft:desert_rock"}, text = [[Rocks lie loose on gravel, beaches, bare stone and cave floors, and now and then on soil, and flint nodules among them; pick them up by hand. A rock is a hammerstone: it breaks a boulder into rocks, strikes blades from flint and knaps hand axes. Only grey rock and flint make an axe.]],
+			source = [["choose a stone that is at least as strong as the stone you are shaping" (Plant, "Hammer Stone")]]},
+		{item = "sa_craft:flake", text = [[A sharp piece struck from a flint nodule with a hammerstone: it cuts grass and carves wood, shavings, hafts, drills and digging sticks.]],
+			source = [["Some stones such as chert or flint can have very fine edges" (FM 21-76, p. 123); stone blades are "for fine cutting and carving work or as knives, scrapers, and awls" (Plant, "Stone Blades")]]},
+		{item = "sa_craft:hand_axe", text = [[A grey rock or a flint nodule knapped to an edge on both faces with a hammerstone, and held in the hand. It cuts the stems of bushes into sticks in a second, where a bare hand takes three, but it cannot fell a tree. It is knapped, not ground, and not honed: when it wears out, knap another.]],
+			source = [["best used for light woodcutting tasks rather than large-scale logging" (Plant, "Hand Axe")]]},
+		{item = "sa_craft:cord", items = {"sa_craft:cord", "sa_start:cord", "sa_start:shoelace"}, text = [[Grass twisted into cord: two strands, each twisted one way, twisted together the other way, so that they hold. Cord strings a bow drill and lashes a stone axe head to its haft; the prepared carry nylon cord, which does the same, and anyone's shoelaces will serve.]],
+			source = [[Test a fibre by pulling, twisting and tying an overhand knot in it (FM 21-76, p. 127); Plant, "Cordage"]]},
+		{item = "default:stick", text = [[Sticks come from bushes and dead shrubs, now and then from leaves, and eight to a log split with an axe, or with a sheath knife driven by a stick as a baton (the baton is kept). A folding knife will not take batoning. A stick in the hand helps a little with whatever the hand does, digging, pulling grass, breaking brush, prising a boulder loose; any tool helps more.]],
+			source = [[Hillcourt, Official Boy Scout Handbook, 1986, p. 85; "you use a baton, or stick, to strike the spine of your knife" (Canterbury, Bushcraft 101, 2014, ch. 2)]]},
+		{item = "sa_craft:scratcher", text = [[A flake retouched to a point. Choose a sign with the place key, then punch stone, wood or earth to scratch it, to leave marks for yourself; punch a mark to rub it out.]]},
+	}},
+	{title = "Edges and tools", entries = {
+		{item = "default:axe_steel", items = {"default:axe_steel", "sa_craft:axe_steel_nicked", "sa_craft:haft"}, text = [[Fells trees and splits logs. Its edge (the wear bar) dulls with use, and a blunt axe cuts three times as slowly: hone it on a sharpening stone at a crafting spot. Used on rock it is nicked, and cuts wood at half speed until the nicks are ground out with sand on the stone. It breaks stone, slowly, if you are ever trapped. Now and then the haft breaks: carve a new one from a stick and fit the head, which keeps its edge.]],
+			source = [["To keep your ax sharp, hone it regularly with a sharpening stone" (Hillcourt, p. 83); "Always replace broken or split handles on tools" (BSA, Home Repairs merit badge, 2012, p. 14)]]},
+		{item = "sa_craft:sharpening_stone", text = [[Three rocks ground flat against each other with sand between, at a grinding spot. It hones axes and knives, and with sand grinds out nicks; honing does not wear it.]],
+			source = [["Most whetstones are made from granite and other materials harder than knife metal" (Birkby, The Boy Scout Handbook, 1990, p. 67)]]},
+		{item = "sa_craft:axe_stone", items = {"sa_craft:axe_head_stone", "sa_craft:axe_stone"}, text = [[A grey rock pecked into shape with another rock and ground with sand at a grinding spot, then fitted to a haft and lashed with cord. It chops at a third of the steel axe's speed, dulls sooner, and cannot break rock; its lashing gives way now and then.]],
+			source = [[Stone "will not hold a fine edge" but is "a good chopping tool" (FM 3-05.70, para. 12-11); "basalt, granite, or limestone" for the head (Plant, "Celt Axe")]]},
+		{item = "sa_start:knife", items = {"sa_start:knife", "sa_start:pocket_knife"}, text = [[Knives cut and carve: shavings, hafts, drills and digging sticks. Hone them as the axe. Digging soil with a blade or an axe blunts it in a dozen or so digs. A sheath knife's full tang can be batoned to split wood; a pocket knife's blade cannot.]]},
+		{item = "sa_craft:digging_stick", text = [[A stick shaved to a point: it digs soil and gravel faster than the hand, and wears.]],
+			source = [["shave one end to a point. If possible, fire-harden the point" (FM 3-05.70, para. 12-18)]]},
+		{item = "sa_craft:lever", items = {"sa_craft:lever", "sa_world:slope_dirt"}, text = [[Prises blocks round: punch to turn a block, the place key to tip it over. A block of soft ground as dug (dirt, dry dirt, permafrost, sand, gravel, snow) can be shaped into a slope at a crafting spot. Place it and turn it with the lever, to walk up a step instead of jumping, which tires you.]]},
+	}},
+}
+
+-- How a recipe's ingredients and tools read. A group is named in words, with
+-- its members when there are few enough to list.
+local PLACES = {inv = "In your crafting page", crafting_spot = "At a crafting spot",
+	grinding_spot = "At a grinding spot"}
+local GROUPS = {blade = "a blade", hammer = "a hammerstone", sand = "sand", tinder = "tinder", fibre = "grass",
+	tree = "a log", axe = "an axe", split = "a full-tang knife", rock = "rocks", bedding = "leaves or grass",
+	cord = "cord"}
+
+local function first_line(s)  -- of a description, without its translation markers
+	return minetest.get_translated_string("en", s or ""):match("^[^\n]*")
+end
+
+local function members(group)
+	local seen, list = {}, {}
+	for _, def in pairs(minetest.registered_items) do
+		local g = def.groups or {}
+		local d = first_line(def.description)
+		if (g[group] or 0) > 0 and (g.not_in_creative_inventory or 0) == 0 and (g.natural_slope or 0) == 0
+				and d ~= "" and not seen[d] then
+			seen[d], list[#list + 1] = true, d
+		end
+	end
+	table.sort(list)
+	return list
+end
+
+local function thing(spec)
+	local stack = ItemStack(spec)
+	local name, count = stack:get_name(), stack:get_count()
+	local words
+	local group = name:match("^group:(.+)$")
+	if group then
+		local list = members(group)
+		words = GROUPS[group] or group
+		if #list > 0 and #list <= 4 then
+			words = ("%s (%s)"):format(words, table.concat(list, ", "))
+		end
+	else
+		local def = minetest.registered_items[name]
+		words = def and first_line(def.description) or name
+	end
+	return count > 1 and ("%d × %s"):format(count, words) or words
+end
+
+local function list(specs)
+	local out = {}
+	for i, spec in ipairs(specs or {}) do
+		out[i] = thing(spec)
+	end
+	return table.concat(out, ", ")
+end
+
+local function made(name)
+	local lines = {}
+	for _, kind in ipairs({"inv", "crafting_spot", "grinding_spot"}) do
+		for _, r in ipairs(crafting.recipes[kind] or {}) do
+			local out = ItemStack(r.output)
+			if out:get_name() == name then
+				local line = ("<b>%s:</b> %s"):format(PLACES[kind], #(r.items or {}) > 0 and list(r.items) or "nothing")
+				if r.tools and #r.tools > 0 then
+					line = line .. "; kept: " .. list(r.tools)
+				end
+				if out:get_count() > 1 then
+					line = line .. (" (makes %d)"):format(out:get_count())
+				end
+				lines[#lines + 1] = line .. "."
+			end
+		end
+	end
+	return lines
+end
+
+-- Hypertext markup takes "<" and "\" only escaped.
+local function esc(s)
+	return (s:gsub("\\", "\\\\"):gsub("<", "\\<"))
+end
+
+local function page(i)
+	local c = CHAPTERS[i]
+	local out = {"<global margin=10 size=16>", "<big><b>", esc(c.title), "</b></big>\n"}
+	for _, e in ipairs(c.entries) do
+		out[#out + 1] = "\n"
+		if e.item then
+			out[#out + 1] = ("<item name=%s width=48 height=48 float=left>"):format(e.item)
+		end
+		out[#out + 1] = "<b>" .. esc(e.title or first_line(minetest.registered_items[e.item].description))
+			.. "</b>\n" .. esc(e.text) .. "\n"
+		if e.source then
+			out[#out + 1] = "<i>" .. esc(e.source) .. "</i>\n"
+		end
+		for _, name in ipairs(e.items or {e.item}) do
+			for _, line in ipairs(made(name)) do
+				out[#out + 1] = esc(line):gsub("\\<(/?b)>", "<%1>") .. "\n"
+			end
+		end
+	end
+	return table.concat(out)
+end
+
+local FORM = "sa_guide:guide"
+
+local function open(player)
+	if not player or not player:is_player() then
+		return
+	end
+	local meta = player:get_meta()
+	local i = math.min(math.max(meta:get_int("sa_guide:chapter"), 1), #CHAPTERS)
+	local titles = {}
+	for n, c in ipairs(CHAPTERS) do
+		titles[n] = minetest.formspec_escape(c.title)
+	end
+	minetest.show_formspec(player:get_player_name(), FORM, table.concat({
+		"formspec_version[6]", "size[17,10.5]",
+		"textlist[0.3,0.3;3.8,9.9;chapter;", table.concat(titles, ","), ";", i, ";false]",
+		"hypertext[4.4,0.3;12.3,9.9;page;", minetest.formspec_escape(page(i)), "]",
+	}))
+end
+
+minetest.register_on_player_receive_fields(function(player, formname, fields)
+	if formname ~= FORM or not fields.chapter then
+		return
+	end
+	local event = minetest.explode_textlist_event(fields.chapter)
+	if event.type == "CHG" then
+		player:get_meta():set_int("sa_guide:chapter", event.index)
+		open(player)
+	end
+	return true
+end)
+
+minetest.register_craftitem("sa_guide:field_guide", {
+	description = "Field Guide\n(punch or use to read)",
+	inventory_image = "default_book_written.png",
+	stack_max = 1,
+	on_use = function(itemstack, user)
+		open(user)
+	end,
+	on_secondary_use = function(itemstack, user)
+		open(user)
+	end,
+	on_place = function(itemstack, placer, pointed_thing)
+		return sa_craft.node_action(itemstack, placer, pointed_thing) or open(placer)
+	end,
+})
+
+sa_guide = {chapters = CHAPTERS, page = page}

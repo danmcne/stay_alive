@@ -82,9 +82,22 @@ local function run()
 	check("bush stems and dry shrubs give sticks", drops("default:bush_stem")["default:stick"]
 		and drops("default:dry_shrub")["default:stick"])
 	local stick = minetest.registered_items["default:stick"].tool_capabilities
-	check("a stick digs soil faster than the hand",
-		dig_time("default:dirt", stick) < dig_time("default:dirt")
-		and dig_time("default:gravel", stick) < dig_time("default:gravel"))
+	local digger = minetest.registered_items["sa_craft:digging_stick"].tool_capabilities
+	check("a digging stick digs soil and gravel faster than a plain stick",
+		dig_time("default:dirt", digger) < (dig_time("default:dirt", stick) or dig_time("default:dirt"))
+		and dig_time("default:gravel", digger) < (dig_time("default:gravel", stick) or dig_time("default:gravel")))
+
+	-- Rock: only the axe breaks it, slowly, a block costing a tenth of its life
+	-- (a log a 180th); not the hand or a knife.
+	local axe = minetest.registered_items["default:axe_steel"].tool_capabilities
+	local rock_dig = minetest.get_dig_params(minetest.registered_nodes["default:stone"].groups, axe)
+	local log_dig = minetest.get_dig_params(minetest.registered_nodes["default:tree"].groups, axe)
+	check("in need the axe breaks stone, slowly and at great cost to its edge; nothing else does",
+		rock_dig.diggable and rock_dig.time >= 5 and rock_dig.wear >= 65535 / 12
+		and rock_dig.wear > 10 * log_dig.wear and dig_time("default:stone") == nil
+		and dig_time("default:stone", minetest.registered_items["sa_start:knife"].tool_capabilities) == nil,
+		("%.0f s and %.0f%% of the axe a block; a log %.1f%%"):format(rock_dig.time,
+			100 * rock_dig.wear / 65535, 100 * log_dig.wear / 65535))
 
 	-- Crafting: cord, a flake knife, rocks from a boulder, a scratcher.
 	local inv = minetest.create_detached_inventory("sa_check", {})
@@ -125,6 +138,205 @@ local function run()
 		and inv:contains_item("main", "sa_craft:rock 4") and inv:contains_item("main", "sa_craft:desert_rock")
 		and not inv:contains_item("main", "sa_craft:boulder"))
 
+	-- Shaped wood and earth: a digging stick from a stick with a blade (kept); a
+	-- lever from two sticks; a slope from a block of soft ground, one for one; not
+	-- from rock.
+	inv:set_list("main", {"default:stick 3", "sa_craft:flake", "default:dirt", "default:stone"})
+	check("a digging stick, a lever, and slopes of soft ground (not rock), by hand",
+		craft("crafting_spot", "sa_craft:digging_stick") and inv:contains_item("main", "sa_craft:flake")
+		and craft("crafting_spot", "sa_craft:lever") and craft("crafting_spot", "sa_world:slope_dirt")
+		and not craft("crafting_spot", "sa_world:slope_stone")
+		and inv:contains_item("main", "sa_craft:digging_stick") and inv:contains_item("main", "sa_craft:lever")
+		and inv:contains_item("main", "sa_world:slope_dirt") and inv:contains_item("main", "default:stone")
+		and not inv:contains_item("main", "default:stick") and not inv:contains_item("main", "default:dirt")
+		and minetest.registered_aliases["sa_world:slope_stone"] == "default:stone")
+
+	-- Edged tools (sa_craft/edges.lua): the wear bar is the edge. An axe dulls as
+	-- it cuts, and cuts slower, but never breaks; on rock it is nicked; now and
+	-- then its haft breaks, leaving the head, which keeps its edge when rehafted.
+	local AXE = "default:axe_steel"
+	local tree = minetest.registered_nodes["default:tree"].groups
+	local function cut(stack, node)
+		local dp = minetest.get_dig_params(minetest.registered_nodes[node].groups, stack:get_tool_capabilities(),
+			stack:get_wear())
+		return stack:get_definition().after_use(stack, nil, {name = node}, dp) or stack
+	end
+	local random = math.random
+	math.random = function() return 1 end  -- no haft breaks while dulling
+	local axe_stack = ItemStack(AXE)
+	local sharp_s = minetest.get_dig_params(tree, axe_stack:get_tool_capabilities()).time
+	for _ = 1, 400 do
+		axe_stack = cut(axe_stack, "default:tree")
+	end
+	local blunt_s = minetest.get_dig_params(tree, axe_stack:get_tool_capabilities()).time
+	local nicked = cut(ItemStack(AXE), "default:stone")
+	math.random = function() return 0 end  -- the haft breaks
+	local broken = cut(ItemStack(AXE), "default:tree")
+	math.random = random
+	check("an axe dulls as it cuts and then cuts three times slower, never breaking; rock nicks it; "
+		.. "a haft breaks, leaving the head",
+		axe_stack:get_name() == AXE and axe_stack:get_wear() == 65535 and math.abs(blunt_s / sharp_s - 3) < 0.01
+		and nicked:get_name() == "sa_craft:axe_steel_nicked" and broken:get_name() == "sa_craft:axe_head_steel"
+		and minetest.get_dig_params(tree, broken:get_tool_capabilities()).diggable == false,
+		("%.1f s sharp, %.1f s blunt; on rock: %s; haft: %s"):format(sharp_s, blunt_s, nicked:get_name(),
+			broken:get_name()))
+
+	-- Honing, grinding out nicks, rehafting: at the crafting spot, with a
+	-- sharpening stone (kept) made from three rocks and sand. An axe has several
+	-- recipes; each is found by what it uses up.
+	local function craft_from(output, item)
+		for _, r in ipairs(crafting.recipes.crafting_spot) do
+			if ItemStack(r.output):get_name() == output then
+				for _, i in ipairs(r.items) do
+					if ItemStack(i):get_name() == item then
+						return crafting.perform_craft("sa_check", inv, "main", "main", r)
+					end
+				end
+			end
+		end
+		return false
+	end
+	inv:set_size("main", 16)
+	inv:set_list("main", {"sa_craft:rock 3", "default:sand 2"})
+	local stones = craft("grinding_spot", "sa_craft:sharpening_stone")
+		and inv:contains_item("main", "sa_craft:sharpening_stone 3")
+	local dull_knife = ItemStack("sa_start:knife")
+	dull_knife:set_wear(40000)
+	inv:add_item("main", dull_knife)
+	local honed = craft("crafting_spot", "sa_start:knife") and inv:get_stack("main", 3):get_wear() == 0
+	inv:set_list("main", {"sa_craft:sharpening_stone", "sa_craft:axe_steel_nicked", "default:sand"})
+	local ground = craft_from(AXE, "sa_craft:axe_steel_nicked") and inv:contains_item("main", AXE)
+		and not inv:contains_item("main", "sa_craft:axe_steel_nicked") and not inv:contains_item("main", "default:sand")
+	local old_head = ItemStack("sa_craft:axe_head_steel")
+	old_head:set_wear(30000)
+	inv:set_list("main", {old_head, "default:stick", "sa_craft:flake"})
+	local rehafted = craft("crafting_spot", "sa_craft:haft") and craft_from(AXE, "sa_craft:axe_head_steel")
+	local refitted = inv:get_stack("main", 1):get_name() == AXE and inv:get_stack("main", 1):get_wear() == 30000
+		or inv:get_stack("main", 2):get_name() == AXE and inv:get_stack("main", 2):get_wear() == 30000
+	check("three rocks and sand make sharpening stones; a stone hones a knife; with sand it grinds out "
+		.. "nicks; a head with a new haft keeps its edge",
+		stones and honed and ground and rehafted and refitted,
+		("stones %s, honed %s, ground %s, rehafted %s, edge kept %s"):format(tostring(stones), tostring(honed),
+			tostring(ground), tostring(rehafted), tostring(refitted)))
+
+	-- The stone axe: its head a hard rock pecked with another rock (kept) and
+	-- ground with sand at a grinding spot, not at the crafting spot, not from one
+	-- rock, nor desert rock; then fitted to a haft with cord.
+	inv:set_list("main", {"sa_craft:rock", "default:sand", "sa_craft:haft", "sa_craft:cord"})
+	local one_rock = craft("grinding_spot", "sa_craft:axe_head_stone")
+	inv:set_list("main", {"sa_craft:desert_rock 2", "default:sand"})
+	local soft_rock = craft("grinding_spot", "sa_craft:axe_head_stone")
+	inv:set_list("main", {"sa_craft:rock", "sa_craft:desert_rock", "default:sand", "sa_craft:haft", "sa_craft:cord"})
+	local two_rocks = craft("grinding_spot", "sa_craft:axe_head_stone")
+	local fitted = craft_from("sa_craft:axe_stone", "sa_craft:axe_head_stone")
+	check("a stone axe head is ground at a grinding spot from a hard rock pecked with another (kept); "
+		.. "fitted with a haft and cord it is a stone axe",
+		not one_rock and not soft_rock and two_rocks and fitted and inv:contains_item("main", "sa_craft:axe_stone")
+		and inv:contains_item("main", "sa_craft:desert_rock") and find_recipe("crafting_spot", "sa_craft:axe_head_stone") == nil
+		and dig_time("default:stone", minetest.registered_items["sa_craft:axe_stone"].tool_capabilities) == nil,
+		("one rock %s, desert rock %s, two rocks %s, fitted %s"):format(tostring(one_rock), tostring(soft_rock),
+			tostring(two_rocks), tostring(fitted)))
+	local steel_s = dig_time("default:tree", minetest.registered_items["default:axe_steel"].tool_capabilities)
+	local stone_s = dig_time("default:tree", minetest.registered_items["sa_craft:axe_stone"].tool_capabilities)
+	check("a stone axe fells at about a third of the steel axe's speed",
+		stone_s > 2.5 * steel_s and stone_s < 4 * steel_s, ("a trunk in %.2f s, steel %.2f s"):format(stone_s, steel_s))
+	-- The hand axe: knapped (at the crafting spot) from a grey rock or flint with a
+	-- rock kept, not from desert rock; it cuts brush in a third of the hand's time
+	-- or less, and cannot fell a tree.
+	inv:set_list("main", {"sa_craft:desert_rock 2"})
+	local from_desert = false
+	for _, r in ipairs(crafting.recipes.crafting_spot) do
+		if r.output == "sa_craft:hand_axe" then
+			from_desert = from_desert or crafting.perform_craft("sa_check", inv, "main", "main", r)
+		end
+	end
+	inv:set_list("main", {"sa_craft:rock 2"})
+	local from_rock = craft_from("sa_craft:hand_axe", "sa_craft:rock")
+	inv:set_list("main", {"default:flint", "sa_craft:rock"})
+	local from_flint = craft_from("sa_craft:hand_axe", "default:flint") and inv:contains_item("main", "sa_craft:rock")
+	local hand_axe = minetest.registered_items["sa_craft:hand_axe"].tool_capabilities
+	local brush_s, by_hand_s = dig_time("default:bush_stem", hand_axe),
+		dig_time("default:bush_stem", minetest.registered_items[""].tool_capabilities)
+	check("a hand axe is knapped from grey rock or flint, not desert rock; it cuts brush, not trees",
+		not from_desert and from_rock and from_flint and brush_s and brush_s <= by_hand_s / 3
+		and dig_time("default:tree", hand_axe) == nil and dig_time("default:acacia_bush_stem", hand_axe) == brush_s,
+		("desert %s, rock %s, flint %s; brush %s s, by hand %s s"):format(tostring(from_desert), tostring(from_rock),
+			tostring(from_flint), tostring(brush_s), tostring(by_hand_s)))
+	-- A tool is a better hand: at whatever the hand gathers, any tool, a blunt edge
+	-- too, beats a stick, and a stick beats the hand (an item that cannot dig a
+	-- node is a bare hand there, as in the engine); a water bottle, no tool, is a
+	-- hand; the stone axe cuts brush no slower than the hand axe. Soil wears an
+	-- edge; brush does not.
+	local function with(node, caps)
+		return caps and dig_time(node, caps) or dig_time(node)
+	end
+	local function caps_of(item)
+		return minetest.registered_items[item].tool_capabilities
+	end
+	local blunt = ItemStack("sa_start:knife")
+	blunt:set_wear(65535)
+	blunt = sa_craft.show_edge(blunt)
+	local wrong = {}
+	for _, node in ipairs({"default:dirt", "default:gravel", "default:grass_1", "default:leaves",
+			"default:bush_stem", "sa_craft:boulder"}) do
+		local by_hand, stick_t = dig_time(node), with(node, caps_of("default:stick"))
+		if not (stick_t < by_hand) or with(node, caps_of("sa_start:plastic_bottle")) ~= by_hand then
+			wrong[#wrong + 1] = ("%s: hand %s, stick %s"):format(node, by_hand, stick_t)
+		end
+		for name, def in pairs(minetest.registered_items) do
+			if name ~= "" and def.tool_capabilities and name ~= "default:stick"
+					and not (with(node, def.tool_capabilities) < stick_t) then
+				wrong[#wrong + 1] = ("%s: %s %s, stick %s"):format(node, name, with(node, def.tool_capabilities), stick_t)
+			end
+		end
+		if not (with(node, blunt:get_tool_capabilities()) < stick_t) then
+			wrong[#wrong + 1] = node .. ": blunt knife"
+		end
+	end
+	local knife = caps_of("sa_start:knife")
+	local groups = function(node) return minetest.registered_nodes[node].groups end
+	check("any tool, even blunt, gathers faster than a stick, a stick faster than the hand; a bottle is a hand; "
+		.. "soil wears an edge",
+		#wrong == 0 and with("default:bush_stem", caps_of("sa_craft:axe_stone")) <= brush_s
+		and minetest.get_dig_params(groups("default:dirt"), knife).wear > 0
+		and minetest.get_dig_params(groups("default:bush_stem"), knife).wear == 0,
+		table.concat(wrong, "; "))
+	inv:set_size("main", 8)
+
+	-- Wood and fire materials.
+	-- Splitting: by any recipe for sticks; the first that works.
+	local function splits(list)
+		inv:set_list("main", list)
+		for _, r in ipairs(crafting.recipes.crafting_spot) do
+			if ItemStack(r.output):get_name() == "default:stick"
+					and crafting.perform_craft("sa_check", inv, "main", "main", r) then
+				return true
+			end
+		end
+		return false
+	end
+	local axe_alone = splits({"default:tree", "default:axe_steel"})
+	local stone_axe = splits({"default:pine_tree", "sa_craft:axe_stone"})
+	local batoned = splits({"default:tree", "sa_start:knife", "default:stick"})
+		and inv:contains_item("main", "default:stick 9")
+	check("a log splits into sticks with an axe alone, or a sheath knife and a baton (kept); "
+		.. "not a knife alone, nor a pocket knife",
+		axe_alone and stone_axe and batoned and not splits({"default:tree", "sa_start:knife"})
+		and not splits({"default:tree", "default:stick", "sa_start:pocket_knife"}),
+		("axe %s, stone axe %s, knife and baton %s"):format(tostring(axe_alone), tostring(stone_axe),
+			tostring(batoned)))
+	inv:set_list("main", {"default:stick 2"})
+	local no_blade = craft("crafting_spot", "sa_fire:shavings")
+	inv:add_item("main", "sa_craft:flake")
+	check("shavings are carved from a stick with a blade", not no_blade and craft("crafting_spot", "sa_fire:shavings")
+		and inv:contains_item("main", "sa_fire:shavings"))
+	inv:set_list("main", {"default:grass_1 2", "default:stick 4"})
+	local green = craft("crafting_spot", "sa_fire:fire_stack")
+	inv:set_list("main", {"default:dry_grass_1", "sa_fire:shavings", "default:stick 4"})
+	check("a fire stack from dead grass or shavings and four sticks; green grass is not tinder",
+		not green and craft("crafting_spot", "sa_fire:fire_stack")
+		and inv:contains_item("main", "sa_fire:fire_stack") and not inv:contains_item("main", "default:stick"))
+
 	local function listed_craftable(hash, output)
 		for _, r in ipairs(crafting.get_all("crafting_spot", 1, hash, {})) do
 			if ItemStack(r.recipe.output):get_name() == output then
@@ -152,8 +364,12 @@ local function run()
 		end
 		return out
 	end
-	local base = {heat = 5, humidity = 50, y = 0, timeofday = 0.5, open_sky = true,
-		activity = "still", clo = 0.61, wet = 0, depth = 0}
+	local dress = {}
+	for _, c in ipairs(sa_start.conditions) do
+		dress[c.id] = c.clothing
+	end
+	local base = {heat = 5, humidity = 50, y = 0, timeofday = 0.5, open_sky = true, exposure = 1,
+		activity = "still", clothing = dress.unprepared, wet = 0, depth = 0}
 	local swim = table.copy(base)
 	swim.depth, swim.wet = 3, 1
 	local o_swim, o_dry = run_body(swim, 30), run_body(base, 30)
@@ -168,13 +384,315 @@ local function run()
 	local w = W.cloth_water(0, wading, {cloth_dry = 0}, 1, M.P.area_core, M.P.area_limbs, head)
 	local after = W.cloth_water(w, base, {cloth_dry = 300}, 60, M.P.area_core, M.P.area_limbs, head)
 	check("wading wets the clothes in part; they dry in the air",
-		w > 0 and w < W.WATER_PER_CLO * 0.61 and after < w)
+		w > 0 and w < W.WATER_PER_CLO * base.clothing.clo and after < w)
 
-	-- The per-player loop, with a stand-in player: it runs, writes the HUD,
+	-- Starting conditions: warmer clothes the better prepared, and in a soaked
+	-- night in the taiga (midnight, -5 C, 1 m/s wind, standing) the better
+	-- prepared stay warmer.
+	local c = sa_start.conditions
+	check("three starting conditions, more clothing the better prepared", #c == 3
+		and c[1].clothing.clo > c[2].clothing.clo and c[2].clothing.clo > c[3].clothing.clo)
+	local night = {heat = 25, humidity = 70, y = 0, timeofday = 0, open_sky = true, exposure = 1,
+		activity = "still", wet = 1, depth = 0}
+	local limbs = {}
+	for i, cond in ipairs(c) do
+		night.clothing = cond.clothing
+		limbs[i] = run_body(night, 90).t_limbs
+	end
+	check("in a soaked night the better prepared stay warmer", limbs[1] > limbs[2] and limbs[2] > limbs[3],
+		("limbs after 90 body minutes: %.1f, %.1f, %.1f"):format(limbs[1], limbs[2], limbs[3]))
+
+	-- Stamina and reserve (effort.lua), on the game's clocks: one real second is
+	-- `game_min` game minutes.
+	local E = sa_body.effort
+	local game_min = tonumber(minetest.settings:get("time_speed")) / 60
+	local energy_s = game_min * tonumber(minetest.settings:get("stay_alive_energy_clock")) * 60
+	local walk = W.MET.moving * E.MET_W
+	local e = E.fresh()
+	for _ = 1, 600 do E.step(e, walk, 0, 0, 1, energy_s) end
+	local noon = E.tired(e)
+	for _ = 1, 600 do E.step(e, walk, 0, 0, 1, energy_s) end
+	check("walking on the level from 06:00 leaves you tired by 18:00, not by noon", not noon and E.tired(e),
+		("reserve %.0f kcal"):format(e.reserve / 4184))
+	local tired_at = e.reserve
+	local upright = table.copy(e)
+	for _ = 1, 800 do
+		E.step(e, W.MET.lying * E.MET_W, 0, 0, 1, energy_s, true)
+		E.step(upright, W.MET.still * E.MET_W, 0, 0, 1, energy_s, false)
+	end
+	check("eight hours lying down restore most of the reserve; standing, much less",
+		e.reserve > 0.85 * E.RESERVE and tired_at < upright.reserve and upright.reserve < 0.6 * E.RESERVE,
+		("lying %.0f%%, standing %.0f%%"):format(100 * e.reserve / E.RESERVE, 100 * upright.reserve / E.RESERVE))
+	local shivering = {stamina = E.W0, reserve = 0.5 * E.RESERVE}
+	local past_shivering = table.copy(shivering)
+	for _ = 1, 300 do
+		E.step(shivering, W.MET.lying * E.MET_W, 2 * E.SHIVERING, 0, 1, energy_s, true, false)
+		E.step(past_shivering, W.MET.lying * E.MET_W, 0, 0, 1, energy_s, true, true)
+	end
+	check("a cold body is not resting: lying down, shivering or hypothermic past shivering, the reserve does not refill",
+		shivering.reserve < 0.5 * E.RESERVE and past_shivering.reserve <= 0.5 * E.RESERVE,
+		("after three game hours, from 50%%: shivering %.0f%%, hypothermic %.0f%%"):format(
+			100 * shivering.reserve / E.RESERVE, 100 * past_shivering.reserve / E.RESERVE))
+	e = E.fresh()
+	local blocks = 0
+	while E.can_jump(e) and blocks < 200 do
+		E.step(e, walk, 0, E.climb(1, 0), 1, energy_s)
+		blocks = blocks + 1
+	end
+	for _ = 1, 120 do E.step(e, W.MET.still * E.MET_W, 0, 0, 1, energy_s) end
+	check("climbing a block a second takes your stamina in under a minute; two minutes' rest gives it back",
+		blocks > 10 and blocks < 60 and e.stamina > 0.6 * E.W0,
+		("%d blocks; stamina after rest %.0f%%"):format(blocks, 100 * e.stamina / E.W0))
+
+	-- Swimming, through M.advance as in play: a minute of it runs stamina down and
+	-- takes more of the reserve than three minutes' walking; its heat goes to the
+	-- water, so in icy water the swimmer's body is the floater's.
+	local function swim_minute(depth, activity, swimming)
+		local b = {state = M.neutral_state(), water = 0, effort = E.fresh(), clothing = dress.partly}
+		local sit = {heat = 0, humidity = 50, y = 0, timeofday = 0.5, open_sky = true, exposure = 1,
+			activity = activity, clothing = dress.partly, wet = depth > 0 and 1 or 0, depth = depth,
+			swimming = swimming}
+		local out
+		for _ = 1, 60 do _, out = M.advance(b, sit, 1, game_min, 0) end
+		return b.effort, out
+	end
+	local e_swim, o_swim = swim_minute(3, "moving", true)
+	local e_float, o_float = swim_minute(3, "still", false)
+	local e_walk = swim_minute(0, "moving", false)
+	check("swimming runs stamina down, and the reserve faster than walking; in icy water it warms no one",
+		e_swim.stamina < 0.8 * E.W0 and e_walk.stamina == E.W0 and e_float.stamina == E.W0
+		and E.RESERVE - e_swim.reserve > 3 * (E.RESERVE - e_walk.reserve)
+		and o_swim.t_core == o_float.t_core and o_swim.t_limbs == o_float.t_limbs,
+		("after a real minute: stamina %.0f%% swimming; reserve spent %.0f kcal swimming, %.0f walking"):format(
+			100 * e_swim.stamina / E.W0, (E.RESERVE - e_swim.reserve) / 4184, (E.RESERVE - e_walk.reserve) / 4184))
+
+	-- A dry night in snow country, standing, through M.advance as in play: the
+	-- unprepared shiver their reserve away and their limbs fail by morning; the
+	-- prepared shiver a little, which costs them a fifth of it.
+	local function stand_night(clothing)
+		local b = {state = M.neutral_state(), water = 0, effort = E.fresh(), clothing = clothing}
+		local sit = {heat = 0, humidity = 50, y = 0, open_sky = true, exposure = 1, activity = "still",
+			clothing = clothing, wet = 0, depth = 0}
+		local out, low = nil, 1
+		for t = 1, 1600 do  -- from 18:00 to 10:00
+			sit.timeofday = (18 / 24 + t * game_min / 1440) % 1
+			_, out = M.advance(b, sit, 1, game_min, 0)
+			low = math.min(low, b.effort.reserve / E.RESERVE)
+			if out.limbs_fail then break end
+		end
+		return out, low
+	end
+	local o_u, low_u = stand_night(dress.unprepared)
+	local o_p, low_p = stand_night(dress.prepared)
+	check("a dry night in snow country wears out the unprepared; the prepared keep more than half their reserve",
+		o_u.limbs_fail and low_u < 0.05 and not o_p.limbs_fail and low_p > 0.5,
+		("unprepared: limbs %.1f, lowest reserve %.0f%%; prepared: limbs %.1f, lowest reserve %.0f%%"):format(
+			o_u.t_limbs, 100 * low_u, o_p.t_limbs, 100 * low_p))
+	-- Standing in icy water until blackout, through M.advance as in play: once
+	-- the body shivers, the reserve never rises, not even when the cold has
+	-- stopped the shivering.
+	local soak = {state = M.neutral_state(), water = 0, effort = {stamina = E.W0, reserve = 0.3 * E.RESERVE},
+		clothing = dress.partly}
+	local in_water = {heat = 0, humidity = 50, y = 0, timeofday = 0.5, open_sky = true, exposure = 1,
+		activity = "still", clothing = dress.partly, wet = 1, depth = 3}
+	local rose, out_w, t_w, cold = false, nil, 0, false
+	repeat
+		local before = soak.effort.reserve
+		_, out_w = M.advance(soak, in_water, 1, game_min, 0)
+		rose = rose or cold and soak.effort.reserve > before
+		cold = cold or out_w.shivering > E.SHIVERING
+		t_w = t_w + 1
+	until out_w.blackout or t_w > 3000
+	check("standing in icy water until blackout, the reserve never rises once you shiver, nor past shivering",
+		out_w.blackout and not rose, ("core %.1f after %d s, reserve %.0f kcal, rose %s"):format(
+			out_w.t_core, t_w, soak.effort.reserve / 4184, tostring(rose)))
+
+	-- Lying down (sa_shelter): on bare ground the body loses heat to it, on bedding
+	-- far less; and through M.advance, resting lying down refills the reserve.
+	local function lie_out(r_bed)
+		local sit = table.copy(night)
+		sit.wet, sit.activity, sit.r_bed, sit.clothing = 0, "lying", r_bed, dress.partly
+		return run_body(sit, 60)
+	end
+	local bare, bed = lie_out(0), lie_out(sa_shelter.R_BED)
+	check("lying on bare ground draws heat; bedding keeps most of it", bare.q_ground > 3 * bed.q_ground
+		and bare.q_ground > 50, ("ground %.0f W bare, %.0f W on bedding"):format(bare.q_ground, bed.q_ground))
+	local function rest(activity)
+		local b = {state = M.neutral_state(), water = 0, effort = {stamina = E.W0, reserve = 0.3 * E.RESERVE},
+			clothing = dress.prepared}
+		local sit = {heat = 60, humidity = 50, y = 0, timeofday = 0.5, open_sky = true, exposure = 1,
+			activity = activity, r_bed = sa_shelter.R_BED, clothing = dress.prepared, wet = 0, depth = 0}
+		for _ = 1, 300 do M.advance(b, sit, 1, game_min, 0) end
+		return b.effort.reserve / E.RESERVE
+	end
+	local r_lying, r_standing = rest("lying"), rest("still")
+	check("resting lying down refills the reserve faster than standing", r_lying > r_standing + 0.1,
+		("after three game hours: lying %.0f%%, standing %.0f%%"):format(100 * r_lying, 100 * r_standing))
+	local bedding = minetest.create_detached_inventory("sa_check_bed", {})
+	bedding:set_size("main", 8)
+	bedding:set_list("main", {"default:leaves 5", "default:grass_1 3"})
+	local bed_recipe = find_recipe("crafting_spot", "sa_shelter:bedding")
+	check("bedding from eight leaves and grasses",
+		bed_recipe and crafting.perform_craft("sa_check_bed", bedding, "main", "main", bed_recipe)
+		and bedding:contains_item("main", "sa_shelter:bedding"))
+	check("walls keep the wind off", W.wind(0, 1) == 1 and W.wind(0, 0.25) < 0.3 and W.wind(0, 0) == 0.2)
+
+	-- Rain (sa_body/weather.lua): it rains about one hour in ten. The noise is
+	-- Minetest Game's cloud density noise (mods/mtg/weather/init.lua), sampled here
+	-- with its own parameters over some 300 real hours.
+	local clouds = minetest.get_perlin({offset = 0.5, scale = 0.5, spread = {x = 600, y = 600, z = 600},
+		seed = 813, octaves = 1, persist = 0, lacunarity = 2})
+	local wet_s, all_s = 0, 0
+	for t = 0, 1080000, 30 do
+		all_s = all_s + 1
+		if W.rain(clouds:get_2d({x = t, y = 0}), 70, 10) > 0 then
+			wet_s = wet_s + 1
+		end
+	end
+	check("it rains about one hour in ten", wet_s / all_s > 0.06 and wet_s / all_s < 0.16,
+		("raining %.0f%% of the time"):format(100 * wet_s / all_s))
+	local calm, windy = W.rain_on_body(4, 1, false), W.rain_on_body(4, 5, false)
+	check("rain wets more in wind and lying in the open; a poncho keeps most out", windy > 2 * calm
+		and W.rain_on_body(4, 1, true) > calm and W.rain_on_body(4, 1, false, 0.9) < 0.15 * calm
+		and select(2, W.rain(0.95, 70, -2)) == true and W.rain(0.95, 10, 10) == 0,
+		("moderate rain: %.0f g/h in 1 m/s wind, %.0f g/h in 5 m/s"):format(calm, windy))
+	local rained = table.copy(base)
+	rained.rain = calm
+	local hour_rain = W.cloth_water(0, rained, {cloth_dry = 0}, 60, M.P.area_core, M.P.area_limbs, head)
+	check("an hour of moderate rain wets the clothes; under a roof it does not",
+		hour_rain > 0.2 * W.WATER_PER_CLO * base.clothing.clo
+		and W.cloth_water(0, base, {cloth_dry = 0}, 60, M.P.area_core, M.P.area_limbs, head) == 0,
+		("%.0f g of %.0f"):format(hour_rain, W.WATER_PER_CLO * base.clothing.clo))
+	check("the prepared wear a poncho", (sa_start.conditions[1].clothing.shell or 0) > 0.5
+		and not sa_start.conditions[3].clothing.shell)
+
+	-- No saplings: nothing drops one.
+	local sapling_drops = {}
+	for name, def in pairs(minetest.registered_nodes) do
+		local drop = def.drop
+		local entries = type(drop) == "table" and drop.items or {{items = {type(drop) == "string" and drop or name}}}
+		for _, entry in ipairs(entries) do
+			for _, item in ipairs(entry.items) do
+				if minetest.get_item_group(ItemStack(item):get_name(), "sapling") > 0 and
+						(def.groups.sapling or 0) == 0 then
+					sapling_drops[#sapling_drops + 1] = name
+				end
+			end
+		end
+	end
+	check("leaves and bushes drop no saplings", #sapling_drops == 0, table.concat(sapling_drops, ", "))
+
+	-- Slopes are made only from blocks dug as themselves; moss and stony
+	-- permafrost dig as permafrost (and a rock), slopes of them too.
+	local slope_bases, odd = {}, {}
+	local list = crafting.recipes.crafting_spot
+	local lever_at, first_slope, last_other = nil, nil, 0
+	for i, r in ipairs(list) do
+		local out = ItemStack(r.output):get_name()
+		if minetest.get_item_group(out, "natural_slope") > 0 then
+			local base = ItemStack(r.items[1]):get_name()
+			slope_bases[base] = true
+			local d = minetest.get_node_drops(base, "")
+			if not (#d == 1 and d[1] == base) then odd[#odd + 1] = base end
+			first_slope = first_slope or i
+		else
+			last_other = i
+			if out == "sa_craft:lever" then lever_at = i end
+		end
+	end
+	local function dropped(node)
+		return table.concat(minetest.get_node_drops(node, ""), " ")
+	end
+	check("slopes only from blocks dug as themselves: dirt, not grass, moss or clay",
+		#odd == 0 and slope_bases["default:dirt"] and slope_bases["default:permafrost"]
+		and not slope_bases["default:dirt_with_grass"] and not slope_bases["default:permafrost_with_moss"]
+		and not slope_bases["default:clay"], table.concat(odd, ", "))
+	check("moss and stony permafrost dig as permafrost (and a rock), and so do their slopes",
+		dropped("default:permafrost_with_moss") == "default:permafrost"
+		and dropped("default:permafrost_with_stones") == "default:permafrost sa_craft:rock"
+		and dropped("sa_world:slope_permafrost_with_moss") == "default:permafrost"
+		and dropped("sa_world:slope_permafrost_with_stones") == "default:permafrost sa_craft:rock",
+		dropped("sa_world:slope_permafrost_with_stones"))
+	check("in the crafting list the lever comes right before the slopes, which come last",
+		lever_at ~= nil and first_slope == lever_at + 1 and last_other == lever_at,
+		("lever %s, first slope %s, last other %d of %d"):format(tostring(lever_at), tostring(first_slope),
+			last_other, #list))
+
+	-- The field guide: it covers everything that can be made (slopes by one of
+	-- them), names only real things, shows each thing's recipes as the recipes
+	-- have them, and the prepared carry it.
+	local covered, unknown = {}, {}
+	for _, chapter in ipairs(sa_guide.chapters) do
+		for _, e in ipairs(chapter.entries) do
+			for _, name in ipairs(e.items or {e.item}) do
+				covered[name] = true
+				if not minetest.registered_items[name] then unknown[#unknown + 1] = name end
+			end
+		end
+	end
+	local missing = {}
+	for _, recipes in pairs(crafting.recipes) do
+		for _, r in ipairs(recipes) do
+			local out = ItemStack(r.output):get_name()
+			if not covered[out] and minetest.get_item_group(out, "natural_slope") == 0 then
+				missing[out] = true
+			end
+		end
+	end
+	local missing_list = {}
+	for name in pairs(missing) do missing_list[#missing_list + 1] = name end
+	check("the field guide covers everything that can be made, and names only real things",
+		#missing_list == 0 and #unknown == 0,
+		"missing " .. table.concat(missing_list, ", ") .. "; unknown " .. table.concat(unknown, ", "))
+	local fire_page = sa_guide.page(2)
+	check("the guide shows how things are made from the recipes: the hand drill's sticks and blade",
+		fire_page:find("<b>At a crafting spot:</b> 2 × Stick; kept: a blade (", 1, true) ~= nil
+		and fire_page:find("4 × Stick, cord (", 1, true) ~= nil and not fire_page:find("\27", 1, true),
+		fire_page:sub(1, 300))
+	local kit = table.concat(sa_start.conditions[1].kit, " ")
+	inv:set_list("main", {"default:stick 4", "sa_start:cord", "sa_start:knife"})
+	local nylon_drill = craft("crafting_spot", "sa_fire:bow_drill") and inv:contains_item("main", "sa_fire:bow_drill")
+	local laced = minetest.get_item_group("sa_start:shoelace", "cord") > 0
+	for _, c in ipairs(sa_start.conditions) do
+		laced = laced and table.concat(c.kit, " "):find("sa_start:shoelace 2", 1, true) ~= nil
+	end
+	check("the prepared carry the field guide, a tarp, a sleeping pad and cord; nylon cord strings a bow drill; "
+		.. "everyone has two shoelaces, which are cord",
+		kit:find("sa_guide:field_guide", 1, true) and kit:find("sa_start:tarp", 1, true)
+		and kit:find("sa_start:sleeping_pad", 1, true) and kit:find("sa_start:cord", 1, true) and nylon_drill
+		and laced, kit)
+	local shrub = minetest.get_node_drops("default:dry_shrub", "")
+	check("a dry shrub gives itself, which is tinder, and a stick",
+		table.concat(shrub, " ") == "default:dry_shrub default:stick"
+		and minetest.get_item_group("default:dry_shrub", "tinder") > 0, table.concat(shrub, ", "))
+	local spot_props = minetest.registered_entities["sa_body:lying_spot"].initial_properties
+	check("the lying body hangs from a spot that is drawn and turns (an upright sprite)",
+		spot_props.visual == "upright_sprite" and spot_props.is_visible ~= false, spot_props.visual)
+
+	-- Reach: standing in the middle of a square, the eyes reach the floor of a hole
+	-- one deep at the middle of each of the eight squares around, not a floor two
+	-- deep, nor the ground three squares away; no item reaches further than the hand.
+	local reach = minetest.registered_items[""].range
+	local eye = player_api.registered_models["character.b3d"].eye_height
+	local far = {}
+	for name, def in pairs(minetest.registered_items) do
+		if def.range and def.range > reach then far[#far + 1] = name end
+	end
+	check("the hand reaches into a hole one deep in the eight squares around, not deeper or further; "
+		.. "nothing reaches further",
+		math.sqrt(1 + 1 + (eye + 1) ^ 2) <= reach + 1e-9 and math.sqrt(1 + (eye + 2) ^ 2) > reach
+		and math.sqrt(3 ^ 2 + eye ^ 2) > reach and #far == 0,
+		("reach %.2f m from the eyes; %s"):format(reach, table.concat(far, ", ")))
+
+	-- The per-player loop, with a stand-in player: no body before a life begins;
+	-- choosing a condition dresses it and hands over the kit; it writes the HUD,
 	-- and slows a player whose limbs have cooled.
 	local meta, hud, physics = {}, nil, nil
+	local pinv = minetest.create_detached_inventory("sa_check_player", {})
+	pinv:set_size("main", 32)
 	local fake = {
 		get_player_name = function() return "sa_check" end,
+		get_inventory = function() return pinv end,
 		get_pos = function() return vector.new(0, 10, 0) end,
 		get_velocity = function() return vector.new(0, 0, 0) end,
 		get_player_control = function() return {} end,
@@ -192,18 +710,716 @@ local function run()
 		M.join_player(fake)
 		M.step_player(fake, 1)
 	end)
-	check("the per-player loop runs and writes the HUD", ok and type(hud) == "string"
-		and hud:find("Core") and physics and physics.speed == 1, ok and hud or err)
+	check("no body runs before a life begins", ok and hud == nil and not M.in_life(fake), err)
+	ok, err = pcall(function()
+		sa_start.begin(fake, "prepared")
+		M.step_player(fake, 1)
+	end)
+	check("choosing a condition dresses the body and hands over the kit", ok and M.in_life(fake)
+		and pinv:contains_item("main", "default:axe_steel") and pinv:contains_item("main", "sa_start:knife")
+		and pinv:contains_item("main", "sa_start:trail_food 4")
+		and pinv:contains_item("main", "sa_craft:sharpening_stone"), err)
+	check("the per-player loop runs and writes the HUD, with the net heat signed", ok and type(hud) == "string"
+		and hud:find("Core") and hud:find("Net [%+%-]%d+ W") and physics and physics.speed == 1, ok and hud or err)
 	local cold = M.neutral_state()
 	cold.t_limbs = 29
-	meta.sa_body = minetest.serialize({state = cold, water = 0})
+	meta.sa_body = minetest.serialize({state = cold, water = 0, clothing = dress.unprepared})
 	ok, err = pcall(function()
 		M.join_player(fake)
 		M.step_player(fake, 1)
 	end)
 	check("cold limbs slow the player", ok and physics and physics.speed < 0.5,
 		ok and ("speed " .. tostring(physics and physics.speed)) or err)
+	meta.sa_body = minetest.serialize({state = M.neutral_state(), water = 0, clothing = dress.unprepared,
+		effort = {stamina = 0, reserve = 0}})
+	ok, err = pcall(function()
+		M.join_player(fake)
+		M.step_player(fake, 1)
+	end)
+	check("out of breath you cannot jump; exhausted you are slow", ok and physics and physics.jump == 0
+		and physics.speed < 0.5 and hud:find("out of breath") and hud:find("tired"),
+		ok and ("jump %s, speed %s"):format(tostring(physics and physics.jump), tostring(physics and physics.speed)) or err)
+	local spent = not M.exert(fake, 4000)
+	meta.sa_body = minetest.serialize({state = M.neutral_state(), water = 0, clothing = dress.unprepared})
+	M.join_player(fake)
+	local fresh = M.exert(fake, 4000)
+	M.step_player(fake, 1)
+	check("hard work in a moment costs stamina, and needs it", spent and fresh and hud:find("Stamina 9%d%%"),
+		hud)
 
+	-- Slopes (sa_world): soft ground has them, they drop what the full block
+	-- drops, and their step is one the player walks up without jumping.
+	local function slope_drop(name)
+		local r = naturalslopeslib.get_replacement(name)
+		return r and minetest.registered_nodes[r.straight] and drops(r.straight)
+	end
+	local step = player_api.registered_models["character.b3d"].stepheight
+	local box = minetest.registered_nodes[naturalslopeslib.get_replacement("default:dirt").straight].collision_box
+	local rise = 0
+	for _, b in ipairs(box.fixed) do
+		rise = math.max(rise, b[2] + 0.5)  -- the highest bottom of a part is the step
+	end
+	check("soft ground has slopes, which drop as the full block", (slope_drop("default:dirt_with_grass") or {})["default:dirt"]
+		and (slope_drop("default:gravel") or {})["default:gravel"] and (slope_drop("default:sand") or {})["default:sand"])
+	check("a slope is a step the player walks up without jumping", rise > 0 and rise <= step,
+		("step %.2f, player steps %.2f"):format(rise, step))
+	local clamped = {}
+	for name, def in pairs(minetest.registered_nodes) do
+		if (def.groups.natural_slope or 0) > 0 then
+			for _, tile in ipairs(def.tiles or {}) do
+				if type(tile) == "table" and tile.tileable_vertical == false then
+					clamped[#clamped + 1] = name
+				end
+			end
+		end
+	end
+	check("slope textures tile, so their half-height faces do not streak", #clamped == 0,
+		table.concat(clamped, ", "))
+
+	-- Fire-lighters.
+	check("the starting kit's old flint and steel is the fire's flint and steel",
+		minetest.registered_aliases["sa_start:flint_and_steel"] == "sa_fire:flint_and_steel")
+	inv:set_list("main", {"default:stick 2"})
+	local no_blade_drill = craft("crafting_spot", "sa_fire:hand_drill")
+	inv:set_list("main", {"default:stick 6", "sa_craft:flake"})
+	local hand = craft("crafting_spot", "sa_fire:hand_drill")
+	local no_cord = craft("crafting_spot", "sa_fire:bow_drill")
+	inv:add_item("main", "default:stick 2")
+	inv:add_item("main", "sa_craft:cord")
+	check("fire drills from sticks with a blade; the bow drill needs cord",
+		not no_blade_drill and hand and not no_cord and craft("crafting_spot", "sa_fire:bow_drill")
+		and inv:contains_item("main", "sa_fire:hand_drill") and inv:contains_item("main", "sa_fire:bow_drill"))
+end
+
+-- Fire in the world, high in the air of the generated area: flint and steel
+-- lights a fire stack and nothing else; the fire burns its fuel on the heat clock;
+-- a log keeps it most of a game night; its heat reaches a body nearby unless a
+-- wall is in the way, and warms it.
+local function fire_in_world()
+	local stack, wood = vector.new(0, 40, 0), vector.new(3, 40, 0)
+	minetest.set_node(vector.new(0, 39, 0), {name = "default:stone"})  -- ground under the fire
+	minetest.set_node(stack, {name = "sa_fire:fire_stack"})
+	minetest.set_node(wood, {name = "default:tree"})
+	local steel = ItemStack("sa_fire:flint_and_steel")
+	local on_use = minetest.registered_items["sa_fire:flint_and_steel"].on_use
+	local strikes = 0
+	repeat
+		strikes = strikes + 1
+		on_use(steel, nil, {type = "node", under = stack, above = vector.offset(stack, 0, 1, 0)})
+	until minetest.get_node(stack).name ~= "sa_fire:fire_stack" or strikes >= 100
+	for _ = 1, 100 do
+		on_use(steel, nil, {type = "node", under = wood, above = vector.offset(wood, 0, 1, 0)})
+	end
+	check("flint and steel lights a fire stack, and never a log", minetest.get_node(stack).name == "sa_fire:fire"
+		and minetest.get_node(wood).name == "default:tree", ("%d strikes"):format(strikes))
+
+	local drill_at = vector.new(-3, 40, 0)
+	minetest.set_node(drill_at, {name = "sa_fire:fire_stack"})
+	local drill_use = minetest.registered_items["sa_fire:hand_drill"].on_use
+	local tries = 0
+	repeat
+		tries = tries + 1
+		drill_use(ItemStack("sa_fire:hand_drill"), nil, {type = "node", under = drill_at,
+			above = vector.offset(drill_at, 0, 1, 0)})
+	until minetest.get_node(drill_at).name ~= "sa_fire:fire_stack" or tries >= 400
+	local lit_in_time = minetest.get_node(drill_at).name == "sa_fire:fire"
+	-- Wear: none at anything but a fire stack, none without the stamina for a try;
+	-- 120 tries at fire stacks wear it out.
+	local drill = ItemStack("sa_fire:hand_drill")
+	local at_stack = {type = "node", under = drill_at, above = vector.offset(drill_at, 0, 1, 0)}
+	local idle = true
+	for _ = 1, 50 do
+		idle = idle and drill_use(drill, nil, {type = "node", under = wood, above = vector.offset(wood, 0, 1, 0)}) == nil
+	end
+	minetest.set_node(drill_at, {name = "sa_fire:fire_stack"})
+	local exert = sa_body.exert
+	sa_body.exert = function() return false end
+	local winded = drill_use(ItemStack(drill), {get_player_name = function() return "sa_check" end}, at_stack)
+	sa_body.exert = exert
+	idle = idle and winded == nil and minetest.get_node(drill_at).name == "sa_fire:fire_stack"
+	local uses = 0
+	repeat
+		uses = uses + 1
+		drill = drill_use(drill, nil, at_stack)
+		minetest.set_node(drill_at, {name = "sa_fire:fire_stack"})
+	until drill:is_empty() or uses >= 200
+	-- The notch's heat: gone after ten idle minutes.
+	minetest.set_node(drill_at, {name = "sa_fire:fire_stack"})
+	for _ = 1, 4 do
+		drill_use(ItemStack("sa_fire:hand_drill"), nil, {type = "node", under = drill_at,
+			above = vector.offset(drill_at, 0, 1, 0)})
+	end
+	local warm = minetest.get_meta(drill_at):get_float("heat")
+	minetest.get_meta(drill_at):set_int("heat_t", minetest.get_gametime() - 600)
+	drill_use(ItemStack("sa_fire:hand_drill"), nil, {type = "node", under = drill_at,
+		above = vector.offset(drill_at, 0, 1, 0)})
+	local cooled = minetest.get_meta(drill_at):get_float("heat")
+	check("a hand drill builds heat try by try, an ember after 6 to 18 quick tries; the notch cools when left",
+		tries >= 6 and tries <= 18 and warm > 0.2 and cooled < 1.5 / 9 + 0.01,
+		("%d tries; heat %.2f after 4, %.2f after a pause and one more"):format(tries, warm, cooled))
+	-- Practice: someone with 400 tries behind them makes an ember in one or two,
+	-- and each try counts.
+	local practice = minetest.get_meta(vector.new(-6, 40, 0))
+	local key = "practice:sa_fire:hand_drill"
+	practice:set_int(key, 400)
+	local adept = {get_player_name = function() return "sa_check" end, get_meta = function() return practice end}
+	sa_body.exert = function() return true end
+	minetest.set_node(drill_at, {name = "sa_fire:fire_stack"})
+	local adept_tries = 0
+	repeat
+		adept_tries = adept_tries + 1
+		drill_use(ItemStack("sa_fire:hand_drill"), adept, at_stack)
+	until minetest.get_node(drill_at).name ~= "sa_fire:fire_stack" or adept_tries >= 50
+	sa_body.exert = exert
+	check("with practice (400 tries) a hand drill makes an ember in one or two tries; each try counts",
+		adept_tries <= 2 and practice:get_int(key) == 400 + adept_tries,
+		("%d tries; practice %d"):format(adept_tries, practice:get_int(key)))
+	minetest.remove_node(vector.new(-6, 40, 0))
+	check("a hand drill wears only in tries at a fire stack, 120 of them",
+		lit_in_time and idle and uses == 120, ("worn out after %d"):format(uses))
+	minetest.remove_node(drill_at)
+
+	local body_h_per_s = tonumber(minetest.settings:get("time_speed")) / 60
+		* tonumber(minetest.settings:get("stay_alive_heat_clock")) / 60
+	local stack_s = minetest.get_meta(stack):get_float("fuel") / sa_fire.RATE / body_h_per_s
+	sa_fire.burn(stack, stack_s * 0.9)
+	local burning = minetest.get_node(stack).name == "sa_fire:fire"
+	sa_fire.burn(stack, stack_s * 0.2)
+	check("a fire burns its fuel on the heat clock and leaves ash", burning
+		and minetest.get_node(stack).name == "sa_fire:ash",
+		("stack lasts %.0f real s"):format(stack_s))
+
+	minetest.set_node(stack, {name = "sa_fire:fire_stack"})
+	sa_fire.light(stack)
+	local before = minetest.get_meta(stack):get_float("fuel")
+	local left = minetest.registered_nodes["sa_fire:fire"].on_rightclick(stack, minetest.get_node(stack), nil,
+		ItemStack("default:tree"))
+	local clock = tonumber(minetest.settings:get("stay_alive_heat_clock"))
+	local log_h = (minetest.get_meta(stack):get_float("fuel") - before) / sa_fire.RATE / clock
+	-- (Luanti's night is darkest from about 19:30 to 04:30, nine game hours.)
+	check("a log keeps a fire most of a game night", left:is_empty() and log_h > 5 and log_h < 10,
+		("%.1f game hours"):format(log_h))
+
+	local e_near = sa_body.irradiance(vector.new(1, 39.5, 0))   -- standing one node from it
+	minetest.set_node(vector.new(1, 40, 0), {name = "default:stone"})
+	minetest.set_node(vector.new(1, 41, 0), {name = "default:stone"})
+	local e_wall = sa_body.irradiance(vector.new(2, 39.5, 0))
+	local sit = {heat = 25, humidity = 50, y = 0, timeofday = 0, open_sky = true, exposure = 1, activity = "still",
+		clothing = sa_start.conditions[3].clothing, wet = 0, depth = 0, irradiance = e_near}
+	local env = sa_body.situation.env(sit, 0.2)
+	check("a fire's heat reaches a body nearby, not through a wall, and warms it",
+		e_near > 100 and e_wall == 0 and env.tr > env.tdb + 5,
+		("%.0f W/m2 beside it, %.0f behind a wall; radiant %.1f C in air at %.1f C"):format(
+			e_near, e_wall, env.tr, env.tdb))
+	local _, by_fire = sa_body.step(sa_body.neutral_state(), env)
+	env.tr = env.tdb
+	local _, no_fire = sa_body.step(sa_body.neutral_state(), env)
+	local nominal = sa_body.situation.F_P * e_near * sa_body.P.area
+	check("the fire's heat shown is the body's own radiation exchange: none without a fire, and less than "
+		.. "f_p E over the whole skin, since only part of the body radiates",
+		no_fire.q_radiant == 0 and by_fire.q_radiant > 0 and by_fire.q_radiant < nominal,
+		("%.0f W taken in, %.0f W nominal"):format(by_fire.q_radiant, nominal))
+
+	-- Putting it out (Birkby, p. 93; Exile): no tool digs a fire; a stick does not
+	-- put it out, a bare hand is burned, earth puts it out and it keeps its wood;
+	-- it is relit with that wood, and carried with it when dug.
+	local fire_def = minetest.registered_nodes["sa_fire:fire"]
+	local dug = {}
+	for _, tool in ipairs({"", "default:axe_steel", "default:shovel_steel", "default:stick"}) do
+		if minetest.get_dig_params(fire_def.groups, ItemStack(tool):get_tool_capabilities()).diggable then
+			dug[#dug + 1] = tool
+		end
+	end
+	local hp = 20
+	local function hit(item)
+		fire_def.on_punch(stack, minetest.get_node(stack), {is_player = function() return true end,
+			get_wielded_item = function() return ItemStack(item) end,
+			get_hp = function() return hp end, set_hp = function(_, v) hp = v end})
+		return minetest.get_node(stack).name
+	end
+	local fuel = minetest.get_meta(stack):get_float("fuel")
+	local stick, bare, dirt = hit("default:stick"), hit(""), hit("default:sand")
+	local kept = minetest.get_meta(stack):get_float("fuel")
+	local carried = {ItemStack("sa_fire:fire_out")}
+	minetest.registered_nodes["sa_fire:fire_out"].preserve_metadata(stack, minetest.get_node(stack),
+		minetest.get_meta(stack):to_table().fields, carried)
+	local strikes2 = 0
+	repeat
+		strikes2 = strikes2 + 1
+		on_use(steel, nil, {type = "node", under = stack, above = vector.offset(stack, 0, 1, 0)})
+	until minetest.get_node(stack).name ~= "sa_fire:fire_out" or strikes2 >= 100
+	check("only earth puts a fire out; it keeps its wood, is relit with it and carried with it",
+		#dug == 0 and stick == "sa_fire:fire" and bare == "sa_fire:fire" and hp == 19
+		and dirt == "sa_fire:fire_out" and math.abs(kept - fuel) < 1e-6
+		and math.abs(carried[1]:get_meta():get_float("fuel") - fuel) < 1e-3
+		and minetest.get_node(stack).name == "sa_fire:fire"
+		and math.abs(minetest.get_meta(stack):get_float("fuel") - fuel) < 1e-6,
+		("dug by: %s; stick %s, hand %s (hp %d), sand %s; %.2f kg kept"):format(
+			table.concat(dug, ", "), stick, bare, hp, dirt, kept))
+
+	-- A carried fire put out is placed with its wood, or fed to a fire as wood.
+	local ground, spot = vector.new(6, 39, 0), vector.new(6, 40, 0)
+	minetest.set_node(ground, {name = "default:stone"})
+	local _, placed_at = minetest.item_place_node(ItemStack(carried[1]), nil,
+		{type = "node", under = ground, above = spot})
+	local placed = placed_at and minetest.get_node(spot).name == "sa_fire:fire_out"
+		and math.abs(minetest.get_meta(spot):get_float("fuel") - fuel) < 1e-3
+	local fed_before = minetest.get_meta(stack):get_float("fuel")
+	local left_over = fire_def.on_rightclick(stack, minetest.get_node(stack), nil, ItemStack(carried[1]))
+	local fed = minetest.get_meta(stack):get_float("fuel") - fed_before
+	local before_stick = minetest.get_meta(stack):get_float("fuel")
+	local sticks_left = minetest.registered_items["default:stick"].on_place(ItemStack("default:stick 2"),
+		{get_player_name = function() return "sa_check" end, get_player_control = function() return {} end},
+		{type = "node", under = stack, above = vector.offset(stack, 0, 1, 0)})
+	local stick_fed = minetest.get_meta(stack):get_float("fuel") - before_stick
+	check("the place key with a stick feeds a fire",
+		sticks_left:get_count() == 1 and math.abs(stick_fed - 0.2) < 1e-6, ("fed %.2f kg"):format(stick_fed))
+	check("a fire put out and carried is placed with its wood, or fed to a fire as wood",
+		placed and left_over:is_empty() and math.abs(fed - fuel) < 1e-3,
+		("placed %s, fed %.2f kg of %.2f"):format(tostring(placed), fed, fuel))
+	minetest.remove_node(spot)
+	minetest.remove_node(ground)
+end
+
+-- Fire spread, wet and dry (sa_fire), high in the air of the generated area.
+local function spread_in_world()
+	local base = vector.new(20, 40, 30)
+	local function at(dx, dy, dz)
+		return vector.offset(base, dx, dy, dz)
+	end
+	local function chance(p)
+		return sa_fire.flammability(p, minetest.get_node(p))
+	end
+	-- Kinds: tinder, then dead wood (a fallen log, a cut one), then pine, then a
+	-- live broadleaf tree.
+	minetest.set_node(at(0, 0, 6), {name = "default:dry_grass_3"})
+	minetest.set_node(at(2, 0, 6), {name = "default:tree", param2 = 4})
+	minetest.set_node(at(4, 0, 6), {name = "default:pine_tree"})
+	minetest.set_node(at(6, 0, 6), {name = "default:tree"})
+	minetest.set_node(at(8, 0, 6), {name = "default:tree"})
+	minetest.get_meta(at(8, 0, 6)):set_int("cut", 1)
+	local tinder, fallen, pine, live, cut = chance(at(0, 0, 6)), chance(at(2, 0, 6)), chance(at(4, 0, 6)),
+		chance(at(6, 0, 6)), chance(at(8, 0, 6))
+	minetest.set_node(at(10, 0, 6), {name = "sa_shelter:bedding"})
+	minetest.set_node(at(12, 0, 6), {name = "default:leaves"})
+	local mat, leaves = chance(at(10, 0, 6)), chance(at(12, 0, 6))
+	check("what catches: tinder first, then dead wood (fallen or cut), then pine, then a live tree; "
+		.. "a mat of leaves and grass as they do",
+		tinder == 1 and tinder > fallen and fallen == cut and fallen > pine and pine > live and live > 0
+		and mat == leaves and mat < fallen,
+		("flammability: tinder %.2f, dead %.2f, pine %.2f, live %.2f, mat %.2f"):format(tinder, fallen, pine, live,
+			mat))
+
+	-- Contact: with the same draw, dead wood across a face of the fire's square
+	-- catches first, across an edge next, across a corner last (in 5 s it escapes
+	-- with chance 0.92, 0.96 and 0.98).
+	local hub = at(0, 0, 20)
+	local touching = {face = vector.offset(hub, 1, 0, 0), edge = vector.offset(hub, -1, 0, 1),
+		corner = vector.offset(hub, 1, -1, -1)}
+	local random0, caught_at = math.random, {}
+	for _, draw in ipairs({0.93, 0.97, 0.99}) do
+		minetest.set_node(vector.offset(hub, 0, -1, 0), {name = "default:stone"})
+		minetest.set_node(hub, {name = "sa_fire:fire"})
+		minetest.get_meta(hub):set_float("fuel", 2)
+		for _, p in pairs(touching) do
+			minetest.set_node(p, {name = "default:wood"})
+		end
+		math.random = function() return draw end
+		sa_fire.burn(hub, 5)
+		math.random = random0
+		for how, p in pairs(touching) do
+			if not caught_at[how] and minetest.get_node(p).name == "sa_fire:fire" then
+				caught_at[how] = draw
+			end
+		end
+	end
+	for _, p in pairs(touching) do
+		minetest.remove_node(p)
+	end
+	minetest.remove_node(hub)
+	check("fire passes a face most readily, an edge less, a corner least",
+		caught_at.face == 0.93 and caught_at.edge == 0.97 and caught_at.corner == 0.99,
+		("caught at draws: face %s, edge %s, corner %s"):format(tostring(caught_at.face), tostring(caught_at.edge),
+			tostring(caught_at.corner)))
+
+	-- The scale's ends and middle: with the draw least likely to act, tinder across
+	-- a corner catches at once and water across a corner puts the fire out at once,
+	-- wet; with the draw most likely to, stone all round does nothing, and snow
+	-- beside it melts away and puts it out, as ice under it does, melting to water.
+	local function around(list, draw)
+		minetest.set_node(vector.offset(hub, 0, -1, 0), {name = "default:stone"})
+		minetest.set_node(hub, {name = "sa_fire:fire"})
+		minetest.get_meta(hub):set_float("fuel", 2)
+		for _, n in ipairs(list) do
+			minetest.set_node(vector.add(hub, n[1]), {name = n[2]})
+		end
+		math.random = function() return draw end
+		sa_fire.burn(hub, 5)
+		math.random = random0
+		local got = {minetest.get_node(hub).name}
+		for i, n in ipairs(list) do
+			got[i + 1] = minetest.get_node(vector.add(hub, n[1])).name
+			minetest.remove_node(vector.add(hub, n[1]))
+		end
+		local wet = minetest.get_meta(hub):get_int("wet_until") > minetest.get_gametime()
+		minetest.remove_node(hub)
+		minetest.remove_node(vector.offset(hub, 0, -1, 0))
+		return got, wet
+	end
+	local corner, side, under = vector.new(1, 1, -1), vector.new(1, 0, 0), vector.new(0, -1, 0)
+	local tinder_c = around({{corner, "default:dry_grass_3"}}, 0)
+	local water_c, water_wet = around({{corner, "default:water_source"}}, 0)
+	local stone_c = around({{side, "default:stone"}, {vector.new(0, 1, 0), "default:stone"}}, 0.9999)
+	local snow_c, snow_wet = around({{side, "default:snow"}}, 0.9999)
+	local ice_c = around({{under, "default:ice"}}, 0.9999)
+	check("flammability from -1 to 1: tinder catches at once even across a corner, water puts a fire out at "
+		.. "once; stone does nothing; snow melts away and ice melts to water, putting the fire out",
+		tinder_c[1] == "sa_fire:fire" and tinder_c[2] == "sa_fire:fire"
+		and water_c[1] == "sa_fire:fire_out" and water_wet and water_c[2] == "default:water_source"
+		and stone_c[1] == "sa_fire:fire" and stone_c[2] == "default:stone"
+		and sa_fire.flammability(hub, {name = "default:stone"}) == 0
+		and snow_c[1] == "sa_fire:fire_out" and snow_wet and snow_c[2] == "air"
+		and ice_c[1] == "sa_fire:fire_out" and ice_c[2] == "default:water_source",
+		("tinder: %s/%s; water: %s/%s; stone: %s; snow: %s/%s; ice: %s/%s"):format(tinder_c[1], tinder_c[2],
+			water_c[1], water_c[2], stone_c[1], snow_c[1], snow_c[2], ice_c[1], ice_c[2]))
+
+	-- Spread: with every chance taken, a fire lights the dry grass beside it, not
+	-- the stone; in rain, in the open, the grass is wet and does not catch.
+	local random, rain_near = math.random, sa_body.rain_near
+	math.random = function() return 0.9999 end
+	local function fire_with(fuel, p)
+		minetest.set_node(vector.offset(p, 0, -1, 0), {name = "default:stone"})
+		minetest.set_node(p, {name = "sa_fire:fire"})
+		minetest.get_meta(p):set_float("fuel", fuel)
+	end
+	fire_with(2, base)
+	minetest.set_node(at(1, 0, 0), {name = "default:dry_grass_3"})
+	minetest.set_node(at(-1, 0, 0), {name = "default:stone"})
+	sa_fire.burn(base, 5)
+	local caught, stone = minetest.get_node(at(1, 0, 0)).name, minetest.get_node(at(-1, 0, 0)).name
+	sa_body.rain_near = function() return {mm_h = 4} end
+	minetest.set_node(at(0, 0, 1), {name = "default:dry_grass_3"})
+	sa_fire.burn(base, 5)
+	local wet_grass = minetest.get_node(at(0, 0, 1)).name
+	math.random = random
+	check("a fire spreads to dry grass beside it, not to stone, nor to grass wet with rain",
+		caught == "sa_fire:fire" and stone == "default:stone" and wet_grass == "default:dry_grass_3",
+		("grass %s, stone %s, wet grass %s"):format(caught, stone, wet_grass))
+
+	-- Rain (still falling): a small open fire goes out, wet, and will not light;
+	-- a stack under a roof lights; dried, the wet fire lights again.
+	local steel = ItemStack("sa_fire:flint_and_steel")
+	local strike = minetest.registered_items["sa_fire:flint_and_steel"].on_use
+	local function strikes_to_light(p)
+		for i = 1, 60 do
+			strike(steel, nil, {type = "node", under = p, above = vector.offset(p, 0, 1, 0)})
+			if minetest.get_node(p).name == "sa_fire:fire" then
+				return i
+			end
+		end
+	end
+	local small = at(0, 0, 10)
+	fire_with(0.2, small)
+	sa_fire.burn(small, 5)
+	local drowned = minetest.get_node(small).name
+	local wet_until = minetest.get_meta(small):get_int("wet_until")
+	local lit_wet = strikes_to_light(small)
+	local covered = at(4, 0, 10)
+	minetest.set_node(vector.offset(covered, 0, -1, 0), {name = "default:stone"})
+	minetest.set_node(vector.offset(covered, 0, 2, 0), {name = "default:stone"})
+	minetest.set_node(covered, {name = "sa_fire:fire_stack"})
+	local lit_covered = strikes_to_light(covered)
+	sa_body.rain_near = rain_near
+	minetest.get_meta(small):set_int("wet_until", 0)
+	local lit_dry = strikes_to_light(small)
+	check("rain puts out a small open fire, which stays wet and will not light; under a roof a stack "
+		.. "lights in rain; dry, the fire lights again",
+		drowned == "sa_fire:fire_out" and wet_until > minetest.get_gametime() and lit_wet == nil
+		and lit_covered ~= nil and lit_dry ~= nil,
+		("%s, wet for %d s; lit wet %s, covered %s, dried %s"):format(drowned,
+			wet_until - minetest.get_gametime(), tostring(lit_wet), tostring(lit_covered), tostring(lit_dry)))
+
+	-- What you carry stays dry, whatever your clothes: a stack set down lights;
+	-- one that got wet where it lay, picked up, stays wet: set down again it will
+	-- not light, nor catch.
+	local placer = {is_player = function() return true end, get_player_name = function() return "sa_check" end}
+	local place_stack = minetest.registered_nodes["sa_fire:fire_stack"].after_place_node
+	local function set_stack(p, item)
+		minetest.set_node(vector.offset(p, 0, -1, 0), {name = "default:stone"})
+		minetest.set_node(vector.offset(p, 0, 2, 0), {name = "default:stone"})  -- a roof: no rain
+		minetest.set_node(p, {name = "sa_fire:fire_stack"})
+		place_stack(p, placer, item or ItemStack("sa_fire:fire_stack"))
+	end
+	local dry_at, soaked_at = at(8, 0, 10), at(12, 0, 10)
+	set_stack(dry_at)
+	set_stack(soaked_at)
+	local lit_dry_stack = strikes_to_light(dry_at)
+	minetest.get_meta(soaked_at):set_int("wet_until", minetest.get_gametime() + 600)  -- wet where it lay
+	local stack_item = ItemStack("sa_fire:fire_stack")
+	minetest.registered_nodes["sa_fire:fire_stack"].preserve_metadata(soaked_at, minetest.get_node(soaked_at),
+		minetest.get_meta(soaked_at):to_table().fields, {stack_item})
+	local again = at(16, 0, 10)
+	set_stack(again, stack_item)
+	local lit_again = strikes_to_light(again)
+	local beside_fire = sa_fire.flammability(again, minetest.get_node(again))
+	check("what you carry stays dry: a stack set down lights; one picked up wet stays wet, and will not light "
+		.. "or catch",
+		lit_dry_stack ~= nil and lit_again == nil and beside_fire == 0
+		and stack_item:get_description():find("wet", 1, true) ~= nil,
+		("set down %s, carried wet %s; flammability %s"):format(tostring(lit_dry_stack), tostring(lit_again),
+			tostring(beside_fire)))
+	for _, p in ipairs({dry_at, soaked_at, again}) do
+		for _, q in ipairs({p, vector.offset(p, 0, -1, 0), vector.offset(p, 0, 2, 0)}) do
+			minetest.remove_node(q)
+		end
+	end
+
+	-- Wet wood: fed to a smaller fire it smothers it; a bigger fire takes it.
+	local soggy = ItemStack("sa_fire:fire_out")
+	soggy:get_meta():set_float("fuel", 3)
+	soggy:get_meta():set_int("wet_until", minetest.get_gametime() + 600)
+	local feed = minetest.registered_nodes["sa_fire:fire"].on_rightclick
+	local weak, strong = at(0, 0, 14), at(4, 0, 14)
+	fire_with(1, weak)
+	fire_with(5, strong)
+	feed(weak, minetest.get_node(weak), nil, ItemStack(soggy))
+	feed(strong, minetest.get_node(strong), nil, ItemStack(soggy))
+	check("wet wood smothers a smaller fire; a bigger fire takes it",
+		minetest.get_node(weak).name == "sa_fire:fire_out" and minetest.get_node(strong).name == "sa_fire:fire"
+		and minetest.get_meta(strong):get_float("fuel") == 8)
+	for _, p in ipairs(minetest.find_nodes_in_area(at(-2, -1, -2), at(10, 3, 16),
+			{"sa_fire:fire", "sa_fire:fire_out", "sa_fire:ash"})) do
+		minetest.remove_node(p)
+	end
+end
+
+-- A lean-to's walls, high in the air: leaves on three sides keep off three
+-- quarters of the wind.
+local function shelter_in_world()
+	local spot = vector.new(10, 45.5, 10)
+	local open = sa_body.exposure(spot, false)
+	for _, w in ipairs({{11, 10}, {9, 10}, {10, 11}}) do
+		for y = 46, 47 do
+			minetest.set_node(vector.new(w[1], y, w[2]), {name = "default:leaves"})
+		end
+	end
+	local walled = sa_body.exposure(spot, false)
+	check("leaves on three sides keep off three quarters of the wind", open == 1 and walled == 0.25,
+		("open %.2f, walled %.2f"):format(open, walled))
+
+	-- The tarp: pitched facing east, a lean-to over two squares, the pointed one
+	-- and the one to its right; under it the sky is shut and the wind from behind
+	-- is kept off; dug, it comes down whole,
+	-- one tarp; with no room, nothing is pitched. A sleeping pad lies warmer than
+	-- leaves.
+	for x = 28, 34 do
+		for z = 26, 32 do
+			minetest.set_node(vector.new(x, 44, z), {name = "default:stone"})
+		end
+	end
+	local origin, body = vector.new(30, 45, 30), vector.new(30, 44.5, 30)
+	local placer = {get_player_name = function() return "sa_check" end, is_player = function() return true end,
+		get_look_dir = function() return vector.new(1, -0.3, 0) end, get_player_control = function() return {} end}
+	local pitch = minetest.registered_items["sa_start:tarp"].on_place
+	local sky_before, wind_before = sa_body.open_sky(body), sa_body.exposure(body, true)
+	local left = pitch(ItemStack("sa_start:tarp"), placer,
+		{type = "node", under = vector.offset(origin, 0, -1, 0), above = origin})
+	local squares = sa_start.tarp_squares(origin, vector.new(1, 0, 0))
+	local pitched = left:is_empty() and vector.equals(squares[2], vector.new(30, 46, 29))
+	for _, p in ipairs(squares) do
+		pitched = pitched and minetest.get_node(p).name == "sa_start:tarp_sheet"
+	end
+	local sky = sa_body.open_sky(body)
+	local wind = sa_body.exposure(body, true)
+	minetest.remove_node(squares[3])
+	local down = true
+	for _, p in ipairs(squares) do
+		down = down and minetest.get_node(p).name == "air"
+	end
+	minetest.set_node(vector.new(30, 46, 29), {name = "default:stone"})
+	local kept = pitch(ItemStack("sa_start:tarp"), placer,
+		{type = "node", under = vector.offset(origin, 0, -1, 0), above = origin})
+	local none = minetest.get_node(squares[1]).name == "air"
+	minetest.remove_node(vector.new(30, 46, 29))
+	local drops = minetest.get_node_drops("sa_start:tarp_sheet", "")
+	local pad_r
+	local lie = sa_body.lie
+	sa_body.lie = function(_, _, r) pad_r = r end
+	minetest.set_node(origin, {name = "sa_start:sleeping_pad", param2 = 1})
+	minetest.registered_nodes["sa_start:sleeping_pad"].on_rightclick(origin, minetest.get_node(origin), placer,
+		ItemStack(""))
+	sa_body.lie = lie
+	minetest.remove_node(origin)
+	check("a tarp pitches as a lean-to: no sky beneath, no wind from behind; it comes down whole; "
+		.. "it needs room; a sleeping pad lies warmer than leaves",
+		sky_before and wind_before == 1 and pitched and not sky and wind == 0.75
+		and down and kept:get_count() == 1 and none and #drops == 1 and drops[1] == "sa_start:tarp"
+		and pad_r > sa_shelter.R_BED,
+		("sky %s/%s, wind %s/%s, pitched %s, down %s, kept %d, pad %s"):format(tostring(sky_before),
+			tostring(sky), wind_before, wind, tostring(pitched), tostring(down),
+			kept:get_count(), tostring(pad_r)))
+
+	-- A grinding spot goes only on rock.
+	local grind_place = minetest.registered_items["sa_craft:grinding_spot"].on_place
+	local function grind_on(node)
+		local below, at = vector.new(14, 44, 14), vector.new(14, 45, 14)
+		minetest.set_node(vector.new(14, 43, 14), {name = "default:stone"})  -- ground for a boulder
+		minetest.set_node(below, {name = node})
+		grind_place(ItemStack("sa_craft:grinding_spot"), nil, {type = "node", under = below, above = at})
+		local placed = minetest.get_node(at).name == "sa_craft:grinding_spot"
+		minetest.remove_node(at)
+		minetest.remove_node(below)
+		minetest.remove_node(vector.new(14, 43, 14))
+		return placed
+	end
+	local on = {stone = grind_on("default:stone"), boulder = grind_on("sa_craft:boulder"),
+		sandstone = grind_on("default:sandstone"), dirt = grind_on("default:dirt")}
+	check("a grinding spot goes on stone, a boulder or sandstone, not on soil",
+		on.stone and on.boulder and on.sandstone and not on.dirt, minetest.serialize(on))
+
+	-- A lever turns a slope about its axis (punch) and tips it over (place key),
+	-- and wears.
+	local ramp = vector.new(12, 45, 12)
+	minetest.set_node(ramp, {name = "sa_world:slope_dirt", param2 = 0})
+	local lever_def = minetest.registered_items["sa_craft:lever"]
+	local at_ramp = {type = "node", under = ramp, above = vector.offset(ramp, 0, 1, 0)}
+	local user = {get_player_name = function() return "sa_check" end,
+		get_player_control = function() return {} end}
+	local worn = lever_def.on_use(ItemStack("sa_craft:lever"), user, at_ramp)
+	local turned = minetest.get_node(ramp).param2
+	lever_def.on_place(ItemStack("sa_craft:lever"), user, at_ramp)
+	local tipped = minetest.get_node(ramp).param2
+	check("a lever turns a slope, tips it over, and wears", turned == 1 and tipped >= 4
+		and worn:get_wear() > 0, ("param2 0 -> %d -> %d"):format(turned, tipped))
+	minetest.remove_node(ramp)
+
+	-- Bedding: placed facing east (param2 1), the head half lies beyond the foot;
+	-- the body lies on the mat's surface, in its middle, head east, as Minetest
+	-- Game's beds; either half goes with the other; with no room, none is placed.
+	for x = 20, 22 do
+		minetest.set_node(vector.new(x, 44, 20), {name = "default:dirt"})
+	end
+	local foot, head = vector.new(20, 45, 20), vector.new(21, 45, 20)
+	local def = minetest.registered_nodes["sa_shelter:bedding"]
+	minetest.set_node(foot, {name = "sa_shelter:bedding", param2 = 1})
+	def.after_place_node(foot, nil)
+	local laid = minetest.get_node(head)
+	local at, yaw = sa_shelter.rest_at(foot, minetest.get_node(foot))
+	local facing = vector.round(minetest.yaw_to_dir(yaw))
+	local at2 = sa_shelter.rest_at(head, laid)
+	local surface = foot.y + def.node_box.fixed[5]
+	local lay = {}
+	local lie = sa_body.lie
+	sa_body.lie = function(_, pos, r_bed) lay[#lay + 1] = {pos = pos, r_bed = r_bed} end
+	local hand = minetest.registered_items[""].on_place
+	local placer = {get_player_control = function() return {} end}
+	hand(ItemStack(""), placer, {type = "node", under = head, above = vector.offset(head, 0, 1, 0)})
+	hand(ItemStack(""), placer, {type = "node", under = vector.new(22, 44, 20), above = vector.new(22, 45, 20)})
+	sa_body.lie = lie
+	minetest.registered_items["sa_craft:lever"].on_use(ItemStack("sa_craft:lever"),
+		{get_player_name = function() return "sa_check" end}, {type = "node", under = foot,
+		above = vector.offset(foot, 0, 1, 0)})
+	local mat_kept = minetest.get_node(foot).param2 == 1
+	local by_hand = #lay == 2 and vector.equals(lay[1].pos, at) and lay[1].r_bed == sa_shelter.R_BED
+		and vector.equals(lay[2].pos, vector.new(22, 44.5, 20)) and lay[2].r_bed == 0
+	-- Lying on it, fire under either half hurts; with none, nothing does.
+	local hurt_none = sa_body.hurt_lying(at, yaw)
+	minetest.set_node(head, {name = "sa_fire:fire"})
+	local hurt_head = sa_body.hurt_lying(at, yaw)
+	local foot_left = minetest.get_node(foot).name == "sa_shelter:bedding"
+	minetest.set_node(head, {name = "sa_shelter:bedding_head", param2 = 1})
+	minetest.set_node(foot, {name = "sa_fire:fire"})
+	local hurt_foot = sa_body.hurt_lying(at, yaw)
+	local head_left = minetest.get_node(head).name == "sa_shelter:bedding_head"
+	minetest.set_node(foot, {name = "sa_shelter:bedding", param2 = 1})
+	check("a burning half of a mat leaves the other; fire under either half hurts one lying on it",
+		foot_left and head_left and hurt_none == 0 and hurt_head > 0 and hurt_foot > 0,
+		("hurt %d, %d, %d"):format(hurt_none, hurt_head, hurt_foot))
+	minetest.remove_node(head)
+	local gone = minetest.get_node(foot).name == "air"
+	minetest.set_node(head, {name = "default:dirt"})
+	minetest.set_node(foot, {name = "sa_shelter:bedding", param2 = 1})
+	local kept = def.after_place_node(foot, nil)
+	check("bedding is two squares long; the body lies on it, facing the foot; it goes whole; it needs room",
+		laid.name == "sa_shelter:bedding_head" and laid.param2 == 1
+		and vector.equals(at, vector.new(20.5, surface, 20)) and vector.equals(at2, at)
+		and vector.equals(facing, vector.subtract(foot, head)) and by_hand and gone and mat_kept
+		and kept == true and minetest.get_node(foot).name == "air",
+		("head %s, body at %s, yaw %.2f"):format(laid.name, minetest.pos_to_string(at), yaw))
+end
+
+-- Out of your depth (water over the head, or nothing underfoot), the jump key keeps
+-- your head up; without stamina, or with failing limbs, you sink. Waist deep you
+-- do not. Through the per-player loop, with a stand-in player in a pool.
+local function water_in_world()
+	local E, meta, physics, at = sa_body.effort, {}, nil, nil
+	local swimmer = {
+		get_player_name = function() return "sa_check_swimmer" end,
+		get_pos = function() return at end,
+		get_velocity = function() return vector.new(0, 0, 0) end,
+		get_player_control = function() return {} end,
+		get_meta = function()
+			return {get_string = function(_, k) return meta[k] or "" end,
+				set_string = function(_, k, v) meta[k] = v end}
+		end,
+		hud_add = function() return 1 end,
+		hud_change = function() end,
+		set_physics_override = function(_, o) physics = o end,
+		get_hp = function() return 20 end,
+		set_hp = function() end,
+	}
+	local deep, shallow = vector.new(-40, 30, -40), vector.new(-44, 30, -40)
+	for y = -1, 3 do
+		minetest.set_node(vector.offset(deep, 0, y, 0), {name = y < 0 and "default:stone" or "default:water_source"})
+		minetest.set_node(vector.offset(shallow, 0, y, 0), {name = y < 0 and "default:stone"
+			or y == 0 and "default:water_source" or "air"})
+	end
+	local clothing = sa_start.conditions[3].clothing
+	local function speed(feet, stamina, t_limbs)
+		local st = sa_body.neutral_state()
+		st.t_limbs = t_limbs or st.t_limbs
+		meta.sa_body = minetest.serialize({state = st, water = 0, clothing = clothing,
+			effort = {stamina = stamina, reserve = E.RESERVE}})
+		at = feet
+		sa_body.join_player(swimmer)
+		sa_body.step_player(swimmer, 1)
+		return physics.speed
+	end
+	local afloat = vector.offset(deep, 0, 0.8, 0)    -- water under the feet and over the head
+	local wading = vector.offset(shallow, 0, -0.5, 0)  -- on the bottom, the water at the waist
+	local fresh, spent = speed(afloat, E.W0), speed(afloat, 0)
+	local numb, waist = speed(afloat, E.W0, 27), speed(wading, 0)
+	check("out of your depth, without stamina or with failing limbs you sink; waist deep you do not",
+		fresh > 0 and spent == 0 and numb == 0 and waist > 0,
+		("speed afloat %.2f, out of breath %.2f, limbs failing %.2f; waist deep, out of breath %.2f"):format(
+			fresh, spent, numb, waist))
+	for y = -1, 3 do
+		minetest.remove_node(vector.offset(deep, 0, y, 0))
+		minetest.remove_node(vector.offset(shallow, 0, y, 0))
+	end
+end
+
+-- Generated land (fixed seed, tools/check_game.sh): slopes and loose rocks are there.
+local function generated(finish)
+	local minp, maxp = vector.new(-80, -16, -80), vector.new(79, 47, 79)
+	minetest.emerge_area(minp, maxp, function(_, _, remaining)
+		if remaining > 0 then
+			return
+		end
+		local slopes = #minetest.find_nodes_in_area(minp, maxp, {"group:natural_slope"})
+		local rocks = #minetest.find_nodes_in_area(minp, maxp, {"sa_craft:rock", "sa_craft:rock_2",
+			"sa_craft:rock_3", "sa_craft:flint_nodule", "sa_craft:flint_nodule_2", "sa_craft:flint_nodule_3"})
+		check("generated land has slopes and loose stones", slopes > 0 and rocks > 0,
+			("%d slopes, %d loose stones"):format(slopes, rocks))
+		fire_in_world()
+		spread_in_world()
+		shelter_in_world()
+		water_in_world()
+		finish()
+	end)
+end
+
+local function finish()
 	local failed = 0
 	for _, r in ipairs(results) do
 		if not r.ok then
@@ -216,4 +1432,7 @@ local function run()
 	minetest.request_shutdown("checks done")
 end
 
-minetest.after(0, run)
+minetest.after(0, function()
+	run()
+	generated(finish)
+end)

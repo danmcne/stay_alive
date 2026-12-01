@@ -17,7 +17,7 @@ fi
 WORLD="$ROOT/tools/check_world"
 rm -rf "$WORLD"
 mkdir -p "$WORLD"
-printf 'stay_alive_check = true\n' > "$WORLD/check.conf"
+printf 'stay_alive_check = true\nfixed_map_seed = 1\n' > "$WORLD/check.conf"
 OUT=$(timeout 120 "$LUANTI" --server --world "$WORLD" --gameid stay_alive \
 	--config "$WORLD/check.conf" 2>&1) || true
 rm -rf "$WORLD"

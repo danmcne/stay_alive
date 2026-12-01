@@ -7,6 +7,28 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- Fire spread by flammability, -1 to 1 (`sa_fire.flammability`, replacing
+  `catch_chance`): above 0 a thing catches, across a face in a minute times (1 - f)/f
+  on average (tinder, fire stacks and fire put out at 1: at once, at any touch; dead
+  wood 1/2; pine 1/4; green plants 1/20); below 0 it puts the fire out, wet, by the
+  same rule (water -1, at once); snow (-1/2) melts away and ice (-1/6) melts to water
+  as they do it (FM 21-76, p. 201); 0 does nothing. Across an edge it takes twice as
+  long, across a corner four times, above half as long. A mat of leaves and grass
+  burns as they do (slowly), not as dead wood.
+- Swimming (in water to the neck) is about half as fast as walking. Out of your
+  depth, swimming (moving) costs 12.5 METs of effort, above critical power, so it
+  runs stamina down; its heat goes into the water (the body model sees floating).
+  Keeping your head up without moving is floating, 1 met.
+- The heat clock runs at 0.21 body minutes per game minute (was 0.15): blackout in the
+  harsh reference at about 9.5 game hours (16 real minutes), from a log scale through
+  air and water (ROADMAP, "Time"). Fires burn and clothes dry 1.4 times as fast in
+  game time; a log keeps a fire about seven game hours.
+- The HUD's heat from a fire is what the body's radiation exchange takes in (the
+  model's new `q_radiant`), not f_p E over the whole skin: lying down, about two
+  thirds of the old figure.
+- The stone axe chops at a third of the steel axe's speed, as its descriptions say; it
+  was a sixth, since the engine halves the steel axe's times on wood (two levels
+  below the most it can cut).
 - The body model is now two segments, core (head, neck, trunk) and limbs, each a
   node that stores heat, with skins that store none. Heat leaves each skin through
   resistances to air (convection, radiation, sweat, evaporation from wet clothing),
@@ -24,6 +46,133 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Drowning: out of your depth (water over the head, or at the neck with nothing
+  underfoot), without stamina or with failing limbs you cannot keep your head up and
+  sink; Luanti's breath and drowning do the rest.
+- Shoelaces: everyone starts with two, from their shoes; they serve as cord ("ropes,
+  vines, bootlaces, or comparable material", FM 21-76, p. 189).
+- The hand axe (`sa_craft:hand_axe`, after Plant, "Hand Axe"): grey rock or flint
+  knapped with a hammerstone at a crafting spot, not ground; it cuts bush stems (new
+  group `brush`) in 1 s where the hand takes 3.5 s, and cannot fell trees; some 180
+  stems.
+- The prepared carry a tarp, a sleeping pad and nylon cord. The tarp is pitched as a
+  lean-to (FM 21-76, pp. 39-40, the poncho lean-to) over two squares, from 2 m at the
+  front to the ground a square behind; nothing beneath it is under open sky, and it
+  keeps off the wind from behind; dug, it comes down whole. The pad is a mat like the
+  bedding, 0.35 m2 K/W. Nylon cord is cord (group `cord`), as grass cord is: recipes
+  now take any cord. Mats are registered by `sa_shelter.register_mat`; the body's sky
+  test is `sa_body.open_sky`.
+- A tool in the hand is a better hand (`sa_craft.better_hand`): whatever the bare hand
+  gathers (soil, gravel, grass, leaves, bush stems, a boulder), any tool gathers in
+  0.8 of the hand's time and a stick in 0.9, or faster where the tool has a time of
+  its own; a blunt edge is never slower than that. A water bottle is no tool. Digging
+  soil wears a tool: some 15 digs blunt an edge or use up a flint blade or hand axe.
+  The stone axe cuts brush in 0.8 s.
+- Wet things carried: a fire stack or fire put out that got wet where it lay keeps
+  its wetness when picked up, and set down again does not light or catch. What you
+  carry does not get wet from your clothes (it did, briefly: after a swim no fire
+  could be made).
+- The field guide (`mods/sa_guide`), carried by the prepared: four chapters (keeping
+  warm; fire; stone, wood and cord; edges and tools), each entry what a thing is for
+  and how it works, with its source, and how it is made, read from the recipes when
+  opened. A check fails if anything that can be made is missing from it.
+- Practice with friction drills (after Plant, Primitive Technology, 2019, "Fire
+  Sticks"): each try with a drill is practice with that kind, and an ember takes
+  strokes/(1 + tries/50): half after 50 tries, one try at last.
+- Rain and snow from Minetest Game's cloud noise (`mods/sa_body/weather.lua`, wrapping
+  `weather.get`): rain wets clothing in the open by the body's top and wind-driven
+  side, not under a roof; the sky darkens and particles fall. The prepared wear a
+  poncho (keeps out nine tenths). The display names the rain.
+- Reach limited to the eight squares around the one you stand on (the ground at their
+  middles, 2.04 m from the eyes); no item reaches further than the hand.
+- Putting fires out, as in Exile: struck with earth (Minetest Game's crumbly nodes) a
+  fire goes out and keeps its unburnt wood; it is relit by any fire-lighter and can be
+  dug and carried with its wood. Nothing else puts it out (no tool digs it); a bare
+  hand is burned. A fire that burns out leaves wood ash (Birkby 1990, p. 93).
+- Fire drills wear only in tries at a fire stack (or a fire put out), 120 tries each:
+  some ten fires by hand, twenty with the bow.
+- The flint flake is now the Flint Blade, drawn as Minetest Game's knapped point (the
+  same picture as Exile's stone knife); flint itself is the Flint Nodule, drawn as a
+  rounded stone. Item names are unchanged.
+- Reach: also the floor of a hole one deep in the eight squares around (2.85 m from the
+  eyes; it was 2.04 m, and the user could not place into a hole beside them).
+- Slopes are made only from blocks dug as themselves (not grass, litter, snow or moss
+  on soil, nor clay); moss permafrost digs as permafrost, stony permafrost as
+  permafrost and a rock (Minetest Game drops both as they are). The lever and the
+  slopes come last in the crafting list.
+- Lying, fire anywhere under the body (not only under its anchor) burns you awake.
+- Fire spread and wet/dry (`mods/sa_fire`): a fire lights flammable things around it
+  by kind (tinder, dead wood, pine, green), upward twice as readily; wood placed is cut,
+  dead wood; wet things (beside water, or in the open in rain and six game hours
+  after) do not catch, and wet tinder cannot be lit; rain costs an open fire wood
+  (0.14 kg/h per mm/h) and puts out a small one, wet; wet wood smothers a smaller
+  fire. Burnt out in the air, a fire leaves nothing. Rain is known at players
+  (`sa_body.rain_near`).
+- Grinding spot (free, on rock only, as Exile's): stone axe heads (a hard rock, sand,
+  another rock as hammerstone) and sharpening stones are ground there; the stone axe
+  is fitted at the crafting spot (no longer made there in one step).
+- Loose stones and boulders halved (new land only).
+- Edged tools (`mods/sa_craft/edges.lua`; the user's design): the wear bar is the
+  edge; dull tools cut slower and steel never breaks; a sharpening stone (three rocks
+  and sand) hones axes and knives; rock nicks the steel axe, which becomes a nicked
+  axe (half speed on wood) until its nicks are ground out with sand; hafts break now
+  and then (an axe head, kept edge; a haft from a stick with a blade); a stone axe
+  (rock, haft, cord; another rock kept as hammerstone). Knives now dull (they never
+  did). The prepared carry a sharpening stone.
+- The crafting mod: a tool may also match an ingredient (then one more is needed);
+  recipes can carry state from what they use up (`after_craft`).
+- Digging stick (a stick shaved to a point, with a blade): digs soil and gravel
+  faster than the hand; a plain stick no longer digs.
+- Lever (two sticks; wears), as Exile's: punch turns a block, the place key tips it
+  over, after a node's own action; bedding cannot be turned. Uses Minetest Game's
+  screwdriver rotation (the mod is now vendored; the screwdriver cannot be made).
+- Slopes by hand: a block of soft ground is shaped into a straight slope at the
+  crafting spot, one for one. Not rock (rock slopes existed briefly; any placed are
+  aliased to their rock).
+- The axe breaks rock (stone, cobble, sandstone), in 6 s a block, a tenth of its life
+  each: a way out for the trapped, not a way to mine.
+- The display's heat line starts with the net heat balance, signed.
+- Leaves and bushes drop no saplings.
+- Bedding is a mat two squares long (Exile's sleeping mat: shape and textures), laid
+  away from the placer; either half goes with the other.
+- Shelter and rest (`mods/sa_shelter`): lying down (empty hand on the ground, or on
+  bedding of leaves and grass) with ground contact through bedding; the reserve
+  refills fully only lying down (standing, at a quarter of the rate). Wind depends on
+  the walls around the body (`sa_body.exposure`) instead of the sky above.
+- Plan notes (the user): fire that spreads by kinds of wood; drill woods; walking stick
+  and spear; light; darker nights, overcast and moon phases.
+- Fire (`mods/sa_fire`): tinder (dead grass; wood shavings carved with a blade), fire
+  stacks of tinder and kindling, flint and steel that lights only a fire stack, a fire
+  that burns its fuel on the heat clock and radiates heat, which raises the body's mean
+  radiant temperature (`sa_body.irradiance`, `situation.mean_radiant`). The flint and
+  steel moved from the starting kit's mod to `sa_fire` (its old name is an alias, so
+  kits in existing worlds keep it). Hand drill and bow drill, whose tries cost stamina
+  (`sa_body.exert`). Logs split into sticks with an axe or sheath knife and a baton.
+
+- Slopes on soft ground: naturalslopeslib (Karamel, LGPL 2.1+), unchanged from Exile,
+  with slopes for Minetest Game's soils, sands, gravel, snow and clay, made when the
+  map is generated (`mods/sa_world`). The checks now also generate land (fixed seed)
+  and look for slopes and loose stones in it.
+- Plan notes (the user): fire stacks and things from sticks; sticks from logs with an
+  axe or sheath knife; knives by what they do (the pocket knife for durable fine
+  work); salt and fresh water; fewer apple trees.
+- Stamina (first called wind) and reserve (`mods/sa_body/effort.lua`, ROADMAP 2b). Stamina is the work above
+  critical power: climbing and jumping take it, a couple of minutes' rest gives it
+  back, and without it you cannot jump. The reserve, about 2,000 kcal, is drawn on by
+  all work above rest, shivering included, and refills during light activity, but not
+  while you are cold, shivering or hypothermic (the user found it rising in the cold);
+  below a
+  quarter you are tired, slower, and shiver less, so a dry cold night now wears you
+  down. Climbing and descending cost by height (Margaria 1968). The display shows
+  both. The body model takes `shiver_cap`, the share of the shivering limit available.
+- Fire and things made from sticks in the plan (Phase 3), from the user's notes.
+- Starting conditions (`mods/sa_start`): at the start of each life you choose to be
+  prepared, partly prepared or unprepared, which sets your clothes (measured
+  insulation, Lee, Zhang and Arens 2013, combined for core and limbs by
+  `tools/derive_clothing.py`) and your kit: steel axe, sheath knife, flint and steel,
+  steel bottle and food; pocket knife and plastic bottle; nothing. The body runs only
+  once a life has begun. `tools/validate_body.py` reports do-nothing times by
+  starting condition.
 - The body in the game (`mods/sa_body/situation.lua`, `player.lua`): the model runs
   per player on the heat clock (0.15), with a first climate, immersion by depth,
   clothes that soak and dry, activity levels, a display of temperatures and heat by
@@ -52,8 +201,41 @@ All notable changes to this project are recorded here. The format follows
 ### Accepted differences
 
 - The model is meant to be reasonable and playable, not exact (user). In cool air it
-  loses heat faster than Gagge's model; shivering never tires; there is no hands node.
+  loses heat faster than Gagge's model; in the model alone shivering never tires (in
+  the game the reserve tires it); there is no hands node.
   `tools/test_body.py` reports the comparison with Gagge instead of failing on it.
+
+### Fixed
+
+- Splitting a log needed a stick as a baton even with an axe, so a prepared player
+  without sticks could not split wood; an axe now splits alone (a sheath knife still
+  needs a baton).
+- Fire drills lit by a flat chance per try (1 in 6, 1 in 12), with no sign of progress,
+  so a dozen tries often failed; each try now builds heat in the notch, which cools
+  when the work stops, with smoke showing how near the ember is (FM 3-05.70, para.
+  7-29): some five tries with the bow, nine by hand.
+- A burning half of a sleeping mat took the other half with it (so a mat burnt as one
+  square); the other half is now left to burn on its own.
+- The desert sand slope had lost its slope groups: Minetest Game's farming changes
+  desert sand after the slopes were made, and the slope library passes such changes
+  on by replacing the slope's groups. Slopes are now made after farming loads.
+- Leaving the game while lying down logged a warning (getting up a player already
+  gone); lying now simply ends with the player.
+- The empty hand's place action (lying on bare ground) took the place of every
+  node's own action: the crafting spot could not be opened with an empty hand, and
+  bedding laid you on top of its square, about a metre up, facing where you looked.
+  The pointed node's own action now comes first, as in the engine's default.
+- Lying down: the body turned with the camera; it is now attached to an unseen spot
+  and stays put. The spot was first an invisible sprite, which gave the body nothing
+  to hang from and no turn, so the body lay where and as it stood; it is now an
+  upright sprite with a clear texture, as Exile's, so the body lies along the mat,
+  centred on it.
+- A dry shrub gave only a stick; it now gives itself (tinder) and a stick.
+- A carried fire put out could not be fed to a fire; it now gives its wood.
+- Fire-lighters took a try, with its work and wear, at anything, a lit fire included;
+  now only at what they can light.
+- Streaked textures on dirt slopes: their side tiles were clamped at the edge
+  (Minetest Game's `tileable_vertical = false`); on slopes they now tile.
 
 ## [0.0.1] — 2026-11-27
 

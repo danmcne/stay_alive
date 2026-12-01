@@ -124,6 +124,14 @@ function crafting.get_recipe(id)
 	return crafting.recipes_by_id[id]
 end
 
+-- Whether an item name is a tool spec: a name, or "group:...".
+local function is_tool(name, tool)
+	if tool:sub(1, 6) == "group:" then
+		return minetest.get_item_group(name, tool:sub(7)) > 0
+	end
+	return name == tool
+end
+
 function crafting.get_all(type, level, item_hash, unlocked)
 	assert(crafting.recipes[type], "No such craft type!")
 
@@ -151,9 +159,15 @@ function crafting.get_all(type, level, item_hash, unlocked)
 				}
 			end
 
-			-- Tools: needed, but not used up
+			-- Tools: needed, but not used up; one more if also an ingredient
 			for _, tool in pairs(recipe.tools or {}) do
 				local available_count = item_hash[tool] or 0
+				for _, item in pairs(recipe.items) do
+					item = ItemStack(item)
+					if is_tool(item:get_name(), tool) then
+						available_count = available_count - item:get_count()
+					end
+				end
 				if available_count < 1 then
 					craftable = false
 				end
@@ -217,26 +231,26 @@ local function give_all_to_player(inv, list)
 	end
 end
 
-local function has_tool(inv, listname, tool)
-	if tool:sub(1, 6) == "group:" then
-		local groupname = tool:sub(7)
-		for _, stack in pairs(inv:get_list(listname)) do
-			if minetest.get_item_group(stack:get_name(), groupname) > 0 then
-				return true
-			end
+-- How many items of the list a tool spec matches, less those the craft uses up:
+-- a tool may also be an ingredient (a rock pecked with another rock), and then
+-- one more is needed (Stay Alive).
+local function spare_tools(stacks, tool, used)
+	local n = 0
+	for _, stack in pairs(stacks) do
+		if is_tool(stack:get_name(), tool) then
+			n = n + stack:get_count()
 		end
-		return false
 	end
-	return inv:contains_item(listname, tool)
+	for _, stack in pairs(used) do
+		stack = ItemStack(stack)
+		if is_tool(stack:get_name(), tool) then
+			n = n - stack:get_count()
+		end
+	end
+	return n
 end
 
 function crafting.find_required_items(inv, listname, recipe)
-	for _, tool in pairs(recipe.tools or {}) do
-		if not has_tool(inv, listname, tool) then
-			return nil
-		end
-	end
-
 	local items = {}
 	for _, item in pairs(recipe.items) do
 		item = ItemStack(item)
@@ -279,6 +293,12 @@ function crafting.find_required_items(inv, listname, recipe)
 		end
 	end
 
+	for _, tool in pairs(recipe.tools or {}) do
+		if spare_tools(inv:get_list(listname), tool, items) < 1 then
+			return nil
+		end
+	end
+
 	return items
 end
 
@@ -315,6 +335,9 @@ function crafting.perform_craft(name, inv, listname, outlistname, recipe)
 	end
 	-- create item - set creator
 	local itemstack=ItemStack(recipe.output)
+	if recipe.after_craft then  -- Stay Alive: carry state from what was used up
+		itemstack = recipe.after_craft(itemstack, taken) or itemstack
+	end
 	if minetest.get_item_group(recipe.output, 'craftedby') > 0 then
 		local imeta=itemstack:get_meta()
 		imeta:set_string('creator', name)

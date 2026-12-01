@@ -76,8 +76,9 @@ met them all. Results (`tools/validate_body.py`):
   clothing each make things worse.
 
 Accepted differences: in cool air the skin is warmer and the core cools faster than
-in Gagge's model (`tools/test_body.py` reports them); shivering never tires (needs
-the energy stock, Phase 2); there is no hands node, so no numb-hands end point.
+in Gagge's model (`tools/test_body.py` reports them); in the model alone shivering
+never tires (in the game the reserve of 2b tires it); there is no hands node, so no
+numb-hands end point.
 
 **1c. Balance sheet.** From the model: how long a person lasts doing nothing, by
 season, weather and starting condition. These are the first balance targets. A
@@ -107,6 +108,21 @@ The real-world column is the "rule of threes", a rule of thumb; once the model i
 validated, the heat clock is set from the model's own time to incapacitation in the
 reference harsh condition, so that it maps to about 12 game hours.
 
+Rescaled (the user, 2026-12-01: a scale through air and water, the two anchors in
+real minutes; the rule of threes is bare survival, and one blacks out or cannot move
+before it). A straight line on a logarithmic scale through air (3 minutes, 2 real
+minutes) and water (3 days, 2 game days, 80 real minutes) puts 3 hours at 16 real
+minutes, 9.6 game hours, and 3 weeks at 5.4 game days; a straight line on an ordinary
+scale would give 3.1 game hours and 13.7 game days, far from the food target. For
+death in the harsh reference (blackout at 2.0 body hours) to come at 9.6 game hours,
+the heat clock would be 0.21 (now 0.15: 13.3 game hours). Cold water should be
+quicker still: at 0.21 the model alone gives blackout in 1 C water at 8.4 game hours,
+with the limbs failing at 4.7; drowning once the limbs fail in deep water would make
+4.7 the end. Built (the user, 2026-12-01: cold water should be quicker than air;
+fires burning and clothes drying faster in game time is fine, since logs are easy to
+get): the heat clock is 0.21, so a log keeps a fire about seven game hours, and out
+of your depth you drown when you cannot keep your head up (end of Phase 2).
+
 ## Phase 2: The body in the game
 
 The model running per player on game time, with a HUD that shows the heat budget by
@@ -119,43 +135,359 @@ and kit.
 model runs per player on the heat clock; a first climate (air from the biome's heat,
 height and time of day; wind in the open; water at the mean air temperature, at least
 0.5 °C); immersion by depth and clothes that soak and dry; activity from movement and
-digging (Compendium of Physical Activities), and 1 met in water whether swimming or
-floating (the user: no difference needed); the display; failing limbs slow you,
-blackout kills. Not yet: the starting conditions (everyone wears 0.61 clo), Exile's
-climate (seasons, weather, rain), and an energy stock, without which shivering never
-tires and dry cold never disables.
+digging (Compendium of Physical Activities); in water, 1 met for the body's heat,
+swimming or floating (swimming's effort: below, end of Phase 2); the display; failing limbs slow you,
+blackout kills. Not yet: Exile's climate (seasons, weather, rain).
 
-**2b. Energy and stamina** (the user, 2026-11-28; design, not yet built). At least two
-reserves, on different time scales, because a single one fails as Exile's did: once it
-ran down, you could not rest a little and walk on.
-- *Wind* (fast fibres; the work that cannot be sustained): drains when work goes above
-  what the body can keep up (the critical power model, Monod and Scherrer 1965; its
-  W' balance, Skiba et al. 2012) and comes back after a short rest, in real minutes.
-  Jumping and climbing draw on it most: lifting the body one block is about
-  74 kg x 9.81 m/s2 x 1 m, some 0.7 kJ of work and about 3 kJ of metabolism at 25%
-  efficiency, every jump.
-- *Glycogen* (muscle and liver, about 2,000 kcal): drains with all work above rest,
-  shivering included, and is refilled by food. When it runs low you are tired: slower,
-  weaker, and shivering fades, so a cold night finally wears you down. Balance target
-  (the user): walking on flat ground through the daylight half of a game day makes you
-  tired. Walking uphill or downhill tires you sooner (energy cost of walking by grade,
-  Pandolf et al. 1977; a correction for downhill to be sourced).
-- *Fat (and muscle)*: the food stock, on the food clock (about a game week).
+Kit to come (the user, 2026-11-29): the prepared should also carry a lantern, cord, a
+tarp or small tent for a lean-to, bedding (a sleeping pad or bag) and a walking stick;
+the poncho is there (rain). Built (2026-11-30): cord, the tarp (a lean-to, after FM
+21-76's poncho lean-to, pp. 39-40) and a foam sleeping pad; the lantern waits for
+darker nights, the walking stick for falls. Reach: about 1.4 m from the body, the eight squares
+around the one you stand on (the user); Luanti measures from the eyes, so the hand
+reaches the ground at their middles, 2.04 m from the eyes (`mods/sa_world`).
+
+Starting conditions (2026-11-28): chosen at the start of each life (`mods/sa_start`).
+The clothing is measured insulation, part by part on a manikin (Lee, Zhang and Arens,
+CLIMA 2013), combined for the core and the limbs by `tools/derive_clothing.py`, which
+checks that the same combination gives back each ensemble's measured whole-body value
+(within 5%). Prepared: turtleneck, hooded down jacket, ski trousers, gloves (3.27 clo;
+core 5.94, limbs 2.60). Partly prepared: T-shirt, long-sleeved shirt, jumper, jeans
+(1.07; 1.58, 0.83). Unprepared: T-shirt and jeans (0.57; 0.76, 0.44). The plan's "a
+single layer" for the partly prepared became a jumper over a shirt, so that the middle
+condition differs from the last in clothing as well as in kit. Kit: steel axe, sheath
+knife, flint and steel, steel bottle and 2,000 kcal of food; pocket knife and plastic
+bottle; nothing. The fire steel, bottles and food have no use until fire (Phase 3),
+water (Phase 4) and the energy stock (2b). Clothes cannot yet be taken off: in a warm
+biome the prepared sweat in their down jacket (clothing becomes items in Phase 6).
+
+Do-nothing times (`tools/validate_body.py`), soaked in 5 °C air with a 5 m/s wind: the
+limbs fail after about 9 game hours unprepared and 13 partly prepared, never prepared;
+in calm air, after 18 and 32 (from fresh, before the reserve of 2b runs down). Dry
+cold now wears you down too (2b). The gate below cannot be judged until fire and
+shelter (Phase 3) exist.
+
+**2b. Energy and stamina** (the user, 2026-11-28; built the same day, `mods/sa_body/effort.lua`).
+At least two reserves, on different time scales, because a single one fails as Exile's
+did: once it ran down, you could not rest a little and walk on.
+- *Stamina* (called wind at first; renamed, the user, so as not to be confused with
+  the weather): the work above critical power (CP), the most the body can keep up. It drains
+  above CP and comes back below it, in real time, with the time constant W'/(CP - P)
+  (Skiba et al. 2015): about two minutes at rest. CP is 75% of VO2max (70-80% in
+  healthy young people, Poole et al. 2016); VO2max 48 mL/kg/min, the median for men
+  of 20-29 (FRIEND registry); W' 80 kJ of metabolism (game choice, about 20 kJ of work).
+  Climbing a block costs 2.9 kJ (body lift at 25% efficiency, Margaria 1968), so a
+  block a second takes your stamina in about 35 seconds. Without it you cannot jump.
+- *Reserve* (energy for the day's work, about 2,000 kcal, the size of the body's
+  glycogen; BioNumbers: 200-500 g): all metabolism above rest draws on it, shivering
+  included, on its own clock of 1 body minute per game minute; it refills during
+  light activity (under 3 METs, Ainsworth et al. 2011) while the body is not
+  cold: not shivering (more than 20 W, as the HUD shows it), nor hypothermic (core
+  below 35 C, where shivering fades as the core cools). A cold body is not resting
+  (game choice, after the user found the reserve rising in the cold, 2026-11-30, and
+  in icy water once the shivering had faded, 2026-12-01): lying down, nine tenths in
+  eight hours; standing, at a quarter of that rate (game choices; the user,
+  2026-11-29: rest is lying down). Below a quarter you are tired: slower (down to 0.4 of full speed)
+  and your shivering weaker (down to 0.3 of its maximum); game choices, after "hunger
+  and exhaustion can further compound the danger" (BSA Fieldbook, 2004, p. 84).
+  Walking on the level from 06:00 leaves you tired at about 17:00 (the user's
+  target). Climbing and descending are counted by height, once, as events: uphill
+  at 25% efficiency and downhill at -120% (Margaria 1968), so a block down costs a
+  fifth of a block up; descent steeper than 45 degrees is falling and costs nothing.
+- *Fat (and muscle)*: the food stock, on the food clock (about a game week), with food
+  (Phase 4). The reserve's refill will then draw on it.
 Health (hit points) stays for injury (Phase 5).
+
+Three departures from the plan, for reasons:
+- The grade cost is by height climbed, not by Pandolf's grade term: the game's
+  terrain is steps of a block, and its walking speed is about three times a real
+  walk, but the energy of lifting the body a metre is the same at any speed.
+- Real walking runs mostly on fat, not glycogen, so glycogen alone would not tire a
+  walker in a day. The reserve is therefore energy for the day's work, as large as
+  the glycogen store, drawn on by all work above rest; it refills with rest (later
+  from the food stock), not only with food.
+- Downhill: on gentle slopes real walking costs less than on the level (Minetti et
+  al. 2002); a block-high step down is steep, and costs, but much less than a step
+  up.
+
+In a dry night in snow country (heat 0, -17 C at 03:00), standing, at heat clock 0.21:
+unprepared, the reserve is gone by about 03:00, shivering weakens and the limbs fail
+at about 04:30; partly prepared, the reserve lasts until about 06:00; prepared, it
+keeps three quarters.
+
+Work at a task (digging, chopping, prying a boulder loose) is 4 METs while the dig
+key is held (Compendium: digging), so it costs energy by the time it takes, about 2
+kcal of reserve a real second: a leaf or a rock very little, a block of tree trunk
+(two seconds with a stone axe) about 4 kcal (the user, 2026-12-01: work should cost energy, not only time;
+it does). Heavier work by material (chopping, prying) could cost more; not needed yet.
 
 **2c. Movement.** Exile's half-blocks (naturalslopeslib, LGPL 2.1+): terrain edges
 become slopes, so that you walk up gentle ground instead of jumping all the time;
-jumping costs wind (2b), another reason to avoid it.
+jumping costs stamina (2b), another reason to avoid it.
+
+*Status: built (2026-11-28).* naturalslopeslib 1.5 (Karamel) is copied unchanged from
+Exile into `mods/naturalslopeslib`; `mods/sa_world` gives slopes to Minetest Game's
+soils, sands, gravel, snow and clay, with Exile's chance (20) and settings: shapes are
+made when the map is generated, only where the ground is bare (air above), and not
+later with time or digging. A slope drops what its full block drops. Its step is half
+a block, under the player's step height (0.6), so you walk up without jumping; the
+height still costs stamina as climbing does. Stone has no slopes, as in Exile. In the
+checks' world (seed 1), 3,697 slopes in a 160 x 160 area.
+
+Rain (2026-11-29, `mods/sa_body/weather.lua`; brought forward from the deferred list
+to make the gate's wet night fair). It rains when Minetest Game's cloud noise is high,
+so rain and clouds agree: about one hour in ten, in spells of some five game hours,
+light to heavy (to 10 mm/h; AMS classes), none in dry biomes, snow below 0 C (which
+does not wet clothing yet). Rain reaches the clothes on the body's top and, carried by
+the wind at the body, on its side (drops fall at about 6.5 m/s, Gunn and Kinzer 1949);
+a roof keeps it off. The prepared wear a poncho over their clothes, keeping out nine
+tenths of it (game choice). The sky darkens, and rain or snow falls around you.
+
+The gate's night, from the model on the game's clocks (grassland, about 4 C at night,
+dry at 18:00, moderate rain all night): prepared, in the open, clothes 3% wet and core
+36.7 C at 08:00; partly prepared, in the open, clothes 70% wet, limbs stiff (31.6 C),
+core 35.3 C, reserve 28%, and in a lean-to on bedding core 36.2 C, reserve 97%;
+unprepared, in the open, core 32.8 C and limbs nearly failing (28.3 C), reserve gone,
+and in a lean-to on bedding core 36.0 C. That is the gate's shape; play decides. The
+roof's help includes the climate's stand-in (cover keeps the daily mean temperature).
 
 *Gate (the fun test):* one cold, wet night. Prepared, you get through it with little
 effort; partly prepared, only with shelter or fire; unprepared, only with skill and
 some luck. In every case the HUD tells you why you are cold.
+
+Swimming (the user, 2026-12-01): slower than walking and harder work, using stamina;
+the jump key keeps your head up, and not being able to "jump" means sinking and
+drowning. Built the same day: in water to the neck you move at about half walking
+speed. Out of your depth (water over the head, or at the neck with nothing
+underfoot), moving is swimming: 12.5 METs of effort (a crawl at about 50 yards a
+minute is 8.3 in a swimsuit, Compendium; clothed swimming takes about 1.4-1.8 times
+the energy, from search summaries of a study, not read), above critical power, so a
+fresh swimmer is out of stamina in about three real minutes in icy water, six in
+warm, and the reserve goes in about three. Keeping your head up without moving is
+floating, 1 met ("Floating on your back takes the least energy", FM 21-76, p. 164).
+Without stamina, or with failing limbs, you cannot keep your head up: you sink (drawn
+down at a node a second, since Luanti lets a player holding the jump key hover), and
+Luanti's breath and drowning do the rest. Floating in 1 °C water, partly prepared,
+the limbs fail and you drown at about 4.7 game hours; in harsh air, blackout comes at
+about 9.5.
+
+Swimming's heat goes into the water, not the body (game choice): the body model sees
+floating. Charged to the model as work, a swimmer would stay warm in icy water, since
+the limbs, one node with the legs, keep the work's heat and the work's blood flow
+carries it to the core: the reverse of "Remain still and assume the fetal position to
+help you retain body heat" (FM 21-76, p. 165) and of measurements (swimming cools
+faster than holding still, Hayward et al. 1975; in cold water the arms fail first,
+Tipton et al. 1999; both from memory, to be checked; clothed swimmers in 12 °C water
+gave up exhausted before they were hypothermic, Bowes et al. 2016, from search
+summaries). The fix in the model would be the arms as a node of their own; declined
+(the user, 2026-12-01: the effort system is already near too detailed). Known limit,
+on land too: while you work, the model's limbs stay warm and do not fail, as the
+legs' work keeps the lumped limbs warm (walking soaked in the harsh reference, the
+limbs never fail; blackout comes a little later than standing).
 
 ## Phase 3: Fire and shelter
 
 Fire by flint and steel and by bow drill; tinder, kindling and fuel that can be wet or
 dry; the fire's radiant heat into the body model. Debris shelters and lean-tos as
 structures the shelter check recognises; bedding as insulation from the ground.
+
+Fire is built, not struck into the world (the user, 2026-11-28): a spark or an ember
+lights only tinder, never a block of wood. You make a fire stack from grass (tinder)
+and sticks (kindling), light it, and feed it fuel; Minetest Game's flint and steel,
+which sets any flammable node alight, is not used.
+
+Things made from sticks (the user, 2026-11-28): a sharpened digging stick (any stick
+digs now), a hand drill fire kit, and a bow drill (with cord); later spears, snare
+parts and shelter frames (Phase 6). Each from the manuals' descriptions.
+
+No saplings (the user, 2026-11-29): leaves and bushes drop none. Gardening, if at
+all, later and more like Exile's.
+
+Wet and dry (the user, 2026-11-29, to explore): Exile's mechanic, at least for items.
+A fire put out with water leaves wet wood that will not burn, or even puts a fire out;
+put out with earth, its wood can be fed to a fire. Exile keeps wetness in nodes (wet
+soils and sands, spread from water, drying over time; wet ground and rain put fires
+out). The user also found dry grass and a dry shrub beside a fire do not catch: fire
+spread is not built yet (below).
+
+Built (2026-11-29, `mods/sa_fire`): fire spreads by kind (tinder, dead wood, pine,
+green; upward faster); wetness for places (beside water; in the open in rain and six
+game hours after) stops catching and lighting; rain costs an open fire wood and puts
+out a small one, leaving it wet; wet wood smothers a smaller fire. Carried things were
+as wet as the clothes (2026-11-29) until the user found that after a swim no fire could
+be made (2026-12-01): what you carry now stays dry, and a thing is wet by where it is;
+a fire put out wet stays wet, carried or not. Later, perhaps: carried things soaked
+by going into water with them, not by being picked up afterwards (each stack would
+carry its wetness: wet and dry ones would not stack, and crafting would pass wetness
+on). Clothes dry slowly, by a fire too: soaked, half dry after 12 to 15
+game hours (T-shirt and jeans) or 25 to 33 (partly prepared) under a lean-to at 9 C,
+the fire one metre away saving about a fifth (the model, on the heat clock), which the
+manual bears out: "drying your clothing may become a major problem ... You may even
+be able to dry each item by holding it before an open fire" (FM 21-76, p. 148). Keep
+dry. Still to come: things left out in rain as items, drying by a fire,
+a waterproof bag for tinder (the prepared kit?), and water poured from a container
+(Phase 4). Wet soils, as Exile's, if at all.
+
+Putting fires out (the user, 2026-11-29: "I really like Exile's mechanic"): a fire is
+not dug, and a stick or almost anything else does not put it out; struck with earth it
+goes out and keeps its unburnt wood, to be relit or carried; burnt out, it leaves ash
+("work sand or dirt into the coals", Birkby, The Boy Scout Handbook, 1990, p. 93).
+Water puts it out too: flowing water now; poured water with containers (Phase 4).
+Later, from Exile: a fire without air smoulders into charcoal; ash for lye and soil.
+
+Fire as danger (the user, 2026-11-29): a fire should catch what is beside it, and
+fire should be dangerous as well as useful. Woods differ, though they must be grouped
+into a few kinds: dead wood and litter catch easily; a live broadleaf tree takes a lot
+of heat; a pine, resinous, may catch even live. A fire beside a dead log should light
+it; a fire in a pine wood can run.
+
+Flammability (the user, 2026-12-01; built the same day): one number from -1 to 1 for
+whatever touches a burning fire. At 1, any touch, even a corner, catches at once
+(tinder, a fire stack, charred wood: a fire put out); between, across a face, in a
+minute times (1 - f)/f (dead wood 1/2, pine 1/4, green 1/20); at 0 nothing (rock,
+earth, anything wet); below 0 the fire goes out by the same rule, water (-1) at once.
+Some things change at a fire's touch: snow (-1/2) melts away and ice (-1/6) melts to
+water as they put it out ("make a platform on which to build the fire so that melting
+snow will not extinguish it", FM 21-76, p. 201). Earth lying there is 0; heaped on a
+fire (struck with it) it smothers it, an act rather than a touch. Fires cannot stand
+on water: a fire stack needs solid ground. Not built: sparks setting tinder alight two
+squares off (the user asked); the manual's "Clear a circle at least 1 meter in
+diameter so there is little chance of the fire spreading" (p. 64) says one cleared
+square is enough, so contact stays the rule.
+
+Wood for fire drills (the user, 2026-11-29): FM 3-05.70 (para. 7-29) asks for a
+seasoned hardwood drill and a seasoned softwood fire board; Canterbury (ch. 6) says the
+spindle and board should generally be of the same wood, soft enough to take a
+thumbnail's mark, with a harder handhold. The user: at least one piece softwood,
+above all the hearth board, the other the same or somewhat harder; probably not a
+difference by species, only soft against hard.
+
+Sticks from logs (the user, 2026-11-28): a log split into sticks and kindling with an
+axe, or with a sheath knife struck on the spine with a baton ("batoning"; Canterbury,
+*Bushcraft 101*, 2014, ch. 2, "Batoning"), not with a pocket knife.
+
+Knives by what they can do (the user asked what the pocket knife is for):
+- *Fine cutting* (flint flake, pocket knife, sheath knife): carving notches, fire-kit
+  parts and trap triggers, shaving tinder, cutting cord, cleaning fish and small game.
+  The jackknife is the tool "for finer tasks", and for skinning fish and fowl
+  (Canterbury, ch. 2, "Jackknives (folders)"). A flake does the same work but wears
+  out (40 uses now) and breaks; a pocket knife lasts. That is its purpose: durable
+  fine work, the carving every fire kit, trap and tool needs.
+- *Splitting* (sheath knife, axe): batoning logs into sticks and kindling, notches in
+  larger wood. A belt knife must be full tang to take it (Canterbury, ch. 2); a
+  folding knife does not.
+- *Felling* (axe; a sheath knife cuts saplings): trunks.
+
+*Status: fire begun (2026-11-28), `mods/sa_fire`.* Tinder is dead grass (Minetest
+Game's dry grass) or wood shavings carved from a stick with any blade (FM 3-05.70,
+fig. 7-4); green grass is not tinder. At the crafting spot, two tinder and four sticks
+make a fire stack (a tepee lay, FM 21-76, p. 66), placed on the ground. Flint and steel
+struck at it (punch) lights it one time in three (game choice; "requires ... practice",
+p. 69); struck at anything else, nothing. The fire burns 3.4 kg of wood an hour on the
+heat clock (a small campfire of 15 kW from wood at 16 MJ/kg; game choices): the stack
+lasts about two game hours, a stick fed to it (place key) about twenty minutes, a log
+about ten, most of a night. It radiates 30% of its heat (game choice); each fire is a
+point source, blocked by solid nodes, and the irradiance raises the body's mean
+radiant temperature (projected area factor 0.3, Fanger 1970). The display shows "fire
++N W". A log splits into eight sticks with an axe or sheath knife and a baton (stick,
+kept); a pocket knife cannot (Canterbury, ch. 2).
+
+One node from the fire, the body takes in about 170 W, about what hard shivering
+makes. In the taiga (-6 C at night), unprepared, standing: core 34.4 C at 10:00 with
+the fire, 33.6 C without; in snow country (-17 C) the fire alone does not save a
+T-shirt. Shelter, bedding and a reflector are still to come.
+
+Friction fire (same day, after the user's play): a hand drill (two sticks, carved with
+a blade) and a bow drill (four sticks and a cord), used at a fire stack like the flint
+and steel. Each attempt is hard work in a moment, charged to stamina and reserve as
+climbing is (`sa_body.exert`), and cannot be made without the stamina for it: the
+bow drill 4 kJ and one attempt in six, worn out after 60; the hand drill 6 kJ, one in
+twelve, 30 (game choices). Sources: FM 3-05.70, para. 7-29 ("you must exert much
+effort and be persistent"); FM 21-76, pp. 69-70; Canterbury, ch. 6; Fears ("require
+the use of a lot of energy"). The hand drill is Plant's "fire sticks" (Primitive
+Technology, 2019, the user's most trusted source on it: he has posted uncut video of
+it): "I practiced for weeks before being able to start a fire on the first try";
+built as practice (2026-11-29). Also from Plant, for later: a digging stick's tip
+charred in a fire and scraped is "harder and more durable"; digging "is much harder
+if the soil is dry"; the celt is ground with "the grinding stone and water", its head "basalt,
+granite, or limestone"; a hand axe, a stone knapped to an edge and held in the hand,
+"for light woodcutting" (saplings 5 cm thick); a celt hafted through a mortise needs
+no lashing.
+Not yet: wet tinder and fuel (with rain), ash and embers.
+
+Fire and the body, to come (the user, 2026-12-01): radiant heat reflected by a wall
+behind the fire and by one behind the body ("a reflector fire directing heat to a
+large rock or dirt bank ... You have heat from two sides", Fears, Scouting Guide to
+Survival, 2018, sec. 54); a fire in a small closed space using up the air and
+poisoning with its smoke. A mat should burn as what it was made of: dead grass and
+leaves at once, green ones slowly (now every mat burns as green leaves do).
+
+Shelter and rest (2026-11-29, `mods/sa_shelter`). Rest is lying down (the user's
+choice): the place key with an empty hand lies you on the ground, on bedding it lies
+you on the bedding; a move or a jump gets you up. Lying, a quarter of the core's skin
+and a fifth of the limbs' lie on the ground (game choices), at the place's mean air
+temperature, through flattened clothing and any bedding: 175 W lost to bare ground,
+35 W through bedding (partly prepared, taiga night). Bedding is eight leaves or
+grasses (FM 21-76, p. 46: "straw, leaves, pine needles, or grass ... for bedding"),
+0.3 m2 K/W (about a foam pad; game choice), laid as a mat two squares long (Exile's
+sleeping mat); the body lies on its surface, attached to an unseen spot so that it
+neither drifts nor turns with the camera. Wind now depends on the walls around the
+body, not on the sky above: four directions at the body's two heights, each closed by
+a solid node within three nodes; leaves on three sides keep off three quarters of the
+wind (FM 21-76, p. 46: the lean-to's back into the wind). Lean-tos and debris huts are
+built of leaves and other blocks; no new building nodes.
+
+A soaked night (from 18:00, standing in the open, or lying on bedding in a lean-to,
+or that and a fire one node away; the model on the game's
+clocks, rerun 2026-11-30 when shivering stopped the reserve's refill): in grassland
+(about 4 C), partly prepared, core 33.3 C at 08:00 with the reserve gone in the open,
+35.6 C with 25% left in the lean-to, 35.7 C with 51% with the fire too (wet clothes
+keep you shivering even by the fire); in the taiga (about -6 C) the limbs fail at
+about 04:25 in the open and 06:05 in the lean-to, and only the fire brings the partly
+prepared (11% of the reserve left) and the unprepared (none) through. Soaked, the prepared do badly as well: down stays wet all night and loses
+most of its insulation. A prepared walker would wear a rain shell, so the gate's wet
+night needs rain and waterproof layers to be fair.
+
+The slope textures (the user's screenshots): Minetest Game marks the side textures of
+grass, litter and snow on dirt as not tiling vertically, which clamps them at their
+edge; on slopes' half-height faces the edge row was smeared into streaks. The slopes'
+copies of those tiles now tile.
+
+Tools and ground (the user, 2026-11-29; built): a digging stick, which wears and does
+not stack; a lever to turn blocks (Exile's; not a plain stick, which stacks: the
+user); slopes shaped by hand from soft ground (not rock: there is no real mining),
+for ramps into caves and up ledges without jumping (crafting chosen over shaping blocks as they are dug: simpler
+code, and digging stays one step); the axe as an emergency pick, at great cost to its
+edge, since there is to be no easy mining.
+
+Edged tools (built 2026-11-29, the user's design, `mods/sa_craft/edges.lua`): the
+wear bar is the edge; a tool used badly changes to a nicked version (the user); hafts
+break and are refitted; a stone axe. The notes that led to it are item 2 below.
+
+Still to come from the same notes, in the order proposed:
+1. Fire spread with wet and dry (above): the user has now found three times that a
+   fire does not catch what is beside it (dry grass, a dry shrub, a pine block).
+2. (Built, above.) Sharpening: the axe and knives dull with use and are sharpened on a stone, which
+   does not shorten their life and may lengthen it, and makes them cut better. The
+   prepared carry a sharpening stone; one can be made by rubbing three stones flat
+   against each other with sand (as Exile grinds). Proposed: the wear bar becomes the
+   edge, not the tool's life (steel dulls rather than breaks); a dull edge cuts slower
+   (each stack's own tool capabilities, scaled by its edge); the stone restores it.
+   The user (2026-11-29): rock should damage the axe, not just dull it; perhaps the
+   head apart from the haft, since hafts break sometimes but are easily replaced; and
+   there is no stone axe yet. Sources: honing with a sharpening stone, and filing out
+   nicks (Hillcourt, Official Boy Scout Handbook, 1986, p. 83); every sharpening step
+   "removes metal from the blade" (Canterbury, Bushcraft 101, sec. 19); replace broken
+   handles (BSA Home Repairs, 2012, p. 14); a stone head pecked to take a lashing and
+   lashed to a straight hardwood handle; stone "will not hold a fine edge" but is "a
+   good chopping tool" (FM 3-05.70, 2002, paras. 12-4 to 12-6, 12-11).
+3. A manual, a field guide carried by the prepared: what each tool and material does
+   and how it is made, as simplified real life, with the manuals as sources. Teaching
+   is part of the game's purpose. Built (2026-11-29, `mods/sa_guide`): entries
+   written by hand, recipes read from the game; to grow with each new thing.
+4. The walking stick (and spear): its benefits, fewer falls and sprains and less load
+   going downhill, need falls and sprains (Phase 5); whether it saves energy is to be
+   checked against the research before it is given an effect.
 
 *Gate:* a fire and a shelter each change the night's heat budget by amounts the
 sources support.
@@ -169,6 +501,22 @@ Animals on Exile's ecosystem (populations spawn once and must breed to recover) 
 real species, catchable the ways the manuals describe: snares on runs, birds at roost,
 fish in shallow traps. Cooking.
 
+Salt and fresh water (the user, 2026-11-28): Minetest Game already has both nodes:
+`default:water_source` fills the seas, and `default:river_water_source` the rivers
+that its mapgens carve (v7's ridges, valleys). Sea water is undrinkable ("Seawater is
+about 4 percent salt. It takes about 2 liters of body fluids to rid the body of waste
+from 1 liter of seawater", FM 21-76, ch. 6; "Do not drink seawater", p. 176) unless
+distilled (ch. 6: boil it and wring the steam from a cloth). Fresh water from rivers,
+lakes and rain. Its mapgens make no lakes above sea level, so lakes would have to be
+added. Sea water stays liquid to about -1.9 C, colder than the 0.5 C floor the climate
+now gives all water.
+
+Fewer apple trees (the user, 2026-11-28): in Minetest Game every broadleaf tree of the
+deciduous forest is an apple tree (`default:apple_tree`; its trunk is "Apple Tree"),
+and each carries apples; a domestic apple does not belong in the wild. Planned: most
+broadleaf trees without fruit; wild fruit and nuts (crab apple, wild cherry, hazel,
+berries, as the manuals list them) rare, and later seasonal.
+
 *Gate:* a player who forages and traps sensibly can feed themselves; one who doesn't,
 can't.
 
@@ -180,9 +528,25 @@ with causes: untreated water, raw or spoiled meat, infected wounds, each with on
 course and treatment. Rates from the sources where they exist; game choices marked as
 such where they don't.
 
+Loose shoes (the user, 2026-12-01): shoes with their laces taken out make trips and
+sprains more likely. The laces now start in the inventory (they serve as cord); when
+trips come, they start in the shoes, and taking them out is a choice.
+
+Being hurt must show plainly, and keep showing while it lasts, without the detailed
+HUD (the user, 2026-12-01: hearts are useful for that, though the user does not like
+them).
+
 *Gate:* every illness a player suffers can be traced to something they did.
 
 ## Phase 6: Breadth
+
+Walking stick (the user, 2026-11-29): carried, it lowers the risk of a fall or a
+sprained ankle (Phase 5) and eases walking up and down hill (2b); it can be made into
+a spear, itself a walking aid. The effect sizes are to be sourced (studies of
+trekking poles).
+
+Light (the user, 2026-11-29): a flashlight or lantern (perhaps in the prepared kit,
+with batteries that run down); torches perhaps.
 
 The rest of the materials and their uses: bones, feathers, sinew, hide, bark; snares,
 spears, containers; clothing with insulation values. Clay and pots are kept but are not
@@ -198,17 +562,50 @@ adds some room.
 Playtesting against the balance sheet; a README for players; release on GitHub and
 ContentDB.
 
+The HUD (the user, 2026-12-01): in normal play, only signs and symptoms ("sweating",
+"tired", "limbs stiff", "cold", "wet clothes", "stomach pain", "diarrhoea"), with the
+details (temperatures, heat flows, stamina and reserve) on request. Until then the
+details stay on, for testing.
+
 ## Deferred
 
-- **Rain and seasons.** Later (the user, 2026-11-28), with Exile's climate.
+- **Seasons.** Later (the user, 2026-11-28), with Exile's climate. (Rain was brought
+  forward for the gate, 2026-11-29.)
+- **Darker nights** (the user, 2026-11-29): nights darker, at least sometimes, with
+  overcast skies and the phases of the moon (Luanti can set the night's light,
+  `override_day_night_ratio`, and the moon's look). With weather, the sky's radiation
+  too: a clear night sky cools a body in the open (Swinbank 1963 gives the sky's
+  temperature from the air's), and the sun warms it by day; the climate's present
+  stand-in is that cover keeps the daily mean temperature.
 - **Biome layout.** Minetest Game's biomes sit side by side with little regard for how
   climates grade into each other; the layout may be adjusted later.
+
+- **Ageing of gathered plants** (the user, 2026-12-01: maybe later). Mats, gathered
+  leaves and grass, and cut timber dry over time, from green to dead, and burn as
+  what they have become.
 
 - **Direction finding.** The user, 2026-11-27: it is easier to stay oriented in the
   game than in the real world, so it is not a priority.
 - **Celestial navigation.** A separate project, if any.
 
 ## Open questions
+
+- **A fire beside the bed** (2026-12-01). The user, unprepared and dry on a grass mat
+  one square from a fire on a cold, still night, lost about 60 W. A mat cannot lie
+  nearer, since fire spreads to all 26 squares around it, so the body's middle is 2.1
+  to 2.5 m from the fire: 30-45 W on the old HUD figure (the point-source estimate,
+  radiant 4.5 kW over 4 pi d2), and over a night hardly a difference (grassland: 81% of
+  the reserve at 08:00 against 76% with no fire). The manuals' arrangement is nearer
+  and reflected: "the well-made lean-to with its back to the wind and a reflector fire
+  directing heat into the shelter ... a wall of green limbs, rocks, and so on as a
+  reflector" (Fears, Scouting Guide to Survival, 2018, sec. 54). Simulated (grassland;
+  taiga): beside the fire, alongside it, 90%; 63%; with a reflector doubling it, 99%;
+  79%. Options: a bed beside a fire catching only now and then (sparks), not as tinder
+  in a pile; a solid block just behind a fire reflecting its heat; the lying body's
+  share of the fire by its orientation (end-on it catches far less than alongside).
+  The user's answer (2026-12-01): fire passes a face readily, an edge less, a corner
+  least, and a mat burns as the leaves and grass it is made of (both built); the
+  reflectors are planned (Phase 3, "Fire and the body").
 
 - **Time compression.** With a 40-minute day, an eight-hour night lasts about 13 real minutes
   and travel feels slow against the clock. To be judged in Phase 2.

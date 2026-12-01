@@ -3,7 +3,7 @@
 A wilderness survival game for [Luanti](https://www.luanti.org/) (formerly Minetest),
 built from survival manuals.
 
-> **Status:** unreleased. In the game you can gather rocks, flint and sticks, make
+> **Status:** unreleased. In the game you choose how prepared you are, gather rocks, flint and sticks, make
 > cord, a flint flake and a scratcher, and get cold: the body model runs for each
 > player and the display shows where your heat goes. See [`ROADMAP.md`](./ROADMAP.md) for the plan and
 > [`CHANGELOG.md`](./CHANGELOG.md) for what changed.
@@ -25,7 +25,7 @@ keep you alive outside it. You can lose easily; you can also learn not to.
    fire, wet clothing, the ground you lie on, the water you are in, sweat. Cold water,
    wind chill, wet clothes, cold ground and sweating in the cold all follow from the
    physics, not from separate rules, and the game shows you the budget.
-2. **Things have properties.** A stick digs soft ground, probes and levers; a rock
+2. **Things have properties.** A stick probes, and shaped it digs or levers; a rock
    hammers and knaps; a flint flake cuts. Recipes exist only for real changes of
    material: twisting fibre into cord, knapping, lashing, a bow drill, drying, cooking.
    Better tools make work faster; they do not unlock it.
@@ -37,11 +37,17 @@ keep you alive outside it. You can lose easily; you can also learn not to.
 
 ## Starting conditions
 
-| Condition | What you have |
-|---|---|
-| Prepared | Steel axe, knife, flint and steel, steel water bottle, food, layered clothing |
-| Partly prepared | Pocket knife, plastic water bottle, a single layer of clothes |
-| Unprepared | The clothes you are wearing |
+You choose at the start of each life.
+
+| Condition | What you wear | What you carry |
+|---|---|---|
+| Prepared | Turtleneck, hooded down jacket, ski trousers, gloves (3.3 clo), poncho | Steel axe, sheath knife, sharpening stone, flint and steel, tarp, sleeping pad, nylon cord, steel water bottle, a day's food, field guide, shoelaces |
+| Partly prepared | T-shirt, long-sleeved shirt, jumper, jeans (1.1 clo) | Pocket knife, plastic water bottle, shoelaces |
+| Unprepared | T-shirt and jeans (0.6 clo) | Nothing but shoelaces |
+
+The clothing is insulation measured on a thermal manikin, part by part (Lee, Zhang
+and Arens, as tabulated in pythermalcomfort), combined for the model's core and limbs
+by `tools/derive_clothing.py`.
 
 ## What works now
 
@@ -63,27 +69,103 @@ In the game:
 - Minetest Game's world, with all its crafting-grid recipes removed; tree trunks cannot
   be broken by hand (`mods/sa_world`).
 - Exile's crafting mod in place of the grid, extended so a recipe can need a tool that
-  it does not use up (`mods/crafting`).
+  it does not use up (even one that is also an ingredient: a rock pecked with another
+  rock), and can carry state from what it uses up (`mods/crafting`).
+- Edged tools (`mods/sa_craft/edges.lua`): the wear bar is the edge. Axes and knives
+  dull with use and cut more slowly (a blunt edge three times as slowly), but steel
+  does not break; a sharpening stone (three rocks ground flat with sand at a grinding
+  spot; the prepared carry one) hones them at a crafting spot. An axe used on rock becomes a nicked axe,
+  slow on wood until the nicks are ground out with sand on the stone. Now and then a
+  haft breaks, leaving the head: carve a haft from a stick with a blade and fit it; the
+  head keeps its edge. A stone axe: its head a hard (grey) rock pecked with another
+  rock and ground with sand at a grinding spot (free, placed only on stone, a boulder
+  or sandstone, as Exile's), fitted with a haft and cord; a third of the steel axe's
+  speed, and it cannot break rock.
 - Materials (`mods/sa_craft`): rocks, flint nodules and boulders lie on gravel, beaches,
   bare stone and cave floors, and more rarely on soil (Exile's meshes); rocks and flint
   are picked up by hand. Leaves sometimes give a stick, and bush stems and dead shrubs
-  break into sticks; a stick in hand digs soil faster (a digging stick). Grasses are
+  break into sticks. A digging stick (a stick shaved to a point) digs soil and gravel
+  faster than the hand. Any tool in the hand gathers what the hand does (soil,
+  gravel, grass, leaves, bush stems, boulders) somewhat faster, a stick only just;
+  digging soil blunts an edge. A lever (two sticks) turns blocks: punch to turn, place key to
+  tip over. A block of soft ground as it is dug (dirt, dry dirt, permafrost, sand,
+  gravel, snow) can be shaped into a slope, to walk up a step without jumping; the
+  lever and slopes come last in the crafting list. Only the steel axe breaks rock,
+  slowly, and it is nicked doing it. Grasses are
   fibre.
-- At a crafting spot: grass cord (4 grasses), a flint flake (flint, struck with a rock,
-  which you keep), rocks from a boulder (struck with a rock), and a scratcher (a flake
-  retouched with a rock) that scratches Exile's symbols on surfaces.
+- At a crafting spot: grass cord (4 grasses), a flint blade (flint, struck with a rock,
+  which you keep), a hand axe (grey rock or flint knapped with a rock; it cuts bush
+  stems into sticks in a second, not trees), rocks from a boulder (struck with a
+  rock), and a scratcher (a blade retouched with a rock) that scratches Exile's
+  symbols on surfaces. Flint nodules are drawn as rounded stones, the blade as the
+  knapped point.
 - The body (`mods/sa_body`): every real second each player's body is advanced on the
-  heat clock (0.15 body minutes per game minute), in air whose temperature comes from
+  heat clock (0.21 body minutes per game minute), in air whose temperature comes from
   the biome, height and time of day, with wind in the open and water near freezing in
   snow country. Water up to the knees, waist or neck soaks the clothes below it, and
-  wet clothes dry in the air. The display, top right, shows air, wind and water
+  wet clothes dry in the air. Swimming is about half as fast as walking and hard work:
+  it runs your stamina down in a few minutes and your reserve about six times as fast
+  as walking, and does not keep you warm. Out of your depth the jump key keeps your
+  head up; without stamina, or with failing limbs, you sink and drown. Floating
+  (keeping your head up without moving) costs no more than standing still. The
+  display, top right, shows air, wind and water
   temperatures, your core, limb and skin temperatures, and the heat lost by cause
   against the heat made. Limbs below 32 °C slow you down; at 28 °C they fail; a core
   below 30 °C is a blackout, and alone in the cold that kills you.
+- Fire (`mods/sa_fire`): tinder (dead grass, or shavings carved from a stick), a fire
+  stack of tinder and kindling, lit only by flint and steel or a hand or bow drill (hard
+  work, which takes stamina); the fire burns the wood it
+  is fed and warms anyone near it, and the display shows by how much. Earth (soil,
+  sand, gravel, snow) puts it out and it keeps its unburnt wood, to be relit or carried;
+  nothing else puts it out, and a bare hand is burned. A fire that burns out leaves ash.
+  Everything touching a fire has a flammability from -1 to 1. Above 0 it catches, most
+  readily across a face of the fire's square, less across an edge, least across a
+  corner, upward faster: tinder, a fire stack and charred wood (1) at once at any
+  touch, dead wood (fallen or cut logs, planks) in about a minute, pine in minutes,
+  green plants, bedding made of them and live broadleaf trees only slowly. Below 0 it
+  puts the fire out: water at once at any touch; snow and ice melt as they do it
+  (snow melts away, ice to water), so clear the snow from around a fire. Rock and
+  earth (0) do nothing. Wet things do not catch: anything beside
+  water, or open to the sky while it rains and for six game hours after. Wet tinder
+  cannot be lit, so in rain make fire under cover; rain costs an open fire wood and
+  puts out a small one, which stays wet as long, and wet wood fed to a smaller fire
+  smothers it. What you carry stays dry, whatever your clothes; a fire put out wet
+  stays wet, carried or not. Practice makes
+  friction drills easier: every try counts, until one
+  try brings an ember (Plant, Primitive Technology).
+  Logs split into sticks with an axe, or a sheath knife and a stick as a baton.
+- Rain (`mods/sa_body/weather.lua`): it rains when Minetest Game's clouds are thick,
+  about one hour in ten; rain wets your clothes in the open, more in wind, and a roof
+  keeps it off. The prepared have a poncho. Below freezing it snows.
+- Reach: standing on a square, you reach the eight around it, and the floor of a hole
+  one deep in any of them (2.85 m from the eyes, where Luanti measures it; so on the
+  level, the ground two squares away).
+- Shelter and rest (`mods/sa_shelter`): lying down to rest, on the bare ground or on
+  bedding of leaves and grass; the reserve refills fully only lying down. Walls cut
+  the wind. The prepared carry a tarp, pitched as a lean-to over two squares (no rain
+  beneath, no wind from behind; FM 21-76's poncho lean-to), a foam sleeping pad and
+  nylon cord.
+- Slopes on soft ground (`mods/sa_world`, with Exile's `mods/naturalslopeslib`): the
+  bare edges of soil, sand and gravel are half-block steps, so you walk up gentle
+  ground without jumping.
+- Stamina and reserve (`mods/sa_body/effort.lua`), shown under the temperatures. Climbing
+  and jumping take your stamina (about 35 blocks of steady climbing empties it); a couple
+  of minutes' rest brings it back, and without it you cannot jump. A day's walking,
+  and shivering through a cold night, use up the reserve; below a quarter you are
+  tired, slower, and shiver less. Rest refills it, most of the way in a night, but not while you are cold (shivering,
+  or hypothermic).
+- The field guide (`mods/sa_guide`): chapters on keeping warm, fire, stone, wood and
+  cord, and edged tools; what each thing is for and how it works, with its source, and
+  how it is made, read from the recipes themselves, so it stays in step with them.
+  Punch or use it to read.
+- Starting conditions (`mods/sa_start`): at the start of each life you choose how
+  prepared you are, which sets your clothes, as the body model sees them, and your kit.
+  The axe fells trees and the knives cut; the bottles and the food are carried but
+  have no use until water and food exist. The prepared carry a field guide.
 - A 40-minute day; damage always on, creative mode off.
 - `tools/check_game.sh` starts a headless server on a fresh world and checks these
-  rules in Luanti itself (24 checks, including the per-player loop with a stand-in
-  player).
+  rules in Luanti itself (97 checks, including the per-player loop and the choice of
+  starting condition with a stand-in player).
 
 ## Playing
 
@@ -94,11 +176,32 @@ once:
 ln -s ~/Projects/stay_alive ~/snap/minetest/current/games/stay_alive
 ```
 
-Then start Luanti, choose Stay Alive and create a new world. To make things, open the
+Then start Luanti, choose Stay Alive and create a new world, and choose how prepared
+you are. To make things, open the
 inventory, click the crafting spot to make one, place it, and right-click it. The
 place key does the same as a right-click, and can be set in Settings, Controls. With
 the scratcher, the place key opens the symbols; punching a surface scratches the
-chosen one. To try things out without gathering, grant yourself creative in a test
+chosen one. To make a fire: carve wood shavings from a stick with a blade, or pick dead
+(dry) grass; at the crafting spot make a fire stack from two tinder and four sticks;
+place it, and strike it with the flint and steel (punch) until it catches; feed it
+sticks or logs with the place key. To put it out, strike it with a block of earth or
+sand (punch); relight it the same way as a stack, or dig it to carry it with its wood,
+then place it and light it, or feed it to another fire like wood. A dry shrub gives
+itself (tinder) and a stick. Without flint and steel, make a hand drill (two
+sticks, with a blade) or a bow drill (four sticks and a cord, with a blade) and use it
+the same way: each try is hard work and takes stamina, and builds heat in the notch
+(more smoke as it nears an ember: about five tries with the bow, nine by hand);
+keep going, since the notch cools within a minute if you stop. To rest, lie down: the place
+key with an empty hand on the ground, or on bedding (eight leaves or grasses at the
+crafting spot; it is laid two squares long, away from you, and needs level ground);
+move or jump to get up. A tarp is placed on the ground facing you: a lean-to over the
+square pointed at and the one to its right, open towards you. Rest lying down refills your reserve, if you are not cold (shivering or hypothermic); bare
+ground draws your heat, bedding keeps it. Walls of leaves or other blocks keep the
+wind off; a roof keeps off the night sky. A log splits into sticks at the crafting spot with
+an axe, or a sheath knife and a stick as a baton. To make a ramp, shape a block into a
+slope at the crafting spot, place it, and turn it with a lever. The display's heat line
+starts with the net: plus, you are warming; minus, cooling. To try things out without gathering,
+grant yourself creative in a test
 world: `/grant singleplayer creative`.
 
 ## Running the tests
@@ -116,6 +219,7 @@ python3 -m venv .venv
 .venv/bin/pip install pythermalcomfort lupa
 cd tools
 ../.venv/bin/python derive_params.py    # writes mods/sa_body/params.lua
+../.venv/bin/python derive_clothing.py  # writes mods/sa_start/clothing.lua
 ../.venv/bin/python validate_body.py    # cold-water figures and other checks
 ../.venv/bin/python test_body.py        # comparison with Gagge in mild conditions
 ```
@@ -128,11 +232,19 @@ installation is needed.
 - **Minetest Game** for the world, plants and basic nodes: 19 of its mods, unchanged,
   in `mods/mtg` (code LGPL 2.1+, media CC BY-SA 3.0; `mods/mtg/README.md` lists what is
   taken and what is left out).
+- **naturalslopeslib** 1.5 by Karamel (LGPL 2.1+; models CC0, rough models by DanRPI),
+  unchanged, from Exile, in `mods/naturalslopeslib`.
 - **Exile** (GPLv3): the crafting mod by rubenwardy (LGPL 2.1+), in `mods/crafting`,
   with the change noted in its README; the grafitti API (AspireMint, adapted by Dokimi),
   in `mods/grafitti`; in `mods/sa_craft`, the crafting spot and its texture, the
   scratcher's symbols (Dokimi, CC BY-SA 3.0) and the rock and boulder meshes (Dokimi
-  and Jan Wielkiewicz, CC BY-SA 3.0). The menu icon is from Survive, Dan McNeill's
+  and Jan Wielkiewicz, CC BY-SA 3.0); in `mods/sa_fire`, the fire stack's texture
+  (Dokimi, CC BY-SA 3.0); in `mods/sa_shelter`, the bedding's shape and its textures,
+  from the sleeping mat (Dokimi, CC BY-SA 3.0), and the way of lying a body on an
+  unseen spot, from `bed_rest`; in `mods/sa_fire`, the extinguished fire's texture
+  (Dokimi, CC BY-SA 3.0) and the ash's (cx384, WTFPL); in `mods/sa_craft`, the grinding
+  spot and its texture (Dokimi, CC BY-SA 3.0); in `mods/sa_craft`, the lever and its texture (Dokimi, CC BY-SA 3.0). The fire's flame and the flint and steel use Minetest Game's
+  fire textures, and the field guide its written book's. The menu icon is from Survive, Dan McNeill's
   Exile fork. Planned: the temperature field, the illness
   framework, the shelter check and the animal ecosystem (permanent populations on
   mobkit), credited file by file when copied.
@@ -150,7 +262,12 @@ The manuals the game draws on, all in the author's library:
 For the body model: A. P. Gagge, A. P. Fobelets and L. G. Berglund, "A standard
 predictive index of human response to the thermal environment", *ASHRAE Transactions*
 92 (1986); ASHRAE Standard 55-2020; pythermalcomfort (Tartarini and Schiavon, MIT
-licence).
+licence). For the starting clothing: J. Lee, H. Zhang and E. Arens, "Typical clothing
+ensemble insulation levels for sixteen body parts", CLIMA 2013. For wind and the
+reserve: R. Margaria (1968), efficiencies of positive and negative work in walking;
+Poole et al. (2016) and Skiba et al. (2015) on critical power and W'; the FRIEND
+registry (Kaminsky et al. 2015) for VO2max; Ainsworth et al. (2011), the Compendium
+of Physical Activities.
 
 ## Licence
 

@@ -109,7 +109,7 @@ end
 -- c holds what is common to both segments (air, sweat demand).
 local function skin_out(t, g, env, c)
   local wet = c.wet
-  local conv, rad, ewet, esk, water, ground = 0, 0, 0, 0, 0, 0
+  local conv, rad, ewet, esk, water, ground, radiant = 0, 0, 0, 0, 0, 0, 0
   if g.air > 0 then
     local r_cl = 0.155 * g.clo * (1 - S.wet_loss * wet)
     local f_a = 1.0 + 0.15 * g.clo
@@ -134,6 +134,7 @@ local function skin_out(t, g, env, c)
     ewet = e_cloth(t_cl)
     conv = f_a * h_c * (t_cl - env.tdb)
     rad = f_a * h_r * (t_cl - env.tr)
+    radiant = f_a * h_r * (env.tr - env.tdb)  -- of rad: what a fire adds, above the air's own
     -- Sweat and skin diffusion through the clothing (Gagge et al. 1986).
     local i_cl = (g.clo > 0) and 0.45 or 1.0
     local r_ea = 1.0 / (c.lr * f_a * h_c)
@@ -147,7 +148,7 @@ local function skin_out(t, g, env, c)
       esk = w * e_max
     end
     local A = g.area * g.air
-    conv, rad, ewet, esk = conv * A, rad * A, ewet * A, esk * A
+    conv, rad, ewet, esk, radiant = conv * A, rad * A, ewet * A, esk * A, radiant * A
   end
   if g.imm > 0 then
     water = (t - env.t_water) / (0.155 * g.clo * S.imm_keep + 1 / S.h_water)
@@ -159,7 +160,8 @@ local function skin_out(t, g, env, c)
              * g.area * g.gnd
   end
   return conv + rad + ewet + esk + water + ground,
-         { conv = conv, rad = rad, wet = ewet, sweat = esk, water = water, ground = ground }
+         { conv = conv, rad = rad, wet = ewet, sweat = esk, water = water, ground = ground,
+           radiant = radiant }
 end
 
 -- Solve a skin temperature: heat in from the body equals heat out to the world.
@@ -209,7 +211,7 @@ local function substep(s, env, h)
   local work = math.max(m_act - basal, 0)
   local scale = math.min(m_act / basal, 1)
   local shiver = 19.4 * colds * c_cold * A
-  shiver = math.min(shiver, S.shiver_max_met * MET * A)
+  shiver = math.min(shiver, S.shiver_max_met * MET * A * (env.shiver_cap or 1))
   shiver = shiver * clamp((s.t_core - S.shiver_fade_lo)
                           / (S.shiver_fade_hi - S.shiver_fade_lo), 0, 1)
   -- Muscle heat in the core segment (work and shivering) is made outside the
@@ -275,6 +277,9 @@ local function substep(s, env, h)
     q_conv = sum("conv"), q_rad = sum("rad"), q_wet = sum("wet"),
     q_water = sum("water"), q_ground = sum("ground"), e_skin = sweat,
     q_resp = q_res + c_res,
+    -- heat from radiant sources (a fire) above the air's temperature, taken in
+    -- at the clothing's surface, W; q_rad is net of it
+    q_radiant = sum("radiant"),
     -- heat made, W
     metabolic = m_total - shiver, shivering = shiver,
     -- net change of heat stored, W
@@ -301,6 +306,7 @@ end
 --   t_water                          water temperature, C
 --   ground_core, ground_limbs        fraction of each segment's skin on the ground
 --   t_ground, r_bed                  ground temperature, C; bedding, m2 K/W
+--   shiver_cap                       share of the shivering limit available (default 1)
 -- Returns the state (updated in place) and the last substep's results.
 function M.step(s, env, dt)
   dt = dt or 1
