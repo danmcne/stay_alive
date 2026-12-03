@@ -661,6 +661,52 @@ Still to come from the same notes, in the order proposed:
    can be made again, nylon cannot. Cord used in anything stays there: nothing is
    taken apart to get its cord back (a broken haft leaves the head, and the lashing
    is lost with it).
+
+   Hafts (the user, 2026-12-03: they break "pretty frequently", without hitting rock;
+   at least double the time). Every dig with the axe in hand had a chance to break it,
+   gathering leaves, sand and rocks too. First answer: only chopping and rock, a chop
+   half as often. The user then: leaves and grass no worse than chops; sand, gravel,
+   soil, ice, rock and boulders should hurt; one or two grace strikes on anything for
+   misclicks; loose stones and flint come up in the free hand; the same for knives and
+   choppers; the rate a cut back to what it was. Built (`sa_craft.strike`): clean
+   (wood, leaves, grass: the tool's wear, a haft 1/500 steel, 1/200 stone), gritty
+   (soil, sand, gravel, not snow: blunts), hard (rock, ice, boulders: blunts by a
+   fifteenth besides, nicks an axe, a haft 1/10), free (loose stones, flint); the first
+   two gritty or hard strikes in a row (within 30 s, no clean cut between) cost
+   nothing. The flint blade and hand axe wear out by the same rule. The user then:
+   snow clean; permafrost and other materials placed as I like; the game's own things
+   (mat, tarp, fire put out) mostly free. Built: snow clean and costing no edge (it
+   was clean already, but wore an edge as soil does); permafrost hard (frozen ground,
+   as ice), clay gritty; the game's things all free (group `free_hand` for the ash and
+   grinding spot; the rest broke at a touch already).
+
+   Grinding and stamina (the user, 2026-12-03: stamina rose while grinding; it should
+   cost energy as well as time). Holding the key counted as digging, 4 METs, below
+   the body's critical power, so stamina came back as it would on a walk. But
+   grinding is work for the arms, which tire well below the legs' critical power the
+   model has. Each step now costs 5,000 J of hard work through `sa_body.exert`, as a
+   fire drill's stroke does: from fresh, some two minutes of steady grinding leave you
+   out of breath, and the 36 steps take about 3.6 minutes of work and rest instead of
+   3 (simulated on the stamina model; game choice).
+
+   Hard work (the user, the same day: "arm work (digging, chopping, grinding, getting
+   boulders, etc)" should count against energy/stamina; gathering grass and leaves
+   can cost less, picking up stones and flint almost nothing). Every dig counted as
+   digging, 4 METs, on the reserve's game-time clock: it drew the reserve (holding the
+   key some eight real minutes empties it) but never stamina. A rate of hard work on
+   that clock would empty the reserve in a couple of minutes, since the game makes a
+   block of wood or earth in a second or two, faster than anyone works. So the
+   intensity is put on stamina's real-time clock: the fastest axe work in the
+   Compendium of Physical Activities, 51 blows a minute, 17.5 METs (code 11250,
+   Ainsworth et al. 2011, as tabled at pacompendium.com; not read in the paper), and
+   hard work costs its excess over digging for as long as the dig takes, as momentary
+   work through `sa_body.exert` (`sa_body.dig_work`, wrapping `minetest.node_dig`).
+   Hard: wood, earth, sand, gravel, snow, rock, ice, frozen ground, boulders, and
+   grinding (now charged the same way, 5,870 J a step). Not: leaves, grass, plants,
+   and what comes up at a touch or in the free hand. Steady hard work from fresh: out
+   of breath in about two minutes (128 s on the model); a trunk with a steel axe,
+   1.2 kJ; the reserve hardly notices the extra. Out of breath, a hard dig does
+   nothing ("You are too out of breath. Rest a moment.").
 3. A manual, a field guide carried by the prepared: what each tool and material does
    and how it is made, as simplified real life, with the manuals as sources. Teaching
    is part of the game's purpose. Built (2026-11-29, `mods/sa_guide`): entries
@@ -673,6 +719,41 @@ Still to come from the same notes, in the order proposed:
 sources support.
 
 ## Phase 4: Water, food and animals
+
+*Status: water begun (2026-12-03), at the user's "let's continue with the plan".*
+Body fluids (`mods/sa_body/fluids.lua`): a deficit and a stomach, in litres, on the
+reserve's clock. Losses: the heat model's water_loss (sweat, skin, breath; 46 g/h at
+rest at 20 C, 148 walking) and 1.0 L a day of urine and faeces, falling to FM 21-76's
+0.5 L minimum (p. 17) as thirst sets in, so a day of some walking costs about 2.9 L
+against FM 21-76's "2 to 3 liters" at 20 C (p. 16). Stages as shares of body fluids,
+taken as three quarters of body weight (p. 53): thirst 2%, weakness 5% (slower), an
+inability to walk 10% (a crawl, no jumping), death 15% (pp. 16-17; "may result in
+death"; here it does). FM 21-76 counts in "body fluids"; physiology tables usually
+count in body weight, which would put each stage a third later. Drinking
+(`mods/sa_water`): by hand (the hand points at liquids; its place key at water drinks
+a quarter litre) or from the kit's bottles (a litre, full at the start; the use key
+drinks, the place key at water fills; a bottle is not placed); the stomach holds a
+litre (p. 17) and passes it on at a litre an hour (game choice), and you can drink
+whenever it has room ("even when not thirsty", p. 17), what the body does not need
+going as urine. Not yet: water's risks (Exile: a small chance of illness, worse by
+mud; Phase 5's illness), boiling, rain caught, snow and ice melted. A side effect:
+with an empty hand you point at water, not through it, so you cannot dig a river bed
+by hand.
+The user's play (2026-12-03): the bottles did not seem to start full. They did, but
+nothing said so, and a sip was refused while the body had lost nothing ("You cannot
+drink any more just now"): the first build let you drink only what the body lacked,
+my rule, against FM 21-76's "even when not thirsty". Fixed: a bottle says what is in
+it from the start, and you drink while the stomach has room.
+Salt water (the user, the same day: "maybe we just defer this and make everything
+fresh water for now?"). The first build made rivers fresh and the sea salt, a litre
+of seawater costing two of body fluids ("Seawater is about 4 percent salt. It takes
+about 2 liters of body fluids to rid the body of waste from 1 liter of seawater", FM
+3-05.70, 2002, fig. 6-2, p. 6-4; FM 21-76's figure 6-2 says the same). But Minetest
+Game's mapgens put little fresh water above sea level: rivers only, an add-on, not in
+every world. So all water is fresh for now, and the salt code is gone. To come back
+with fresh water to find (lakes, springs, rain caught, snow melted; or, the user's
+thought, water connected to a large or deep enough body is salt), and with it a way
+to empty a bottle without drinking it.
 
 Water sources that differ in risk (flowing, stagnant, rain) and ways to make it safe
 (boiling, in a pot or with hot stones in a bark or hide container, if the manuals
@@ -696,6 +777,19 @@ deciduous forest is an apple tree (`default:apple_tree`; its trunk is "Apple Tre
 and each carries apples; a domestic apple does not belong in the wild. Planned: most
 broadleaf trees without fruit; wild fruit and nuts (crab apple, wild cherry, hazel,
 berries, as the manuals list them) rare, and later seasonal.
+
+Species (the user, 2026-12-03): animals, plants, fungi, even rocks and minerals, of
+the kinds the survival manuals name as useful and as dangerous, each to be found in
+its right biome; not only those (a world of nothing but useful and dangerous
+things is not a world), and not fine distinctions the manuals do not make (spruce,
+fir and pine; white and red oak). Minetest Game already has a good range. The lists
+to start from: FM 21-76 (1992), appendices B (edible and medicinal plants), C
+(poisonous plants), D (dangerous insects and arachnids), E (poisonous snakes and
+lizards) and F (dangerous fish and molluscs), and its chapters' plant foods by
+climate (tropical, arctic and subarctic, seashore); the other manuals in the
+library for the temperate lands most of the game is. Rocks and minerals with uses
+(flint and chert for edges, hard rock for axe heads, Phase 3; others as the
+manuals give them) belong with Phase 6's materials.
 
 *Gate:* a player who forages and traps sensibly can feed themselves; one who doesn't,
 can't.
@@ -729,8 +823,42 @@ them).
 ## Phase 6: Breadth
 
 Felling (the user, 2026-12-03: can a whole tree fall when its base is cut, even if
-only straight down?). Now the trunk above a cut block floats, as in Minetest Game.
-Possible in Luanti, either way. On digging a trunk block of a tree that grew (not
+only straight down? Then: "if you can get toppled to work, that would be great").
+Built the same day (`mods/sa_world/felling.lua`), toppled, as below, with two
+changes after felling real trees of every kind in Carpathian and v7 worlds: the
+falling tree is found level by level, each block standing on the cut, on the
+falling tree or on no trunk (a block on another trunk belongs to that tree: a
+neighbour whose crown touches stays standing, and a jungle tree's buttress roots
+stay as stumps, so cut the trunk above them); and the log lands as a falling tree
+does, the block k up landing k out, dropping from that height (a low rise or wall
+takes it on top; a wall higher than the falling trunk stops it). Felled logs are
+green wood (meta `green`, read by sa_fire). Not yet: it hurts nothing it lands on.
+The user's play: it mostly works, if the tree is felled where there is room; but
+the leaves turned straight into the sticks they drop (the user wanted them, for a
+lean-to), there was usually a single block floating near where the top had been
+(the branches, dropped as one stack of logs, an item spinning in the air), and the
+acacia lay in a straight line: "I would prefer to have the two dimensional
+projection of the tree fall on the ground". Rebuilt the same day: the tree turns
+about its base, a block h up and b to the side landing h out and b to the side, so
+the tree as seen from the stump lies on the ground, branches beside the trunk,
+leaves at the crown end as leaf blocks (as if placed: they do not decay), piled two
+high, the rest dropped as leaves; apples and the like drop. A block that would rest
+on another standing tree drops instead of hanging in it. Felled in Carpathian and
+v7 worlds, every kind: nothing left floating over the stump.
+The user's next play (2026-12-03): snow on the leaves, and marks scratched on the
+trunk, stayed in the air; collecting some leaves first seemed to leave others in the
+air (perhaps); not every leaf need be kept ("some of which are already crushed").
+Fixed: after the fall Luanti's check for falling runs where the tree was (as after
+any dig), so snow falls and the marks, attached to the trunk, go; a leaf goes with
+the nearest trunk, and a stump below the cut holds none (before, any other trunk
+within three blocks kept a leaf, the stump among them). Felled in ten Carpathian
+regions: a snowy pine's 40 snow blocks all came down; nothing left unsupported.
+The user then: leaves can still be left hanging, by digging away everything around
+them; fallen leaves need to fall when unsupported (leaves on standing trees cannot).
+Built: each kind of leaves has a fallen twin (`sa_world.fallen_leaves`), the same
+but for falling when nothing holds it up and not decaying; felling lays these, and
+gathered they give the leaves.
+The plan before building, kept for its reasons: possible in Luanti, either way. On digging a trunk block of a tree that grew (not
 one placed by a player: placed trunks carry `cut` meta, sa_fire), find the trunk
 blocks joined to it above (a flood fill over that tree's trunk, capped so that it
 stays within one tree). Straight down: each becomes a falling block
@@ -789,9 +917,22 @@ details stay on, for testing.
   climates grade into each other; the layout may be adjusted later. The user
   (2026-12-03): to talk about later, the biomes' size and distribution, and the caves.
 
+- **Cord from long grass only** (the user, 2026-12-03: "at some point we may want to
+  prevent cord from being made with short grass"). Minetest Game's grass grows in five
+  heights and every one drops the shortest; the drop would have to follow the height.
+
 - **Ageing of gathered plants** (the user, 2026-12-01: maybe later). Mats, gathered
   leaves and grass, and cut timber dry over time, from green to dead, and burn as
-  what they have become.
+  what they have become. The user (2026-12-03): drying and seasoning take weeks or
+  months, longer than the survival the game is about for now: deferred.
+- **Green and dead wood as items** (the user, 2026-12-03). On the ground the kinds
+  burn differently (dead 1/2, pine 1/4, green broadleaf 1/20: lying dead wood catches
+  far sooner), but a log picked up is just a log: a felled green log gathered and
+  set down again burns as cut, dead timber. The kind should go with the item.
+- **Wet earth** (the user, 2026-12-03). Sand, dirt, clay and the like in contact with
+  water should be wet, and so put a fire out rather than feed it (a negative
+  flammability, as water's). Places beside water are already wet for fire (Phase 3);
+  earth dug from them, carried and set down, is not. Drying deferred (above).
 
 - **Direction finding.** The user, 2026-11-27: it is easier to stay oriented in the
   game than in the real world, so it is not a priority. (The prepared get the game's

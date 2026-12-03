@@ -2,6 +2,8 @@
 --
 -- Runs once every mod has loaded, so that it covers whatever they registered.
 
+sa_world = {}
+
 local EYE = player_api.registered_models["character.b3d"].eye_height
 local REACH = math.sqrt(2 + (EYE + 1) ^ 2)
 
@@ -136,3 +138,5 @@ for _, name in ipairs({"stone", "cobble", "mossycobble", "desert_stone", "desert
 	minetest.register_alias(naturalslopeslib.get_straight_slope_name(name), "default:" .. name)
 end
 naturalslopeslib.reset_defaults()
+
+dofile(minetest.get_modpath("sa_world") .. "/felling.lua")

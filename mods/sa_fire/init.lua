@@ -287,7 +287,7 @@ minetest.register_node("sa_fire:ash", {
 	sunlight_propagates = true,
 	walkable = false,
 	floodable = true,
-	groups = {crumbly = 3, attached_node = 1},
+	groups = {crumbly = 3, attached_node = 1, free_hand = 1},  -- picked up by hand (sa_craft.strike)
 	sounds = default.node_sound_dirt_defaults(),
 })
 
@@ -344,6 +344,10 @@ local function kind(pos, node)
 	end
 	local pine = name:find("pine") ~= nil
 	if is("tree") then
+		-- A tree just felled is green wood, lying or not (mods/sa_world, felling.lua).
+		if minetest.get_meta(pos):get_int("green") == 1 then
+			return pine and "resin" or "green"
+		end
 		local lying = node.param2 >= 4  -- a trunk on its side: a fallen log
 		if lying or minetest.get_meta(pos):get_int("cut") == 1 then
 			return "dead"

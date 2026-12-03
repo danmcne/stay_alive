@@ -179,8 +179,8 @@ minetest.register_craftitem("sa_start:tarp", {
 	on_place = pitch,
 })
 
--- Carried, but of no use until water and food exist (Phase 4). Texture from
--- Minetest Game's vessels mod.
+-- A litre bottle, full at the start, filled and drunk from at rivers (mods/sa_water).
+-- Texture from Minetest Game's vessels mod.
 minetest.register_craftitem("sa_start:plastic_bottle", {
 	description = "Plastic Water Bottle",
 	inventory_image = "vessels_glass_bottle.png^[multiply:#c8e4ff",
@@ -251,8 +251,8 @@ local function formspec()
 		y = y + 2.1
 	end
 	fs[#fs + 1] = ("textarea[0.5,%.1f;11,1.6;;;%s]"):format(y, minetest.formspec_escape(
-		"Drinking and eating come in later versions; until then the bottles and the food "
-		.. "are carried but not used."))
+		"Drink at water by hand, or fill a bottle there. Eating comes in a "
+		.. "later version; until then the food is carried but not eaten."))
 	return table.concat(fs)
 end
 

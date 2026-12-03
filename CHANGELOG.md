@@ -16,7 +16,8 @@ All notable changes to this project are recorded here. The format follows
 - A stone axe head is ground a bit at a time: the grinding spot pecks a rock into a
   blank, which is ground by holding the dig key on the spot with it in hand, a step
   every five seconds, 36 steps (some five real minutes in play); the blank keeps its progress (its wear
-  bar) and, ground through, becomes a head with a keen edge.
+  bar) and, ground through, becomes a head with a keen edge. Each step is hard work,
+  as chopping is: some two minutes of it leave you out of breath.
 - The night sky: cloud cover from Minetest Game's clouds (clear about three hours
   in five, overcast when it rains; the clouds drawn match), and by night under open
   sky the body radiates to a sky colder than the air (Lienhard and Lienhard, eq.
@@ -24,6 +25,20 @@ All notable changes to this project are recorded here. The format follows
   the daily swing reaches wherever the outside air does, less into enclosed spaces.
 - Out of breath, the Special key no longer runs or swims fast (it ran on uphill at
   no stamina).
+- Hard work with the arms takes stamina: chopping, digging earth, sand or snow,
+  breaking rock or ice, prying boulders and grinding cost, besides digging's 4 METs,
+  the excess of the fastest axe work measured (17.5 METs) for as long as the dig
+  takes; about two minutes of it leave you out of breath, and then a hard dig does
+  nothing until you rest. Gathering leaves and grass, and picking up loose stones,
+  cost nothing besides.
+- What a strike does to an edge depends on what it strikes: wood, leaves, grass and
+  snow are clean cuts (a haft some 500 cuts for a steel axe, 200 for a stone one;
+  snow costs no edge); soil, sand and gravel blunt; rock, ice, permafrost and boulders
+  blunt, nick an axe and break a haft one strike in ten; loose stones and flint, and
+  the things the game makes (mats, tarp, fire stack, fire put out, ash, the crafting
+  and grinding spots), cost nothing (the free hand). The first two
+  strikes on soil or rock in a row cost nothing (a misclick). Knives, flint blades
+  and hand axes alike.
 - A recipe that takes any cord uses grass cord first, then nylon cord, and shoelaces
   last, whatever slots they are in (fitting a stone axe took a shoelace with nylon
   cord at hand).
@@ -71,6 +86,23 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Water (Phase 4 begun). The body loses water through sweat, skin and breath (the
+  heat model's figures) and urine, on the reserve's clock, some two litres a game day
+  at rest in mild air; thirsty at 2% of the body's fluids, weak and slower from 5%, a
+  crawl at 10%, dead at 15% (FM 21-76). Drink by hand at water, a sip at a time and a
+  litre at most until it passes on, or from the kit's bottles, which start full (and
+  say so) and fill at water. All water is fresh for now. A Water chapter in the
+  field guide.
+
+- Felling: cut through a tree's trunk and the tree above falls, away from you, and
+  lies on the ground as seen from the stump (a block h up and b to the side lands h
+  out and b to the side): green logs, branches beside them, its leaves at the crown
+  end as leaf blocks to gather, piled two high, the rest dropped as leaves. A
+  neighbouring tree, a jungle tree's buttress roots and placed wood stay standing;
+  a leaf goes with the nearest trunk, and a stump holds none. Fallen leaves fall
+  when what holds them up is taken away (leaves on standing trees do not), and do not
+  decay. Snow on the tree falls and marks scratched on it go. Felled logs burn as
+  green wood. A field guide entry.
 - Reflectors: blocks give back part of a fire's heat. Every face of a block around the
   fire or around you that is open to the air, lit by the fire and in your sight (not
   faces looking up: the ground) takes what falls on it and, once warm, gives back half,

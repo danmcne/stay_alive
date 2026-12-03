@@ -159,7 +159,8 @@ local function run()
 	local function cut(stack, node)
 		local dp = minetest.get_dig_params(minetest.registered_nodes[node].groups, stack:get_tool_capabilities(),
 			stack:get_wear())
-		return stack:get_definition().after_use(stack, nil, {name = node}, dp) or stack
+		local after_use = stack:get_definition().after_use  -- none once the haft is broken
+		return after_use and after_use(stack, nil, {name = node}, dp) or stack
 	end
 	local random = math.random
 	math.random = function() return 1 end  -- no haft breaks while dulling
@@ -169,17 +170,69 @@ local function run()
 		axe_stack = cut(axe_stack, "default:tree")
 	end
 	local blunt_s = minetest.get_dig_params(tree, axe_stack:get_tool_capabilities()).time
-	local nicked = cut(ItemStack(AXE), "default:stone")
-	math.random = function() return 0 end  -- the haft breaks
-	local broken = cut(ItemStack(AXE), "default:tree")
-	math.random = random
-	check("an axe dulls as it cuts and then cuts three times slower, never breaking; rock nicks it; "
-		.. "a haft breaks, leaving the head",
-		axe_stack:get_name() == AXE and axe_stack:get_wear() == 65535 and math.abs(blunt_s / sharp_s - 3) < 0.01
-		and nicked:get_name() == "sa_craft:axe_steel_nicked" and broken:get_name() == "sa_craft:axe_head_steel"
-		and minetest.get_dig_params(tree, broken:get_tool_capabilities()).diggable == false,
-		("%.1f s sharp, %.1f s blunt; on rock: %s; haft: %s"):format(sharp_s, blunt_s, nicked:get_name(),
-			broken:get_name()))
+	do
+		-- Strikes (sa_craft.strike): the first two on rock in a row cost nothing (a
+		-- misclick), the third nicks; sand likewise, then blunts; a clean cut between
+		-- starts the count again; loose stones come up in the free hand.
+		local on_stone, two_on_stone = ItemStack(AXE), nil
+		for i = 1, 3 do
+			on_stone = cut(on_stone, "default:stone")
+			if i == 2 then
+				two_on_stone = ItemStack(on_stone)
+			end
+		end
+		local two_sand = cut(cut(ItemStack(AXE), "default:sand"), "default:sand")
+		local three_sand = cut(ItemStack(two_sand), "default:sand")
+		local reset = cut(cut(cut(cut(ItemStack(AXE), "default:sand"), "default:sand"), "default:tree"), "default:sand")
+		local tree_wear = cut(ItemStack(AXE), "default:tree"):get_wear()
+		local knife = ItemStack("sa_start:knife")
+		for _ = 1, 3 do
+			knife = cut(knife, "sa_craft:boulder")
+		end
+		local snow = ItemStack(AXE)  -- snow is clean and soft
+		for _ = 1, 3 do
+			snow = cut(snow, "default:snow")
+		end
+		local made_free = true  -- the things the game makes come up in the free hand
+		for _, n in ipairs({"sa_craft:crafting_spot", "sa_craft:grinding_spot", "sa_fire:ash", "sa_fire:fire_out",
+				"sa_fire:fire_stack", "sa_shelter:bedding", "sa_start:sleeping_pad", "sa_start:tarp_sheet"}) do
+			local st = ItemStack(AXE)
+			for _ = 1, 3 do
+				st = cut(st, n)
+			end
+			made_free = made_free and st:get_wear() == 0
+		end
+		local frozen = cut(cut(cut(ItemStack(AXE), "default:permafrost"), "default:ice"), "default:permafrost")
+		local blade = cut(cut(ItemStack("sa_craft:flake"), "default:sand"), "default:sand")
+		local blade_two = blade:get_wear()
+		blade = cut(blade, "default:sand")
+		math.random = function() return 0 end  -- the haft breaks, if it can
+		local broken = cut(ItemStack(AXE), "default:tree")
+		local leaf_broken = cut(ItemStack(AXE), "default:leaves")
+		local stones = cut(cut(cut(ItemStack(AXE), "sa_craft:rock"), "sa_craft:rock"), "sa_craft:flint_nodule")
+		math.random = random
+		check("an axe dulls as it cuts and then cuts three times slower, never breaking; a haft breaks now and "
+			.. "then, cutting wood or leaves alike, leaving the head; two strikes on rock or sand in a row cost "
+			.. "nothing, the third nicks or blunts, a clean cut between starts again; loose stones and the things "
+			.. "the game makes cost nothing; snow is soft; frozen ground is hard; knives and flint blades the same",
+			axe_stack:get_name() == AXE and axe_stack:get_wear() == 65535 and math.abs(blunt_s / sharp_s - 3) < 0.01
+			and two_on_stone:get_name() == AXE and two_on_stone:get_wear() == 0
+			and on_stone:get_name() == "sa_craft:axe_steel_nicked"
+			and two_sand:get_wear() == 0 and three_sand:get_wear() > 0 and reset:get_wear() == tree_wear
+			and broken:get_name() == "sa_craft:axe_head_steel" and leaf_broken:get_name() == "sa_craft:axe_head_steel"
+			and stones:get_name() == AXE and stones:get_wear() == 0
+			and snow:get_name() == AXE and snow:get_wear() == 0 and made_free
+			and frozen:get_name() == "sa_craft:axe_steel_nicked"
+			and minetest.get_dig_params(tree, broken:get_tool_capabilities()).diggable == false
+			and knife:get_wear() > 0 and blade_two == 0 and blade:get_wear() > 0,
+			("%.1f s sharp, %.1f s blunt; on rock twice %s %d, thrice %s; sand %d, %d, reset %d (a cut %d); "
+				.. "haft: wood %s, leaves %s; loose stones %s %d; snow %d; made things free %s; frozen %s; "
+				.. "knife on boulders %d; blade on sand %d, %d"):format(
+				sharp_s, blunt_s, two_on_stone:get_name(), two_on_stone:get_wear(), on_stone:get_name(),
+				two_sand:get_wear(), three_sand:get_wear(), reset:get_wear(), tree_wear, broken:get_name(),
+				leaf_broken:get_name(), stones:get_name(), stones:get_wear(), snow:get_wear(), tostring(made_free),
+				frozen:get_name(), knife:get_wear(), blade_two, blade:get_wear()))
+	end
 
 	-- Honing, grinding out nicks, rehafting: at the crafting spot, with a
 	-- sharpening stone (kept) made from three rocks and sand. An axe has several
@@ -219,6 +272,88 @@ local function run()
 		("stones %s, honed %s, ground %s, rehafted %s, edge kept %s"):format(tostring(stones), tostring(honed),
 			tostring(ground), tostring(rehafted), tostring(refitted)))
 
+	-- Body fluids (sa_body.fluids): a day at rest at 20 C (the heat model's 46 g/h
+	-- through sweat, skin and breath) costs about two litres; with nothing to drink,
+	-- death comes in some days; thirst at 2% of the body's fluids, weak at 5%, unable
+	-- to walk (a crawl, no jumps) at 10%, dead at 15%. You can drink, thirsty or not,
+	-- as long as the stomach (a litre) has room; it passes on at a litre an hour, and
+	-- what the body does not need is lost.
+	do
+		local Fl = sa_body.fluids
+		local f = Fl.step(Fl.fresh(), 46, 24)
+		local day = f.deficit
+		local g, hours = Fl.fresh(), 0
+		while not Fl.dead(g) and hours < 24 * 30 do
+			Fl.step(g, 46, 1)
+			hours = hours + 1
+		end
+		local function at(share)
+			return {deficit = share * Fl.FLUIDS + 1e-9, stomach = 0}
+		end
+		local stages = Fl.note(at(0.01)) == nil and Fl.note(at(Fl.THIRSTY)) == "thirsty"
+			and Fl.speed(at(Fl.WEAK)) > 0.99 and Fl.speed(at((Fl.WEAK + Fl.LAME) / 2)) < 0.99
+			and math.abs(Fl.speed(at(Fl.LAME)) - 0.2) < 0.01 and Fl.can_jump(at(0.09)) and not Fl.can_jump(at(Fl.LAME))
+			and not Fl.dead(at(0.14)) and Fl.dead(at(Fl.DEATH))
+		local d = Fl.fresh()
+		local sips = 0
+		while Fl.drink(d, 0.25) > 0 and sips < 10 do  -- not thirsty
+			sips = sips + 1
+		end
+		local wasted = Fl.step(table.copy(d), 0, 1).deficit
+		d.deficit = 3
+		Fl.step(d, 0, 0.5)
+		local half_hour, taken = d.stomach, 3 - d.deficit
+		check("body fluids: a day at rest costs some 2 L, and without water death comes in some days; thirst, "
+			.. "weakness, a crawl and death at 2, 5, 10 and 15% of the body's fluids; you drink, thirsty or not, a "
+			.. "litre at a time, which passes on in an hour, what the body does not need lost",
+			day > 1.5 and day < 2.5 and hours >= 72 and hours <= 168 and stages and sips == 4 and wasted == 0
+			and math.abs(half_hour - 0.5) < 1e-6 and math.abs(taken - 0.5 + 0.5 * Fl.OTHER_MIN) < 1e-6,  -- less half an hour of the least urine
+			("a day %.2f L, dead after %d h; stages %s; %d sips, unneeded left %.2f L short; half an hour on, "
+				.. "%.2f L in the stomach, %.3f L taken up net"):format(day, hours, tostring(stages), sips, wasted,
+				half_hour, taken))
+	end
+
+	-- Hard work (sa_body.dig_work): chopping wood, digging earth (by hand, if the
+	-- tool cannot), prying a boulder cost stamina, by the dig's time; gathering leaves,
+	-- picking up a rock, taking up ash cost nothing besides (out of breath, a dig does
+	-- nothing: fire_in_world). Steady hard work from fresh leaves you out of breath in
+	-- about two minutes; digging alone never does.
+	do
+		local E, W = sa_body.effort, sa_body.situation
+		local function digger(item)
+			return {is_player = function() return true end, get_player_name = function() return "sa_check" end,
+				get_wielded_item = function() return ItemStack(item) end}
+		end
+		local axe = digger("default:axe_steel")
+		local function work(node, who)
+			return sa_body.dig_work({name = node}, who or axe)
+		end
+		local chop_s = minetest.get_dig_params(minetest.registered_nodes["default:tree"].groups,
+			ItemStack("default:axe_steel"):get_tool_capabilities()).time
+		local hard = math.abs(work("default:tree") - sa_body.hard_work(chop_s)) < 1 and work("default:dirt") > 0
+			and work("sa_craft:boulder") > 0 and work("default:dirt", digger("")) > 0
+		local light = work("default:leaves") == 0 and work("default:grass_1") == 0 and work("sa_craft:rock") == 0
+			and work("sa_fire:ash") == 0 and work("sa_craft:flint_nodule") == 0
+		local function until_winded(watts)
+			local st, t = E.fresh(), 0
+			while st.stamina > 0 and t < 1200 do
+				E.step(st, watts, 0, 0, 1, 72, false, false)
+				t = t + 1
+			end
+			return t
+		end
+		local dig_w = W.MET.digging * E.MET_W
+		local hard_t, light_t = until_winded(dig_w + sa_body.hard_work(1)), until_winded(dig_w)
+		check("hard work (chopping, digging earth, a boulder, grinding) costs stamina by the dig's time, "
+			.. "gathering and picking up nothing besides; steady hard work from fresh leaves you out of breath "
+			.. "in about two minutes, digging alone never",
+			hard and light and hard_t >= 90 and hard_t <= 180 and light_t == 1200,
+			("tree %d J (%.1f s), dirt %d, boulder %d, dirt by hand %d; leaves %d, rock %d, ash %d; "
+				.. "winded after %d s hard, %d s digging"):format(work("default:tree"), chop_s, work("default:dirt"),
+				work("sa_craft:boulder"), work("default:dirt", digger("")), work("default:leaves"),
+				work("sa_craft:rock"), work("sa_fire:ash"), hard_t, light_t))
+	end
+
 	-- The stone axe: its head a hard rock pecked with another rock (kept) at a
 	-- grinding spot, not at the crafting spot, not from one rock, nor desert rock,
 	-- into a blank; the blank ground at the spot by holding the dig key, a step of
@@ -241,6 +376,15 @@ local function run()
 	local grinder = {is_player = function() return true end, get_player_name = function() return "sa_check" end,
 		get_wielded_item = function() return ItemStack(held) end, set_wielded_item = function(_, st) held = st end}
 	local spot = minetest.registered_nodes["sa_craft:grinding_spot"]
+	-- Each step is hard work (sa_body.exert); out of breath, a step does nothing.
+	local exert, spent = sa_body.exert, 0
+	sa_body.exert = function() return false end
+	spot.on_dig(vector.new(0, 0, 0), {name = "sa_craft:grinding_spot"}, grinder)
+	local breathless = held:get_wear() == 65535
+	sa_body.exert = function(_, joules)
+		spent = spent + joules
+		return true
+	end
 	local steps, stays, keeps = 0, true, true
 	while held:get_name() == "sa_craft:axe_blank_stone" and steps < 50 do
 		local before = held:get_wear()
@@ -248,6 +392,7 @@ local function run()
 		steps = steps + 1
 		keeps = keeps and (held:get_name() ~= "sa_craft:axe_blank_stone" or held:get_wear() < before)
 	end
+	sa_body.exert = exert
 	local step_s = dig_time("sa_craft:grinding_spot", minetest.registered_items["sa_craft:axe_blank_stone"].tool_capabilities)
 	local keen = held:get_name() == "sa_craft:axe_head_stone" and held:get_wear() == 0
 	if slot then
@@ -255,18 +400,20 @@ local function run()
 	end
 	local fitted = craft_from("sa_craft:axe_stone", "sa_craft:axe_head_stone")
 	check("a stone axe blank is pecked at a grinding spot from a hard rock with another (kept); held there with "
-		.. "the dig key it is ground, five seconds a step, keeping what is done, 36 steps to a keen head; the "
-		.. "hand still takes the spot up; fitted with a haft and cord the head is a stone axe",
+		.. "the dig key it is ground, five seconds a step, each step hard work (none out of breath), keeping "
+		.. "what is done, 36 steps to a keen head; the hand still takes the spot up; fitted with a haft and "
+		.. "cord the head is a stone axe",
 		not one_rock and not soft_rock and two_rocks and unground and steps == 36 and stays and keeps and keen
+		and breathless and math.abs(spent - 36 * sa_body.hard_work(5)) < 1
 		and step_s == 5 and dig_time("sa_craft:grinding_spot") ~= nil and fitted
 		and inv:contains_item("main", "sa_craft:axe_stone") and inv:contains_item("main", "sa_craft:desert_rock")
 		and find_recipe("crafting_spot", "sa_craft:axe_head_stone") == nil
 		and find_recipe("grinding_spot", "sa_craft:axe_head_stone") == nil
 		and dig_time("default:stone", minetest.registered_items["sa_craft:axe_stone"].tool_capabilities) == nil,
-		("one rock %s, desert rock %s, two rocks %s, unground %s, %d steps of %s s, spot stays %s, keeps %s, "
-			.. "keen %s, fitted %s"):format(tostring(one_rock), tostring(soft_rock), tostring(two_rocks),
-			tostring(unground), steps, tostring(step_s), tostring(stays), tostring(keeps), tostring(keen),
-			tostring(fitted)))
+		("one rock %s, desert rock %s, two rocks %s, unground %s, %d steps of %s s, %d J, breathless %s, "
+			.. "spot stays %s, keeps %s, keen %s, fitted %s"):format(tostring(one_rock), tostring(soft_rock),
+			tostring(two_rocks), tostring(unground), steps, tostring(step_s), spent, tostring(breathless),
+			tostring(stays), tostring(keeps), tostring(keen), tostring(fitted)))
 	do
 		-- Any cord: grass cord before nylon, shoelaces last, whatever slots they are in
 		-- (the user, 2026-12-03: fitting a stone axe took the laces with nylon cord at hand).
@@ -570,6 +717,23 @@ local function run()
 		o_u.limbs_fail and low_u < 0.05 and not o_p.limbs_fail and low_p > 0.5,
 		("unprepared: limbs %.1f, lowest reserve %.0f%%; prepared: limbs %.1f, lowest reserve %.0f%%"):format(
 			o_u.t_limbs, 100 * low_u, o_p.t_limbs, 100 * low_p))
+	-- Water through M.advance, as in play: half a warm game day standing costs the body
+	-- fluids, and digging through it more (sweat).
+	do
+		local function half_day(activity)
+			local b = {state = M.neutral_state(), water = 0, effort = E.fresh(), fluids = sa_body.fluids.fresh(),
+				clothing = dress.partly}
+			local sit = {heat = 70, humidity = 50, y = 0, open_sky = true, exposure = 1, activity = activity,
+				clothing = dress.partly, wet = 0, depth = 0, timeofday = 0.5}
+			for _ = 1, math.floor(720 / game_min) do
+				M.advance(b, sit, 1, game_min, 0)
+			end
+			return b.fluids.deficit
+		end
+		local still, digging = half_day("still"), half_day("digging")
+		check("half a warm game day costs water, more when working", still > 0.5 and digging > still + 0.5,
+			("standing %.2f L, digging %.2f L"):format(still, digging))
+	end
 	-- A dry grassland night, unprepared, lying on bedding, through M.advance: a clear
 	-- sky costs more of the reserve than an overcast one; a roof keeps the sky off
 	-- (with the air as open around, as under trees, just as overcast).
@@ -972,6 +1136,62 @@ end
 -- a log keeps it most of a game night; its heat reaches a body nearby unless a
 -- wall is in the way, and warms it.
 local function fire_in_world()
+	do  -- Drinking (mods/sa_water): by hand at a river or the sea (all water fresh for
+		-- now); a bottle, full at the start and saying so, drunk a sip at a time, filled
+		-- at water, not placed.
+		local river, sea = vector.new(9, 41, 3), vector.new(11, 41, 3)
+		minetest.set_node(river, {name = "default:river_water_source"})
+		minetest.set_node(sea, {name = "default:water_source"})
+		local drinker = {is_player = function() return true end, get_player_name = function() return "sa_check" end}
+		local drink, drunk = sa_body.drink, {}
+		sa_body.drink = function(_, litres)
+			drunk[#drunk + 1] = tostring(litres)
+			return litres
+		end
+		local function at(p)
+			return {type = "node", under = p, above = vector.offset(p, 0, 1, 0)}
+		end
+		local hand = minetest.registered_items[""]
+		hand.on_place(ItemStack(""), drinker, at(river))
+		hand.on_place(ItemStack(""), drinker, at(sea))
+		local bottle_def = minetest.registered_items["sa_start:plastic_bottle"]
+		local bottle = ItemStack("sa_start:plastic_bottle")
+		local full, says = sa_water.contents(bottle), bottle:get_description()
+		for _ = 1, 5 do
+			bottle = bottle_def.on_use(bottle, drinker) or bottle
+		end
+		local emptied = sa_water.contents(bottle)
+		bottle = bottle_def.on_place(bottle, drinker, at(river)) or bottle
+		local refilled = sa_water.contents(bottle)
+		bottle = bottle_def.on_use(bottle, drinker) or bottle
+		local at_sea = sa_water.contents(bottle_def.on_place(ItemStack(bottle), drinker, at(sea)))
+		local placed = bottle_def.on_place(ItemStack(bottle), drinker, at(vector.offset(river, 0, -1, 0)))
+		sa_body.drink = drink
+		minetest.remove_node(river)
+		minetest.remove_node(sea)
+		local got = table.concat(drunk, ", ")
+		check("you drink by hand at a river and the sea; a bottle starts full and says so, gives a sip at a time "
+			.. "until empty, fills at any water; it is not placed",
+			hand.liquids_pointable and full == 1 and says:find("1.00 L", 1, true) ~= nil and emptied == 0
+			and refilled == 1 and at_sea == 1 and placed == nil
+			and got == "0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25",
+			("drunk: %s; bottle %.2f (%s), emptied %.2f, refilled %.2f, at sea %.2f, placed %s"):format(got, full, says,
+				emptied, refilled, at_sea, tostring(placed)))
+	end
+	do  -- Out of breath, a dig of hard work does nothing (sa_body.dig_work).
+		local at = vector.new(6, 41, 3)
+		minetest.set_node(at, {name = "default:tree"})
+		local axe = {is_player = function() return true end, get_player_name = function() return "sa_check" end,
+			get_wielded_item = function() return ItemStack("default:axe_steel") end}
+		local exert = sa_body.exert
+		sa_body.exert = function() return false end
+		-- (a dig let through would go on with the stand-in, and may fail with it)
+		local ok, dug = pcall(minetest.node_dig, at, {name = "default:tree"}, axe)
+		local refused = ok and dug == false and minetest.get_node(at).name == "default:tree"
+		sa_body.exert = exert
+		minetest.remove_node(at)
+		check("out of breath, a chop does nothing", refused, ("returned %s %s"):format(tostring(ok), tostring(dug)))
+	end
 	local stack, wood = vector.new(0, 40, 0), vector.new(3, 40, 0)
 	minetest.set_node(vector.new(0, 39, 0), {name = "default:stone"})  -- ground under the fire
 	minetest.set_node(stack, {name = "sa_fire:fire_stack"})
@@ -1695,6 +1915,186 @@ local function water_in_world()
 end
 
 -- Generated land (fixed seed, tools/check_game.sh): slopes and loose rocks are there.
+-- Felling (sa_world/felling.lua): a tree that grew, cut through, topples away from
+-- the one who cut it, as seen from the stump: green logs along the ground, its
+-- branches beside them, its leaves lying at the crown end, piled two high, the rest
+-- dropping as leaves, none lost; snow on it and marks scratched on it do not stay
+-- in the air; a placed column does not fall; cut halfway, the top falls, and a leaf
+-- by the stump with it, and the stump stands; a trunk beside it, standing on its own
+-- base, is another tree and stays, with the leaves nearer to it than to the one that
+-- falls; a low wall takes the log on top, a wall higher than the falling trunk
+-- stops it, and the rest drop as logs.
+local function felling_in_world()
+	local base = vector.new(-60, 40, -60)
+	local function at(dx, dy, dz)
+		return vector.offset(base, dx, dy, dz)
+	end
+	for x = -4, 10 do
+		for z = -2, 32 do
+			minetest.set_node(at(x, -1, z), {name = "default:stone"})
+			for y = 0, 7 do
+				minetest.set_node(at(x, y, z), {name = "air"})
+			end
+		end
+	end
+	local function column(dx, dz, height, placed)
+		for y = 0, height - 1 do
+			minetest.set_node(at(dx, y, dz), {name = "default:tree"})
+			if placed then
+				minetest.get_meta(at(dx, y, dz)):set_int("cut", 1)
+			end
+		end
+	end
+	local stands  -- the feller stands two nodes west of each cut, so trees fall east (+x)
+	local feller = {get_pos = function() return stands end, is_player = function() return true end}
+	local function cut(p)
+		stands = vector.offset(p, -2, 0, 0)
+		local node = minetest.get_node(p)
+		local meta = minetest.get_meta(p):to_table()
+		minetest.remove_node(p)
+		minetest.registered_nodes[node.name].after_dig_node(p, node, meta, feller)
+	end
+	local function name(p)
+		return minetest.get_node(p).name
+	end
+	local function dropped(p, r, item)  -- counts and clears items lying about
+		local n = 0
+		for _, obj in ipairs(minetest.get_objects_inside_radius(p, r)) do
+			local ent = obj:get_luaentity()
+			if ent and ent.name == "__builtin:item" then
+				local st = ItemStack(ent.itemstring)
+				if st:get_name() == item then
+					n = n + st:get_count()
+				end
+				obj:remove()
+			end
+		end
+		return n
+	end
+	local function logs_dropped(p, r)
+		return dropped(p, r, "default:tree")
+	end
+	local function laid(dz, from, to)
+		for x = from, to do
+			local p = at(x, 0, dz)
+			local node = minetest.get_node(p)
+			if node.name ~= "default:tree" or node.param2 ~= 12 or minetest.get_meta(p):get_int("green") ~= 1 then
+				return false
+			end
+		end
+		return true
+	end
+	-- A: a tree of five, with leaves.
+	column(0, 0, 5)
+	for _, d in ipairs({{1, 4, 0}, {-1, 4, 0}, {0, 4, 1}, {0, 4, -1}, {0, 5, 0}}) do
+		minetest.set_node(at(d[1], d[2], d[3]), {name = "default:leaves"})
+	end
+	minetest.set_node(at(0, 6, 0), {name = "default:snow"})  -- snow on the crown
+	minetest.set_node(at(-1, 2, 0), {name = "sa_craft:scr_tree",  -- a mark scratched on the trunk
+		param2 = minetest.dir_to_wallmounted(vector.new(1, 0, 0))})
+	cut(at(0, 0, 0))
+	local hanging = name(at(0, 6, 0)) ~= "air" or name(at(-1, 2, 0)) ~= "air"
+	for _, obj in ipairs(minetest.get_objects_inside_radius(at(0, 6, 0), 3)) do  -- the snow, falling
+		local ent = obj:get_luaentity()
+		if ent and ent.name == "__builtin:falling_node" then
+			obj:remove()
+		end
+	end
+	local standing = name(at(0, 1, 0)) ~= "air" or name(at(0, 4, 0)) ~= "air"
+	local leaves = #minetest.find_nodes_in_area(at(-1, 3, -1), at(1, 5, 1), {"default:leaves"})
+	local green = sa_fire.flammability(at(1, 0, 0), minetest.get_node(at(1, 0, 0)))
+	minetest.set_node(at(8, 0, 0), {name = "default:tree", param2 = 12})
+	local dead = sa_fire.flammability(at(8, 0, 0), minetest.get_node(at(8, 0, 0)))
+	-- Seen from the stump the leaves are at heights 4 (three across, one before and one
+	-- behind the trunk) and 5: they land 4 and 5 out, one on the last log, one beside
+	-- it each way, one beyond; the fifth (two on one square, over a log) drops.
+	local FALLEN = sa_world.fallen_leaves["default:leaves"]
+	local fallen = name(at(4, 1, 0)) == FALLEN and name(at(4, 0, 1)) == FALLEN
+		and name(at(4, 0, -1)) == FALLEN and name(at(5, 0, 0)) == FALLEN
+	local leaf_items = dropped(at(4, 0, 0), 8, "default:leaves")
+	local logs_a = laid(0, 1, 4)
+	-- Fallen leaves fall when what holds them up goes (as after a dig); leaves on a
+	-- standing tree do not; gathered, fallen leaves are leaves.
+	minetest.remove_node(at(4, 0, 0))
+	minetest.check_for_falling(at(4, 0, 0))
+	minetest.set_node(at(8, 3, 0), {name = "default:leaves"})
+	minetest.check_for_falling(at(8, 2, 0))
+	local drops_as = minetest.get_node_drops(FALLEN)
+	local falls = name(at(4, 1, 0)) == "air" and name(at(8, 3, 0)) == "default:leaves"
+		and #drops_as > 0 and ItemStack(drops_as[1]):get_name() ~= FALLEN
+	minetest.remove_node(at(8, 3, 0))
+	for _, obj in ipairs(minetest.get_objects_inside_radius(at(4, 1, 0), 3)) do
+		local ent = obj:get_luaentity()
+		if ent and ent.name == "__builtin:falling_node" then
+			obj:remove()
+		end
+	end
+	local a = not standing and logs_a and leaves == 0 and green < dead and fallen and leaf_items == 1
+		and not hanging and falls
+	-- B: a placed column.
+	column(0, 6, 5, true)
+	cut(at(0, 0, 6))
+	local b = name(at(0, 1, 6)) == "default:tree" and name(at(1, 0, 6)) == "air"
+	-- C: cut halfway.
+	column(0, 12, 5)
+	minetest.set_node(at(1, 1, 13), {name = "default:leaves"})  -- nearest the stump, which holds no leaves
+	cut(at(0, 2, 12))
+	local c = name(at(0, 1, 12)) == "default:tree" and name(at(0, 3, 12)) == "air" and laid(12, 1, 2)
+		and name(at(3, 0, 12)) == "air" and name(at(1, 1, 13)) == "air"
+		and name(at(1, 0, 13)) == sa_world.fallen_leaves["default:leaves"]
+	dropped(at(1, 0, 12), 6, "default:leaves")
+	-- D: two trunks side by side, four high: each stands on its own base.
+	column(0, 18, 4)
+	column(0, 19, 4)
+	minetest.set_node(at(0, 4, 17), {name = "default:leaves"})  -- nearer the trunk that falls
+	minetest.set_node(at(0, 4, 20), {name = "default:leaves"})  -- nearer the one that stands
+	cut(at(0, 0, 18))
+	local d = name(at(0, 1, 18)) == "air" and laid(18, 1, 3) and name(at(0, 0, 19)) == "default:tree"
+		and name(at(0, 3, 19)) == "default:tree" and logs_dropped(at(2, 0, 18.5), 6) == 0
+		and name(at(0, 4, 17)) == "air" and name(at(0, 4, 20)) == "default:leaves"
+	dropped(at(2, 0, 18), 8, "default:leaves")
+	-- E: a low wall takes a log on top; a wall higher than the falling trunk stops it.
+	column(0, 22, 5)
+	minetest.set_node(at(2, 0, 22), {name = "default:stone"})
+	cut(at(0, 0, 22))
+	local e_low = laid(22, 1, 1) and minetest.get_node(at(2, 1, 22)).name == "default:tree"
+		and logs_dropped(at(2, 0, 22), 6) == 0
+	column(0, 25, 5)
+	for y = 0, 4 do
+		minetest.set_node(at(3, y, 25), {name = "default:stone"})
+	end
+	cut(at(0, 0, 25))
+	local e = e_low and laid(25, 1, 2) and name(at(4, 0, 25)) == "air"
+	local e_dropped = logs_dropped(at(2, 0, 25), 6)
+	-- F: branches lie beside the trunk: a trunk four high, branching at the top to
+	-- either side, one block out each way across the fall.
+	column(0, 30, 4)
+	minetest.set_node(at(1, 4, 31), {name = "default:tree"})
+	minetest.set_node(at(-1, 4, 29), {name = "default:tree"})
+	cut(at(0, 0, 30))
+	local function log_at(p)
+		return name(p) == "default:tree" and minetest.get_meta(p):get_int("green") == 1
+	end
+	local f = laid(30, 1, 3) and log_at(at(4, 0, 31)) and log_at(at(4, 0, 29))
+		and name(at(1, 4, 31)) == "air" and logs_dropped(at(2, 0, 30), 6) == 0
+	check("a tree cut through topples away from the cutter as seen from the stump: green logs, branches "
+		.. "beside them, leaves at the crown end, none lost; placed wood stands; cut halfway, the top falls; a "
+		.. "trunk beside it is another tree; a low wall takes a log on top, a high one stops the logs and the "
+		.. "rest drop",
+		a and b and c and d and e and e_dropped == 2 and f,
+		("A %s (standing %s, leaves left %d, fallen %s, falls unheld %s, leaf items %d, flammability green %.3f, dead %.3f); "
+			.. "B %s; C %s; D %s; E low %s, high %s, %d dropped; F %s"):format(tostring(a), tostring(standing),
+			leaves, tostring(fallen), tostring(falls), leaf_items, green, dead, tostring(b), tostring(c), tostring(d),
+			tostring(e_low), tostring(e), e_dropped, tostring(f)))
+	for x = -4, 10 do
+		for z = -2, 32 do
+			for y = -1, 7 do
+				minetest.remove_node(at(x, y, z))
+			end
+		end
+	end
+end
+
 local function generated(finish)
 	local minp, maxp = vector.new(-80, -16, -80), vector.new(79, 47, 79)
 	minetest.emerge_area(minp, maxp, function(_, _, remaining)
@@ -1748,6 +2148,7 @@ local function generated(finish)
 		spread_in_world()
 		shelter_in_world()
 		water_in_world()
+		felling_in_world()
 		finish()
 	end)
 end

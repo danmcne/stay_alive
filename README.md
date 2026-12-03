@@ -75,15 +75,25 @@ In the game:
   dull with use and cut more slowly (a blunt edge three times as slowly), but steel
   does not break; a sharpening stone (three rocks ground flat with sand at a grinding
   spot; the prepared carry one) hones them at a crafting spot. An axe used on rock becomes a nicked axe,
-  slow on wood until the nicks are ground out with sand on the stone. Now and then a
-  haft breaks, leaving the head: carve a haft from a stick with a blade and fit it; the
+  slow on wood until the nicks are ground out with sand on the stone. Wood, leaves,
+  grass and snow are clean cuts (snow costs no edge); soil, sand and gravel blunt an
+  edge; rock, ice, frozen ground and boulders blunt and nick it; loose stones and
+  flint, and the things the game makes (mats, a tarp, a fire stack or one put out,
+  ash, the crafting and grinding spots), come up in the free hand, costing nothing;
+  and the first two strikes on soil or rock in a row cost nothing either (a
+  misclick). Now and then a haft breaks (some 500 cuts a steel axe, 200 a stone one;
+  one strike in ten on rock), leaving the head: carve a haft from a stick with a blade and fit it; the
   head keeps its edge. A stone axe: its head a hard (grey) rock pecked with another
   rock at a grinding spot (free, placed only on stone, a boulder or sandstone, as
   Exile's) into a blank, which you grind there with sand by holding the dig key on
   the spot with the blank in hand, a few minutes, a bit at a time if you like
-  (the blank keeps its progress); fitted with a haft and cord; a third of the steel axe's
+  (the blank keeps its progress); it is hard work for the arms, and some two minutes
+  of it leave you out of breath; fitted with a haft and cord; a third of the steel axe's
   speed, and it cannot break rock. Felling takes half as long again as in Minetest
-  Game (a steel axe about a second a trunk).
+  Game (a steel axe about a second a trunk). Cut through a trunk and the tree above
+  falls, away from you, and lies on the ground as seen from the stump: logs, branches
+  beside them, leaves at the crown end to gather (`mods/sa_world/felling.lua`); fresh
+  logs burn as green wood.
 - Materials (`mods/sa_craft`): rocks and boulders lie on gravel, bare stone and cave
   floors, and on soil or sand mostly beside bare rock, as at the foot of a rock step,
   only now and then elsewhere; flint nodules on gravel and beaches, and rarely on
@@ -160,13 +170,27 @@ In the game:
   ground without jumping.
 - Stamina and reserve (`mods/sa_body/effort.lua`), shown under the temperatures. Climbing
   and jumping take your stamina (about 35 blocks of steady climbing empties it); a couple
-  of minutes' rest brings it back, and without it you cannot jump. A day's walking,
+  of minutes' rest brings it back, and without it you cannot jump. Hard work with the
+  arms (chopping, digging earth, sand or snow, breaking rock or ice, prying boulders,
+  grinding) takes it too: about two minutes of it leave you out of breath, and then a
+  dig does nothing until you rest. Gathering leaves and grass takes none, and loose
+  stones and flint come up for nothing. A day's walking,
   and shivering through a cold night, use up the reserve; below a quarter you are
   tired, slower, and shiver less. Rest refills it, most of the way in a night, but not while you are cold (shivering,
   or hypothermic). The Special key (E), held with a direction key, runs, for more of
   the reserve over the distance, but not when you are out of breath; the sneak key
   creeps, which is light work. Backward you go at 0.6 of your forward speed, sideways
   at 0.4.
+- Water (`mods/sa_body/fluids.lua`, `mods/sa_water`). The body loses water in breath,
+  through the skin and as sweat (the heat model's figures, more with work and heat)
+  and as urine, on the reserve's clock: some two litres a game day at rest in mild
+  air (FM 21-76, 1992: 2 to 3 litres a day at 20 C, p. 16). Thirsty at 2% of the body's
+  fluids, weak and slower from 5%, a crawl at 10%, dead at 15% (pp. 16-17); with nothing
+  to drink, some five game days at rest. Drink by hand (the place key at water, a
+  quarter litre a sip, thirsty or not, a litre at a time, as the stomach passes it on
+  at a litre an hour) or from a bottle (the kit's, a litre, full at the start: the use
+  key drinks, the place key at water fills it). All water is fresh for now. Not yet:
+  salt seas, illness from untreated water, boiling, rain and snow.
 - The field guide (`mods/sa_guide`): chapters on keeping warm, fire, stone, wood and
   cord, and edged tools; what each thing is for and how it works, with its source, and
   how it is made, read from the recipes themselves, so it stays in step with them.

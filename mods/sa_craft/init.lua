@@ -60,8 +60,10 @@ crafting.register_recipe({
 -- and `_grind_steps`) is held to a grinding spot with the dig key, a step every
 -- GRIND_S seconds; its wear bar shows the grinding still to do, and it keeps it
 -- between times. Ground through, it becomes `_grinds_into`, passed to its
--- `_on_ground` if it has one. The work costs what digging does while the key is held
--- (sa_body). Its tool capabilities: sa_craft.GRIND_CAPS.
+-- `_on_ground` if it has one. Holding the key costs what digging does, and each step
+-- is hard work besides (sa_body.hard_work, as chopping or digging earth is; the user,
+-- 2026-12-03: stamina rose while grinding). Out of breath, a step does nothing. Its
+-- tool capabilities: sa_craft.GRIND_CAPS.
 crafting.register_type("grinding_spot")
 local GRIND_S, FULL_WEAR = 5, 65535
 sa_craft.GRIND_CAPS = {full_punch_interval = 1.0, max_drop_level = 0,
@@ -78,6 +80,10 @@ end
 -- One step of grinding the stack (a thing with `_grinds_into`): the stack after it.
 function sa_craft.grind(stack, user)
 	local def = stack:get_definition()
+	if user and not sa_body.exert(user, sa_body.hard_work(GRIND_S)) then
+		minetest.chat_send_player(user:get_player_name(), "You are too out of breath. Rest a moment.")
+		return stack
+	end
 	local wear = math.max(stack:get_wear() - math.ceil(FULL_WEAR / def._grind_steps), 0)
 	if wear > 0 then
 		stack:set_wear(wear)
@@ -106,7 +112,7 @@ minetest.register_node("sa_craft:grinding_spot", {
 	floodable = true,
 	stack_max = 1,
 	-- Taken up by hand; ground on with a thing to grind (grind), which leaves it.
-	groups = {oddly_breakable_by_hand = 3, grind = 1, attached_node = 1},
+	groups = {oddly_breakable_by_hand = 3, grind = 1, attached_node = 1, free_hand = 1},
 	drop = "",
 	sounds = default.node_sound_stone_defaults(),
 	node_dig_prediction = "sa_craft:grinding_spot",

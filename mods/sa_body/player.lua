@@ -10,7 +10,7 @@
 -- without stamina or with failing limbs you sink and drown; blackout kills you, as
 -- it would alone in the cold.
 
-local M, W, E = sa_body, sa_body.situation, sa_body.effort
+local M, W, E, F = sa_body, sa_body.situation, sa_body.effort, sa_body.fluids
 local P = M.P
 local HEAD_SHARE = P.area_head_neck / P.area_core
 
@@ -30,15 +30,15 @@ end
 
 -- A body runs only during a life, which begins with the clothes it is dressed in
 -- (M.begin_life, called by mods/sa_start); until then `clothing` is nil.
-local bodies = {}  -- by player name: {state, water, effort, clothing, hud, out}
+local bodies = {}  -- by player name: {state, water (in the clothes), effort, fluids, clothing, hud, out}
 
 local function save(player, b)
 	player:get_meta():set_string("sa_body", minetest.serialize({
-		state = b.state, water = b.water, effort = b.effort, clothing = b.clothing}))
+		state = b.state, water = b.water, effort = b.effort, fluids = b.fluids, clothing = b.clothing}))
 end
 
 local function fresh()
-	return {state = M.neutral_state(), water = 0, effort = E.fresh()}
+	return {state = M.neutral_state(), water = 0, effort = E.fresh(), fluids = F.fresh()}
 end
 
 local function load(player)
@@ -48,7 +48,11 @@ local function load(player)
 		if type(e) ~= "table" or type(e.stamina) ~= "number" or type(e.reserve) ~= "number" then
 			e = E.fresh()
 		end
-		return {state = data.state, water = data.water or 0, effort = e, clothing = data.clothing}
+		local f = data.fluids
+		if type(f) ~= "table" or type(f.deficit) ~= "number" or type(f.stomach) ~= "number" then
+			f = F.fresh()
+		end
+		return {state = data.state, water = data.water or 0, effort = e, fluids = f, clothing = data.clothing}
 	end
 	return fresh()
 end
@@ -153,6 +157,59 @@ function M.exert(player, joules)
 	end
 	t.work = t.work + joules
 	return true
+end
+
+-- Hard work with the arms (the user, 2026-12-03: "arm work (digging, chopping,
+-- grinding, getting boulders, etc)" should count against energy and stamina;
+-- gathering grass or leaves can cost less, picking up stones almost nothing).
+-- Holding the dig key counts as digging, 4 METs (situation.lua), on the reserve's
+-- clock: below the body's critical power, so stamina came back as you dug. But the
+-- game's pace is beyond any measured, a block of wood or earth in a second or two,
+-- and the fastest axe work the Compendium of Physical Activities lists, 51 blows a
+-- minute with a 1.25 kg axe, is 17.5 METs (code 11250, "extremely vigorous effort";
+-- Ainsworth et al. 2011, as tabled at pacompendium.com). So hard work costs the
+-- difference besides, for as long as the dig takes, as momentary work (M.exert),
+-- counted once in each stock: steady, it empties stamina from full in about two
+-- minutes; the reserve, on its own clock, hardly notices. Out of breath, the dig
+-- does nothing. Hard work is a dig of wood (choppy), earth, sand, gravel or snow
+-- (crumbly), or rock, ice, frozen ground or a boulder (cracky), and grinding
+-- (sa_craft); not leaves, grass or plants, nor what comes up at a touch or in the
+-- free hand (groups dig_immediate, free_hand).
+M.HARD_MET = 17.5 * 0.8
+function M.hard_work(seconds)
+	return (M.HARD_MET - W.MET.digging) * E.MET_W * seconds
+end
+
+-- The hard work of `digger` digging `node` now, J (0 if it is not hard work).
+function M.dig_work(node, digger)
+	local def = minetest.registered_nodes[node.name]
+	local function g(group)
+		return def and def.groups[group] or 0
+	end
+	if not def or g("dig_immediate") > 0 or g("free_hand") > 0
+			or g("choppy") + g("crumbly") + g("cracky") == 0 then
+		return 0
+	end
+	local stack = digger:get_wielded_item()
+	local dp = minetest.get_dig_params(def.groups, stack:get_tool_capabilities(), stack:get_wear())
+	if not dp.diggable then  -- the hand digs what the tool cannot
+		local inv = digger.get_inventory and digger:get_inventory()
+		local hand = inv and inv:get_stack("hand", 1) or ItemStack("")
+		dp = minetest.get_dig_params(def.groups, (hand:is_empty() and ItemStack("") or hand):get_tool_capabilities())
+	end
+	return dp.diggable and M.hard_work(dp.time) or 0
+end
+
+local node_dig = minetest.node_dig
+function minetest.node_dig(pos, node, digger)
+	if digger and digger:is_player() then
+		local joules = M.dig_work(node, digger)
+		if joules > 0 and not M.exert(digger, joules) then
+			minetest.chat_send_player(digger:get_player_name(), "You are too out of breath. Rest a moment.")
+			return false
+		end
+	end
+	return node_dig(pos, node, digger)
 end
 
 -- Radiant heat reaching the body from burning things nearby (nodes in group
@@ -458,6 +515,11 @@ local function hud_text(sit, env, out, b, e)
 	if E.tired(e) then
 		tired[#tired + 1] = "tired"
 	end
+	local fl = b.fluids
+	if fl and fl.deficit >= 0.05 then
+		effort = effort .. (", %.1f L of water short"):format(fl.deficit)
+		tired[#tired + 1] = F.note(fl)
+	end
 	if #tired > 0 then effort = effort .. ": " .. table.concat(tired, ", ") end
 	lines[4] = effort
 	return table.concat(lines, "\n")
@@ -467,20 +529,24 @@ end
 -- stamina you cannot jump. Out of your depth the jump key keeps your head up, and
 -- without stamina or with failing limbs it cannot (the user, 2026-12-01): you sink,
 -- and Luanti's breath and drowning do the rest. Returns whether you sink.
-local function apply_effects(player, out, e, lying, wading, deep)
+local function apply_effects(player, out, e, lying, wading, deep, fluids)
+	fluids = fluids or F.fresh()
 	local sinking = deep and (out.limbs_fail or not E.can_jump(e))
 	local f = (lying or sinking) and 0
-		or limb_factor(out.t_limbs) * E.speed(e) * (wading and W.SWIM_SPEED or 1)
-	player:set_physics_override({speed = f, jump = E.can_jump(e) and f or 0})
+		or limb_factor(out.t_limbs) * E.speed(e) * F.speed(fluids) * (wading and W.SWIM_SPEED or 1)
+	player:set_physics_override({speed = f, jump = (E.can_jump(e) and F.can_jump(fluids)) and f or 0})
 	if out.blackout and player:get_hp() > 0 then
 		minetest.chat_send_player(player:get_player_name(),
 			"You lost consciousness from the cold.")
 		player:set_hp(0, {type = "set_hp", cause = "sa_body:cold"})
+	elseif F.dead(fluids) and player:get_hp() > 0 then
+		minetest.chat_send_player(player:get_player_name(), "You lost consciousness from thirst.")
+		player:set_hp(0, {type = "set_hp", cause = "sa_body:thirst"})
 	end
 	return sinking
 end
 
--- Advance a body (heat, clothing water, stamina and reserve) through
+-- Advance a body (heat, clothing water, stamina and reserve, body fluids) through
 -- `real_seconds` of play, `game_minutes` of game time, in situation `sit`, with
 -- `climb` J of climbing and momentary work and `swim` J of moving in water. Work
 -- is a rate on each stock's clock; climbing, momentary work and moving in water
@@ -499,6 +565,9 @@ function M.advance(b, sit, real_seconds, game_minutes, climb, swim)
 	E.step(b.effort, work, out.shivering, climb + (swim or 0), real_seconds, game_minutes * energy_clock() * 60,
 		sit.activity == "lying", out.stage > 0)
 	b.water = W.cloth_water(b.water, sit, out, body_minutes, P.area_core, P.area_limbs, HEAD_SHARE)
+	if b.fluids then  -- on the reserve's clock
+		F.step(b.fluids, out.water_loss, game_minutes * energy_clock() / 60)
+	end
 	b.out = out
 	return env, out
 end
@@ -514,7 +583,7 @@ local function step_player(player, real_seconds)
 	local climb, swim = take_events(name)
 	local env, out = M.advance(b, sit, real_seconds, game_minutes, climb, swim)
 	player:hud_change(b.hud, "text", hud_text(sit, env, out, b, b.effort))
-	local sinking = apply_effects(player, out, b.effort, b.lying ~= nil, sit.depth >= 3, sit.deep)
+	local sinking = apply_effects(player, out, b.effort, b.lying ~= nil, sit.depth >= 3, sit.deep, b.fluids)
 	if sinking and not b.sinking then
 		minetest.chat_send_player(name, "You cannot keep your head above water.")
 	end
@@ -538,9 +607,19 @@ minetest.register_on_joinplayer(join_player)
 -- A new life: a body at ease, in dry clothes ({clo, core, limbs}, as in W.env).
 function M.begin_life(player, clothing)
 	local b = bodies[player:get_player_name()]
-	b.state, b.water, b.effort, b.clothing = M.neutral_state(), 0, E.fresh(), clothing
+	b.state, b.water, b.effort, b.fluids, b.clothing = M.neutral_state(), 0, E.fresh(), F.fresh(), clothing
 	tracks[player:get_player_name()] = nil
 	save(player, b)
+end
+
+-- Drink `litres` of water, as much as the stomach has room for (sa_body.fluids.drink).
+-- Returns the litres drunk; 0 outside a life.
+function M.drink(player, litres)
+	local b = bodies[player:get_player_name()]
+	if not (b and b.clothing and b.fluids) then
+		return 0
+	end
+	return F.drink(b.fluids, litres)
 end
 
 function M.in_life(player)

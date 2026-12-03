@@ -44,9 +44,71 @@ local function show_edge(stack)
 end
 sa_craft.show_edge = show_edge
 
+-- What a strike does to an edge, by what it struck (the user, 2026-12-03). Loose
+-- stones and flint come up in the free hand, and so do the things the game makes
+-- (mats, a tarp, a fire stack or one put out, ash, the crafting and grinding spots;
+-- group free_hand, or anything that breaks at a touch): nothing. Wood, leaves,
+-- grass, snow and the like are clean cuts: the tool's own wear (none on snow), and a
+-- haft's chance a chop. Soil, sand and gravel (crumbly, not snow) are gritty: they
+-- blunt (the tool's own wear on them, sa_craft.better_hand). Rock, ice, frozen ground and boulders (cracky) are hard: they blunt
+-- by HARD_WEAR besides, nick an axe, and break a haft at HAFT_ON_ROCK. The first
+-- GRACE gritty or hard strikes in a row, within GRACE_S seconds of each other, cost
+-- nothing: a misclick. Returns the kind ("free", "grace", "clean", "gritty",
+-- "hard") and the wear to add; the count is kept in the stack's meta.
+local GRACE, GRACE_S = 2, 30
+local HARD_WEAR = math.floor(FULL / 15)  -- as soil wears an edge (game choice)
+function sa_craft.strike(stack, node, dp)
+	local function g(group)
+		return minetest.get_item_group(node.name, group)
+	end
+	local kind = (g("dig_immediate") > 0 or g("free_hand") > 0) and "free" or g("cracky") > 0 and "hard"
+		or (g("crumbly") > 0 and (g("snowy") == 0 or g("soil") > 0)) and "gritty" or "clean"
+	if kind == "free" then
+		return kind, 0
+	end
+	local meta = stack:get_meta()
+	if kind == "clean" then
+		meta:set_string("sa_craft:hard", "")
+		meta:set_string("sa_craft:hard_t", "")
+	else
+		local now = minetest.get_gametime()
+		local n = now - meta:get_int("sa_craft:hard_t") > GRACE_S and 0 or meta:get_int("sa_craft:hard")
+		meta:set_int("sa_craft:hard", n + 1)
+		meta:set_int("sa_craft:hard_t", now)
+		if n + 1 <= GRACE then
+			return "grace", 0
+		end
+	end
+	if kind == "clean" and g("crumbly") > 0 then
+		return kind, 0  -- snow: soft, whatever the tool's wear on earth
+	end
+	return kind, dp.wear + (kind == "hard" and HARD_WEAR or 0)
+end
+
+-- A stone tool (a flint blade, a hand axe) is struck as an edge is, and wears out.
+function sa_craft.wears_out(name)
+	minetest.override_item(name, {
+		after_use = function(stack, user, node, dp)
+			if not dp.diggable or (user and minetest.is_creative_enabled(user:get_player_name())) then
+				return
+			end
+			local kind, wear = sa_craft.strike(stack, node, dp)
+			if kind == "free" then
+				return
+			end
+			stack:add_wear(wear)
+			if stack:is_empty() and user then
+				minetest.sound_play("default_tool_breaks", {to_player = user:get_player_name(), gain = 0.5}, true)
+			end
+			return stack
+		end,
+	})
+end
+
 -- Make tool `name` edged. e (all optional): nicked, the tool it becomes when it
--- cuts rock; repairs, for a nicked tool, the sound tool its nicks are ground back
--- to (with sand); head, what is left when its haft breaks, at chance haft a cut.
+-- strikes something hard; repairs, for a nicked tool, the sound tool its nicks are
+-- ground back to (with sand); head, what is left when its haft breaks, at chance
+-- haft a strike (HAFT_ON_ROCK a hard one).
 function sa_craft.edge(name, e)
 	edges[name] = e
 	minetest.override_item(name, {
@@ -54,13 +116,16 @@ function sa_craft.edge(name, e)
 			if not dp.diggable or (user and minetest.is_creative_enabled(user:get_player_name())) then
 				return
 			end
-			stack:set_wear(math.min(stack:get_wear() + dp.wear, FULL))
-			local rock = minetest.get_item_group(node.name, "cracky") > 0
-			if rock and e.nicked then
+			local kind, wear = sa_craft.strike(stack, node, dp)
+			if kind == "free" then
+				return
+			end
+			stack:set_wear(math.min(stack:get_wear() + wear, FULL))
+			if kind == "hard" and e.nicked then
 				stack:set_name(e.nicked)
 			end
 			local now = edges[stack:get_name()]
-			if now.head and math.random() < (rock and HAFT_ON_ROCK or now.haft) then
+			if now.head and kind ~= "grace" and math.random() < (kind == "hard" and HAFT_ON_ROCK or now.haft) then
 				stack:set_name(now.head)
 				if user then
 					minetest.sound_play("default_tool_breaks", {to_player = user:get_player_name(), gain = 0.5}, true)
@@ -215,3 +280,8 @@ crafting.register_recipe({
 		return sa_craft.show_ground(output)
 	end,
 })
+
+-- The knapped stone tools are struck as edges are, and wear out (the user,
+-- 2026-12-03: what applies to the axe applies to knives and choppers).
+sa_craft.wears_out("sa_craft:flake")
+sa_craft.wears_out("sa_craft:hand_axe")
