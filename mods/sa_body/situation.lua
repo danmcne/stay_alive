@@ -102,19 +102,45 @@ end
 -- body. In water, 1 met for the body's heat, whether swimming or floating (below):
 -- the level at which the immersion checks were made (tools/validate_body.py).
 W.MET = {still = 1.3 * 0.8, moving = 3.0 * 0.8, digging = 4.0 * 0.8, water = 1.0,
-	lying = 1.0 * 0.8}  -- lying quietly, 1.0 MET
+	lying = 1.0 * 0.8,  -- lying quietly, 1.0 MET
+	running = 6.0 * 0.8, sneaking = 2.0 * 0.8}  -- running at 4 mph; walking under 2 mph
 
--- Swimming: moving when out of your depth (player.lua). A crawl at about 50 yards a
--- minute is 8.3 METs in a swimsuit (Compendium); clothed, swimming takes about
--- 1.4-1.8 times the energy at the same speed (a study of six university swimmers,
--- known from search summaries, not read). So 12.5 METs, above critical power:
--- stamina runs down (effort.lua). Keeping your head up without moving is floating,
--- 1 met ("Floating on your back takes the least energy", FM 21-76, p. 164). The
--- heat of swimming goes into the water, not the body (game choice): in the model
--- the limbs, one node with the legs, would keep it, and a swimmer would stay warm
--- in icy water, against "Remain still ... to help you retain body heat" (FM 21-76,
--- p. 165). So swimming costs effort at this rate, and the body model sees floating.
-W.MET.swimming = 12.5 * 0.8
+-- Paces (the user, 2026-12-02): the Special key (aux1, E by default) hurries, a run
+-- on land and a fast swim in water; without it you walk, or swim at half the fast
+-- pace; the sneak key creeps on land (Luanti's crouch speed, about a third of a
+-- walk) and dives in water. The game's walk stands for a walk at 2.5 mph, so its
+-- run, 1.6 times as fast, for a run at 4 mph (6.0 METs, against 3.0), and its creep
+-- for a stroll under 2 mph (2.0). The slow swim costs a quarter as much a metre as the
+-- fast one (E.swim), since water's drag grows as the square of speed. Returns the
+-- multiplier of Luanti's walking speed, which in water is the swimming speed, along
+-- and up.
+W.RUN, W.SLOW_SWIM = 1.6, 1 / 2
+function W.pace(control, in_water)
+	if in_water then
+		return control.aux1 and 1 or W.SLOW_SWIM
+	end
+	return (control.aux1 and not control.sneak) and W.RUN or 1
+end
+
+-- The activity's metabolism, met. Swimming (moving in water to the waist or deeper)
+-- is counted in two parts: by the metre (E.swim), and as walking's rate at the fast
+-- pace; at a slower pace (sit.pace, a share of the fast one) its rate above floating
+-- falls as the cube of the pace, as the power against water's drag does. At half
+-- pace, an eighth: a swim you can keep up, at little more than floating's cost.
+function W.activity_met(sit)
+	if sit.activity == "swimming" then
+		return W.MET.still + (W.MET.moving - W.MET.still) * (sit.pace or 1) ^ 3
+	end
+	return W.MET[sit.activity]
+end
+
+-- Swimming: moving in water costs effort by the metre, and keeping your head up by
+-- the height risen, as climbing does (effort.lua, E.swim; player.lua). Floating
+-- still costs little ("Floating on your back takes the least energy", FM 21-76,
+-- p. 164). The heat of swimming goes into the water, not the body (game choice): in
+-- the model the limbs, one node with the legs, would keep it, and a swimmer would
+-- stay warm in icy water, against "Remain still ... to help you retain body heat"
+-- (FM 21-76, p. 165). So in water the body model sees floating, 1 met.
 
 -- Swimming is slower than walking, about half as fast (the user, 2026-12-01; a
 -- crawl at about 50 yards a minute, 0.76 m/s, against a walk at 3 mph, 1.34 m/s,
@@ -137,8 +163,8 @@ W.WATER_PER_CLO = 2000
 --   open_sky            whether the sky is open above the player
 --   exposure            share of the directions around open to the wind, 0-1
 --   depth               0-4, how high water comes (W.immersion)
---   activity            "still", "moving", "digging" or "lying"
---   swimming            whether swimming (effort only, W.MET.swimming; none if absent)
+--   activity            "still", "moving", "running", "sneaking", "swimming", "digging" or "lying"
+--   pace                swimming, a share of the fast pace (W.pace)
 --   r_bed              bedding under a body lying down, m2 K/W (none if absent)
 --   clothing            dry insulation, clo: {clo = the whole ensemble, core, limbs}
 --   wet                 wetness of the clothing, 0-1
@@ -152,7 +178,7 @@ function W.env(sit, head_share)
 		tdb = tdb, tr = W.mean_radiant(tdb, sit.irradiance or 0),
 		v = W.wind(sit.y, sit.exposure),
 		rh = W.rh(sit.humidity),
-		met = (sit.depth >= 3) and W.MET.water or W.MET[sit.activity],
+		met = (sit.depth >= 3) and W.MET.water or W.activity_met(sit),
 		clo_core = sit.clothing.core, clo_limbs = sit.clothing.limbs,
 		wet = sit.wet,
 		imm_core = imm_core, imm_limbs = imm_limbs,

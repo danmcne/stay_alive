@@ -444,27 +444,49 @@ local function run()
 		blocks > 10 and blocks < 60 and e.stamina > 0.6 * E.W0,
 		("%d blocks; stamina after rest %.0f%%"):format(blocks, 100 * e.stamina / E.W0))
 
-	-- Swimming, through M.advance as in play: a minute of it runs stamina down and
-	-- takes more of the reserve than three minutes' walking; its heat goes to the
-	-- water, so in icy water the swimmer's body is the floater's.
-	local function swim_minute(depth, activity, swimming)
+	-- Swimming, through M.advance as in play, at the game's 2 nodes a second (the
+	-- user, 2026-12-02: about what walking uphill costs): stamina runs out within a
+	-- minute, as climbing a block a second takes it, and floating does not; the reserve
+	-- goes faster than walking; its heat goes to the water, so in icy water the
+	-- swimmer's body is the floater's.
+	local function swim_minute(depth, activity, nodes_s, pace)
 		local b = {state = M.neutral_state(), water = 0, effort = E.fresh(), clothing = dress.partly}
 		local sit = {heat = 0, humidity = 50, y = 0, timeofday = 0.5, open_sky = true, exposure = 1,
-			activity = activity, clothing = dress.partly, wet = depth > 0 and 1 or 0, depth = depth,
-			swimming = swimming}
-		local out
-		for _ = 1, 60 do _, out = M.advance(b, sit, 1, game_min, 0) end
-		return b.effort, out
+			activity = activity, pace = pace, clothing = dress.partly, wet = depth > 0 and 1 or 0, depth = depth}
+		local out, spent_at
+		for s = 1, 60 do
+			_, out = M.advance(b, sit, 1, game_min, 0, E.swim(nodes_s, pace))
+			spent_at = spent_at or (not E.can_jump(b.effort) and s) or nil
+		end
+		return b.effort, out, spent_at
 	end
-	local e_swim, o_swim = swim_minute(3, "moving", true)
-	local e_float, o_float = swim_minute(3, "still", false)
-	local e_walk = swim_minute(0, "moving", false)
-	check("swimming runs stamina down, and the reserve faster than walking; in icy water it warms no one",
-		e_swim.stamina < 0.8 * E.W0 and e_walk.stamina == E.W0 and e_float.stamina == E.W0
-		and E.RESERVE - e_swim.reserve > 3 * (E.RESERVE - e_walk.reserve)
+	local e_swim, o_swim, swim_s = swim_minute(3, "swimming", 2)
+	local e_float, o_float = swim_minute(3, "still", 0)
+	local e_walk = swim_minute(0, "moving", 0)
+	check("swimming runs stamina out within a minute, as climbing does, and the reserve faster than walking; "
+		.. "floating does not; in icy water swimming warms no one",
+		swim_s ~= nil and e_walk.stamina == E.W0 and e_float.stamina == E.W0
+		and E.RESERVE - e_swim.reserve > E.RESERVE - e_walk.reserve
 		and o_swim.t_core == o_float.t_core and o_swim.t_limbs == o_float.t_limbs,
-		("after a real minute: stamina %.0f%% swimming; reserve spent %.0f kcal swimming, %.0f walking"):format(
-			100 * e_swim.stamina / E.W0, (E.RESERVE - e_swim.reserve) / 4184, (E.RESERVE - e_walk.reserve) / 4184))
+		("stamina out after %s s swimming; in a real minute, reserve spent %.0f kcal swimming, %.0f walking"):format(
+			tostring(swim_s), (E.RESERVE - e_swim.reserve) / 4184, (E.RESERVE - e_walk.reserve) / 4184))
+
+	-- Paces (the user, 2026-12-02): without the Special key you swim at half the fast
+	-- pace, which you can keep up, at about half the reserve (the user: "say 180" a
+	-- real minute fast, "something like 90" slow); with it, on land,
+	-- you run, which costs the reserve more for the distance than walking does, but
+	-- does not take your stamina.
+	local e_slow, _, slow_s = swim_minute(3, "swimming", 2 * W.SLOW_SWIM, W.SLOW_SWIM)
+	local e_run = swim_minute(0, "running", 0)
+	local function spent(e) return (E.RESERVE - e.reserve) / 4184 end
+	local per_metre = spent(e_run) / W.RUN / spent(e_walk)
+	check("the slow swim can be kept up and costs about half the fast; running costs the reserve more for "
+		.. "the distance than walking, and keeps your stamina",
+		slow_s == nil and spent(e_slow) < 0.6 * spent(e_swim) and spent(e_slow) > spent(e_float)
+		and per_metre > 1.3 and per_metre < 2.5 and e_run.stamina == E.W0,
+		("in icy water, a real minute's reserve: fast %.0f kcal, slow %.0f, floating %.0f; on land, walking "
+			.. "%.0f, running %.0f (%.1f times as much a metre)"):format(spent(e_swim), spent(e_slow),
+			spent(e_float), spent(e_walk), spent(e_run), per_metre))
 
 	-- A dry night in snow country, standing, through M.advance as in play: the
 	-- unprepared shiver their reserve away and their limbs fail by morning; the
@@ -911,6 +933,66 @@ local function fire_in_world()
 		e_near > 100 and e_wall == 0 and env.tr > env.tdb + 5,
 		("%.0f W/m2 beside it, %.0f behind a wall; radiant %.1f C in air at %.1f C"):format(
 			e_near, e_wall, env.tr, env.tdb))
+	-- Reflectors (FM 21-76, p. 46; Fears, sec. 54): a block against the fire's far
+	-- side, and blocks at the body's back, give back part of its heat. (The stone
+	-- above, against the first fire, gives nothing through itself: e_wall.)
+	local fire2, feet = vector.new(40, 40, 0), vector.new(42, 39.5, 0)  -- two squares apart
+	local reflector, backing = {vector.new(39, 40, 0)}, {vector.new(43, 40, 0), vector.new(43, 41, 0)}
+	minetest.set_node(vector.offset(fire2, 0, -1, 0), {name = "default:stone"})
+	minetest.set_node(fire2, {name = "sa_fire:fire"})
+	local function with(blocks)
+		for _, p in ipairs(blocks) do minetest.set_node(p, {name = "default:stone"}) end
+		local e = sa_body.irradiance(feet)
+		for _, p in ipairs(blocks) do minetest.remove_node(p) end
+		return e
+	end
+	local e_open, e_refl, e_back = with({}), with(reflector), with(backing)
+	minetest.remove_node(fire2)
+	minetest.remove_node(vector.offset(fire2, 0, -1, 0))
+	local refl, back = e_refl / e_open - 1, e_back / e_open - 1
+	check("a block against the fire's far side gives back about a fifth of its heat to a body two squares "
+		.. "off, and blocks at the body's back about as much again",
+		refl > 0.1 and refl < 0.35 and back > 0.1 and back < 0.35,
+		("%.0f W/m2 in the open; reflector +%.0f%%, backing +%.0f%%"):format(e_open, 100 * refl, 100 * back))
+
+	-- Lying by a fire one square off (a mat cannot lie nearer: it would catch; the
+	-- user, 2026-12-02), along it: a block behind the fire, a wall at your back, a
+	-- roof two squares up, walls at the head and the feet.
+	local fire3, lie = vector.new(62, 40, 0), vector.new(60, 39.5, 0.5)  -- on bare ground, along z
+	local around = {
+		reflector = {vector.new(63, 40, 0)},
+		back = {vector.new(59, 40, 0), vector.new(59, 40, 1)},
+		roof = {vector.new(59, 42, 0), vector.new(60, 42, 0), vector.new(61, 42, 0),
+			vector.new(59, 42, 1), vector.new(60, 42, 1), vector.new(61, 42, 1)},
+		ends = {vector.new(60, 40, -1), vector.new(60, 40, 2)},
+	}
+	for x = 58, 64 do for z = -2, 3 do for y = 39, 43 do  -- clear ground, and air above it
+		minetest.set_node(vector.new(x, y, z), {name = y == 39 and "default:stone" or "air"})
+	end end end
+	minetest.set_node(fire3, {name = "sa_fire:fire"})
+	local function lying_with(blocks)
+		for _, p in ipairs(blocks) do minetest.set_node(p, {name = "default:stone"}) end
+		local e = sa_body.irradiance(lie, true)
+		for _, p in ipairs(blocks) do minetest.remove_node(p) end
+		return e
+	end
+	local e_lying, gains, all = lying_with({}), {}, {}
+	for _, k in ipairs({"reflector", "back", "roof", "ends"}) do
+		gains[k] = lying_with(around[k]) / e_lying - 1
+		for _, p in ipairs(around[k]) do all[#all + 1] = p end
+	end
+	local e_all = lying_with(all)
+	minetest.remove_node(fire3)
+	for x = 58, 64 do for z = -2, 3 do minetest.remove_node(vector.new(x, 39, z)) end end
+	check("lying a square from a fire, each wall gives back some heat, all together about half as much again: "
+		.. "behind the fire, at your back, a roof, the head and feet",
+		gains.reflector > 0.1 and gains.reflector < 0.35 and gains.back > 0.05 and gains.back < 0.3
+		and gains.roof > 0.03 and gains.roof < 0.2 and gains.ends > 0.02 and gains.ends < 0.15
+		and e_all / e_lying > 1.3 and e_all / e_lying < 1.8,
+		("%.0f W/m2 with no walls; reflector +%.0f%%, back +%.0f%%, roof +%.0f%%, head and feet +%.0f%%; "
+			.. "all, +%.0f%%"):format(e_lying, 100 * gains.reflector, 100 * gains.back, 100 * gains.roof,
+			100 * gains.ends, 100 * (e_all / e_lying - 1)))
+
 	local _, by_fire = sa_body.step(sa_body.neutral_state(), env)
 	env.tr = env.tdb
 	local _, no_fire = sa_body.step(sa_body.neutral_state(), env)
@@ -1348,16 +1430,16 @@ local function shelter_in_world()
 		("head %s, body at %s, yaw %.2f"):format(laid.name, minetest.pos_to_string(at), yaw))
 end
 
--- Out of your depth (water over the head, or nothing underfoot), the jump key keeps
--- your head up; without stamina, or with failing limbs, you sink. Waist deep you
--- do not. Through the per-player loop, with a stand-in player in a pool.
+-- Out of your depth (the water two nodes deep or more), the jump key keeps your head
+-- up; without stamina, or with failing limbs, you sink. Waist deep you do not.
+-- Through the per-player loop, with a stand-in player in a pool.
 local function water_in_world()
-	local E, meta, physics, at = sa_body.effort, {}, nil, nil
+	local E, meta, physics, at, keys = sa_body.effort, {}, nil, nil, {}
 	local swimmer = {
 		get_player_name = function() return "sa_check_swimmer" end,
 		get_pos = function() return at end,
 		get_velocity = function() return vector.new(0, 0, 0) end,
-		get_player_control = function() return {} end,
+		get_player_control = function() return keys end,
 		get_meta = function()
 			return {get_string = function(_, k) return meta[k] or "" end,
 				set_string = function(_, k, v) meta[k] = v end}
@@ -1368,11 +1450,21 @@ local function water_in_world()
 		get_hp = function() return 20 end,
 		set_hp = function() end,
 	}
+	-- A pool four deep and three long, open above; one a node deep, with air beside.
 	local deep, shallow = vector.new(-40, 30, -40), vector.new(-44, 30, -40)
-	for y = -1, 3 do
-		minetest.set_node(vector.offset(deep, 0, y, 0), {name = y < 0 and "default:stone" or "default:water_source"})
-		minetest.set_node(vector.offset(shallow, 0, y, 0), {name = y < 0 and "default:stone"
-			or y == 0 and "default:water_source" or "air"})
+	local placed = {}
+	local function put(p, name)
+		minetest.set_node(p, {name = name})
+		placed[#placed + 1] = p
+	end
+	for y = -1, 4 do
+		for x = 0, 2 do
+			put(vector.offset(deep, x, y, 0), y < 0 and "default:stone" or y < 4 and "default:water_source" or "air")
+		end
+		for z = 0, 2 do
+			put(vector.offset(shallow, 0, y, -z), y > 0 and "air"
+				or y == 0 and z == 0 and "default:water_source" or "default:stone")
+		end
 	end
 	local clothing = sa_start.conditions[3].clothing
 	local function speed(feet, stamina, t_limbs)
@@ -1386,16 +1478,63 @@ local function water_in_world()
 		return physics.speed
 	end
 	local afloat = vector.offset(deep, 0, 0.8, 0)    -- water under the feet and over the head
+	local bobbing = vector.offset(deep, 0, 3.8, 0)   -- the feet above the surface (jump held)
 	local wading = vector.offset(shallow, 0, -0.5, 0)  -- on the bottom, the water at the waist
 	local fresh, spent = speed(afloat, E.W0), speed(afloat, 0)
-	local numb, waist = speed(afloat, E.W0, 27), speed(wading, 0)
-	check("out of your depth, without stamina or with failing limbs you sink; waist deep you do not",
-		fresh > 0 and spent == 0 and numb == 0 and waist > 0,
-		("speed afloat %.2f, out of breath %.2f, limbs failing %.2f; waist deep, out of breath %.2f"):format(
-			fresh, spent, numb, waist))
-	for y = -1, 3 do
-		minetest.remove_node(vector.offset(deep, 0, y, 0))
-		minetest.remove_node(vector.offset(shallow, 0, y, 0))
+	local numb, waist, bobbed = speed(afloat, E.W0, 27), speed(wading, 0), speed(bobbing, 0)
+	check("out of your depth, even bobbing above the surface, without stamina or with failing limbs you sink; "
+		.. "waist deep you do not",
+		fresh > 0 and spent == 0 and numb == 0 and bobbed == 0 and waist > 0,
+		("speed afloat %.2f, out of breath %.2f, limbs failing %.2f, bobbing out of breath %.2f; "
+			.. "waist deep, out of breath %.2f"):format(fresh, spent, numb, bobbed, waist))
+
+	-- Moves, through the tracker as in play: two nodes along and one up.
+	local function events(from, along, up)
+		at = from
+		sa_body.track(swimmer)
+		sa_body.track(swimmer)
+		sa_body.take_events("sa_check_swimmer")
+		at = along
+		sa_body.track(swimmer)
+		at = up
+		sa_body.track(swimmer)
+		return sa_body.take_events("sa_check_swimmer")
+	end
+	keys = {aux1 = true}
+	local w_climb, w_swim = events(vector.offset(deep, 0, 3.2, 0), vector.offset(deep, 2, 3.2, 0),
+		vector.offset(deep, 2, 4.2, 0))
+	local l_climb, l_swim = events(vector.offset(shallow, 0, 1.5, 0), vector.offset(shallow, 0, 1.5, -2),
+		vector.offset(shallow, 0, 2.5, -2))
+	keys = {}
+	local _, w_slow = events(vector.offset(deep, 0, 3.2, 0), vector.offset(deep, 2, 3.2, 0),
+		vector.offset(deep, 2, 4.2, 0))
+	local function near(a, b) return math.abs(a - b) < 1 end
+	check("in water, moving costs as swimming, a quarter as much a metre at the slow pace, and rising as "
+		.. "climbing (a push up to keep your head above water costs what a jump does), as effort only; "
+		.. "on land the same moves cost the climb",
+		near(w_climb, 0) and near(w_swim, E.swim(2) + E.climb(1, 0)) and near(w_slow, E.swim(2) / 4 + E.climb(1, 0))
+		and near(l_climb, E.climb(1, 0)) and near(l_swim, 0),
+		("in water %.0f J climbing, %.0f J swimming fast, %.0f slow; on land %.0f J climbing, %.0f J swimming"):format(
+			w_climb, w_swim, w_slow, l_climb, l_swim))
+
+	-- The pace the keys set, as in play: Luanti's walking speed, which in water is
+	-- the swimming speed.
+	local function pace(feet, k)
+		at, keys = feet, k
+		sa_body.track(swimmer)
+		sa_body.set_pace(swimmer)
+		return physics.speed_walk
+	end
+	local slow, fast = pace(afloat, {}), pace(afloat, {aux1 = true})
+	local walk, run = pace(vector.offset(shallow, 0, 1.5, -2), {}), pace(vector.offset(shallow, 0, 1.5, -2), {aux1 = true})
+	local creep = pace(vector.offset(shallow, 0, 1.5, -2), {aux1 = true, sneak = true})
+	keys = {}
+	check("the Special key hurries: a fast swim (without it, half as fast), a run on land, not while sneaking",
+		slow == 0.5 and fast == 1 and walk == 1 and run > 1.4 and creep == 1,
+		("swimming %s, with the key %s; on land %s, with the key %s, sneaking too %s"):format(
+			slow, fast, walk, run, creep))
+	for _, p in ipairs(placed) do
+		minetest.remove_node(p)
 	end
 end
 

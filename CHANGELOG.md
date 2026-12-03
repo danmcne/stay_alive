@@ -15,10 +15,13 @@ All notable changes to this project are recorded here. The format follows
   as they do it (FM 21-76, p. 201); 0 does nothing. Across an edge it takes twice as
   long, across a corner four times, above half as long. A mat of leaves and grass
   burns as they do (slowly), not as dead wood.
-- Swimming (in water to the neck) is about half as fast as walking. Out of your
-  depth, swimming (moving) costs 12.5 METs of effort, above critical power, so it
-  runs stamina down; its heat goes into the water (the body model sees floating).
-  Keeping your head up without moving is floating, 1 met.
+- Swimming (in water to the neck) is about half as fast as walking. Moving in water
+  to the waist or deeper costs effort by the metre, as climbing does by the block
+  (`E.swim`: a clothed crawl, 12.5 METs at 0.76 m/s, less walking): at the game's
+  swimming speed about what climbing a block every 1.3 seconds costs, so stamina runs
+  out in under a minute. Rising in water (the jump key, to keep your head up) costs as
+  climbing does. Both are effort only: their heat goes into the water (the body model
+  sees floating). Keeping still costs little.
 - The heat clock runs at 0.21 body minutes per game minute (was 0.15): blackout in the
   harsh reference at about 9.5 game hours (16 real minutes), from a log scale through
   air and water (ROADMAP, "Time"). Fires burn and clothes dry 1.4 times as fast in
@@ -46,6 +49,20 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Reflectors: blocks give back part of a fire's heat. Every face of a block around the
+  fire or around you that is open to the air, lit by the fire and in your sight (not
+  faces looking up: the ground) takes what falls on it and, once warm, gives back half,
+  spread from its face (Lienhard, Table 10.1: wood, rock and earth reflect little but
+  warm and radiate; FM 21-76, p. 46; Fears, sec. 54). Lying a square from a fire, a
+  block behind it adds about a fifth of its heat, a wall along your back a seventh, a
+  roof two squares up a tenth, walls at head and feet a little; all together, half.
+  The heat reaching a lying body is now reckoned just above where it lies, not at a
+  standing body's middle.
+- Paces: the Special key (E) runs on land, 1.6 times as fast as walking, at 6.0 METs
+  against 3.0 (more reserve for the distance, no stamina), and swims fast; without it
+  you swim at half that pace, at a quarter of the cost a metre and an eighth of
+  swimming's rate above floating (water's drag), which you can keep up; sneaking creeps
+  at 2.0 METs.
 - Drowning: out of your depth (water over the head, or at the neck with nothing
   underfoot), without stamina or with failing limbs you cannot keep your head up and
   sink; Luanti's breath and drowning do the rest.
@@ -207,6 +224,15 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- Climbing speed on anything climbable was slowed twice by cold limbs and tiredness: the
+  engine multiplies `speed_climb` by `speed`, and both were set.
+- The field guide still said that what you carry is as wet as your clothes; carried
+  things have stayed dry since that rule was dropped.
+- Stamina recovered while swimming, and a swimmer was cooled as a wader: holding the
+  jump key, Luanti floats a swimmer with the feet near the surface, bobbing above it,
+  so the body's water samples read knee deep or dry. Out of your depth is now the
+  water two nodes deep or more at the feet or just under them, and there the body is in
+  the water to the neck.
 - Splitting a log needed a stick as a baton even with an axe, so a prepared player
   without sticks could not split wood; an axe now splits alone (a sheath knife still
   needs a baton).

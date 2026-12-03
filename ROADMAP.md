@@ -4,6 +4,16 @@ The game is built in phases. Each phase ends at a gate: one concrete question th
 be answered yes before the next phase begins. The order puts the risk first: the body
 model is new and the rest of the game depends on it.
 
+Trade-offs (the user, 2026-12-02): nearly everything should cost something besides the
+slot it takes. Large or bulky things are tiring to carry; a heavy pack costs energy and
+raises the risk of a fall (2b, Phase 5), which the walking stick lowers; shoelaces used
+as cord loosen the shoes (Phase 5, loose shoes). The user (2026-12-02): the trade-off
+should come in play rather than from a limit on what you may pick: carrying heavy,
+bulky things should cost energy, walking and above all climbing (load carriage: the
+cost grows with the mass moved, body and load; the items would need masses), and they
+should not stack. Now only boulders and tools do not stack; soil and logs stack to
+99 (Phase 6, stack sizes by bulk).
+
 ## Phase 0: Skeleton
 
 A game folder on Minetest Game's world. All Minetest Game crafting recipes cleared;
@@ -143,7 +153,14 @@ Kit to come (the user, 2026-11-29): the prepared should also carry a lantern, co
 tarp or small tent for a lean-to, bedding (a sleeping pad or bag) and a walking stick;
 the poncho is there (rain). Built (2026-11-30): cord, the tarp (a lean-to, after FM
 21-76's poncho lean-to, pp. 39-40) and a foam sleeping pad; the lantern waits for
-darker nights, the walking stick for falls. Reach: about 1.4 m from the body, the eight squares
+darker nights, the walking stick for falls. Also to come (the user, 2026-12-02): a map
+and compass, which can be Minetest Game's mapping kit (the minimap while it is carried,
+`mods/mtg/map`), and a backpack (Phase 6, inventory); a watch (the time of day while
+it is carried), and something to make water safe besides the steel bottle they can boil
+it in: a filter or tablets ("a personal water filter such as Sawyer Mini filter or a
+small bottle of Potable Aqua tablets", Fears, The Scouting Guide to Survival, 2018,
+sec. 17; Phase 4). Fears carries foil in the same kit, for "a reflector for a fire"
+among other uses (same section). Fish hooks, once there are fish (Phase 4). Reach: about 1.4 m from the body, the eight squares
 around the one you stand on (the user); Luanti measures from the eyes, so the hand
 reaches the ground at their middles, 2.04 m from the eyes (`mods/sa_world`).
 
@@ -160,6 +177,11 @@ knife, flint and steel, steel bottle and 2,000 kcal of food; pocket knife and pl
 bottle; nothing. The fire steel, bottles and food have no use until fire (Phase 3),
 water (Phase 4) and the energy stock (2b). Clothes cannot yet be taken off: in a warm
 biome the prepared sweat in their down jacket (clothing becomes items in Phase 6).
+Later, perhaps (the user, 2026-12-02): a list of things to pick from at the start,
+instead of three fixed conditions, so that one can try different kinds of
+preparedness. A limit on what may be picked (by weight or bulk) would keep each kit a
+choice; the user (2026-12-02) would rather the cost came in play, from carrying
+(Trade-offs, at the top).
 
 Do-nothing times (`tools/validate_body.py`), soaked in 5 °C air with a 5 m/s wind: the
 limbs fail after about 9 game hours unprepared and 13 partly prepared, never prepared;
@@ -221,6 +243,15 @@ kcal of reserve a real second: a leaf or a rock very little, a block of tree tru
 (two seconds with a stone axe) about 4 kcal (the user, 2026-12-01: work should cost energy, not only time;
 it does). Heavier work by material (chopping, prying) could cost more; not needed yet.
 
+Paces on land (the user, 2026-12-02: sneak, walk and run, the run on E as the fast
+swim is). The game's walk stands for a walk at 2.5 mph (3.0 METs); the Special key
+runs at 1.6 times its speed, standing for a run at 4 mph (6.0 METs, Compendium); the
+sneak key creeps at Luanti's crouch speed, about a third of a walk, standing for a
+stroll under 2 mph (2.0 METs). Running costs the reserve 221 kcal a real minute
+against walking's 92, 1.5 times as much for the distance, but stays under critical
+power, so it does not take stamina; creeping is light activity, under 3 METs. Falls
+when running over rough ground or in the dark: Phase 5.
+
 **2c. Movement.** Exile's half-blocks (naturalslopeslib, LGPL 2.1+): terrain edges
 become slopes, so that you walk up gentle ground instead of jumping all the time;
 jumping costs stamina (2b), another reason to avoid it.
@@ -259,17 +290,50 @@ Swimming (the user, 2026-12-01): slower than walking and harder work, using stam
 the jump key keeps your head up, and not being able to "jump" means sinking and
 drowning. Built the same day: in water to the neck you move at about half walking
 speed. Out of your depth (water over the head, or at the neck with nothing
-underfoot), moving is swimming: 12.5 METs of effort (a crawl at about 50 yards a
-minute is 8.3 in a swimsuit, Compendium; clothed swimming takes about 1.4-1.8 times
-the energy, from search summaries of a study, not read), above critical power, so a
-fresh swimmer is out of stamina in about three real minutes in icy water, six in
-warm, and the reserve goes in about three. Keeping your head up without moving is
-floating, 1 met ("Floating on your back takes the least energy", FM 21-76, p. 164).
+underfoot), moving was swimming at 12.5 METs of effort, as a rate.
+Rebuilt 2026-12-02, after the user found stamina still recovering while swimming:
+holding the jump key, Luanti lifts a swimmer until the feet are near the surface and
+lets them bob above it (`src/client/localplayer.cpp`), so the body's water samples read
+knee deep or dry, and the swimmer was charged as walking and cooled as a wader. Now
+out of your depth means the water where you are is two nodes deep or more (in one
+you stand waist deep), looked for at the feet or just under them, and there the body is
+in the water to the neck. The user, the same day: moving in water, swimming or wading,
+should cost about what walking uphill does, and a push of the jump key to keep your
+head up what a jump does on land. So moving in water to the waist or deeper is
+charged by the metre, as climbing is by the block: 12.5 METs at a crawl of 0.76 m/s (a
+crawl at about 50 yards a minute is 8.3 in a swimsuit, Compendium; clothed swimming
+takes about 1.4-1.8 times the energy, from search summaries of a study, not read),
+less the walking counted as the activity; at the game's 2 nodes a second, about 2.2
+kW above walking, as climbing a block every 1.3 seconds is. Rising in water is charged
+as climbing. A fresh swimmer in icy water is out of stamina in about 47 s (climbing a
+block a second, 34 s), and a minute's swimming takes about 180 kcal of the reserve
+(was about 500), against 92 walking. Keeping still costs little
+("Floating on your back takes the least energy", FM 21-76, p. 164); in Luanti you
+sink slowly unless you push up, so you rest between pushes.
 Without stamina, or with failing limbs, you cannot keep your head up: you sink (drawn
 down at a node a second, since Luanti lets a player holding the jump key hover), and
 Luanti's breath and drowning do the rest. Floating in 1 °C water, partly prepared,
 the limbs fail and you drown at about 4.7 game hours; in harsh air, blackout comes at
 about 9.5.
+
+The user's play (2026-12-02): swimming now drains stamina; out into deep water a
+clothed swimmer lasts at least 30 seconds and what looks like 50 m, pushing up only
+now and then; perhaps more than an expert would need, but the character is clothed
+and no expert. Two paces wanted: a fairly fast one for a clothed amateur, about 180
+kcal of the reserve a real minute (the cost then), and a slow one at about 90. The
+sneak key cannot be the slow pace: in water Luanti makes it a dive
+(`src/client/localplayer.cpp`: sneak in liquid sets a downward speed and does not slow
+you). Built the same day (the user: the fast pace on E, the key for fast movement):
+the Special key (aux1, E by default), which Luanti leaves to the game for a player not
+in fast mode, holds the fast pace; without it you swim at half of it (`W.pace`, set as
+Luanti's walking speed, which in water is the swimming speed, along and up). Water's
+drag rises as the square of speed, so its power as the cube: a metre at half pace
+costs a quarter as much (`E.swim`), and swimming's rate above floating, walking's at
+the fast pace, an eighth (`W.activity_met`). In icy water a real minute takes 180
+kcal of the reserve at the fast pace, 86 at the slow, 73 floating; the fast pace runs
+stamina out in 47 s, the slow one can be kept up. In fast mode (the J key; a single
+player has the privilege) E is Luanti's own fast move, so fast mode should stay off.
+A float or a raft, perhaps (the user: a maybe).
 
 Swimming's heat goes into the water, not the body (game choice): the body model sees
 floating. Charged to the model as work, a swimmer would stay warm in icy water, since
@@ -419,8 +483,60 @@ Fire and the body, to come (the user, 2026-12-01): radiant heat reflected by a w
 behind the fire and by one behind the body ("a reflector fire directing heat to a
 large rock or dirt bank ... You have heat from two sides", Fears, Scouting Guide to
 Survival, 2018, sec. 54); a fire in a small closed space using up the air and
-poisoning with its smoke. A mat should burn as what it was made of: dead grass and
+poisoning with its smoke. Reflectors built (2026-12-02, `sa_body.irradiance`): wood,
+rock and earth reflect little of a fire's radiation (emittance 0.8-0.95; Lienhard, A
+Heat Transfer Textbook, 6th ed., Table 10.1, p. 546), but warm and radiate it again;
+once warm, a wall gives back 0.35-0.65 of what falls on it (its extra emission against
+convection of 5-10 W/m2 K; game choice one half; the hours a thick wall takes to warm
+through are not counted), spread evenly from its face. Every face of a solid block
+around the fire or around the body counts that is open to the air, lit by the fire and
+in sight of the body, except faces looking up (the ground is everywhere; its share is
+taken as part of the fire's own radiation). A block against the fire's side takes a
+sixth of its radiation. Standing two squares from a fire, a block behind it adds 21% of
+its heat, a wall at your back 19% (the check). The user (2026-12-02): a mat stays a
+square from the fire, by design ("we shouldn't teach people to sleep right next to a
+fire"); walls may stand behind the fire, at your back, above, at the head and feet, and
+the reflection should work to some degree, within the game's limits. Lying a square
+from the fire (the check): a block behind the fire +21%, a wall along your back +14%, a
+roof two squares up +9%, walls at the head and feet +7%; all of them, +50%. Over a
+night it is small: unprepared and dry on a mat 2.1 m from a fire, no wind, the reserve
+at 08:00 is 73% (grassland) and 39% (taiga), 76% and 42% with all those walls, against
+68% and 32% with no fire. At that distance the fire is a small heater, about 80 W/m2;
+the walls cannot make more of it than they are given. The levers left are the fire's
+size (a long, all-night log fire against the game's single square) and the distance,
+which the user keeps.
+FM 21-76's dirt fill, which makes a log wall "more heat reflective" by closing its gaps,
+has no counterpart: a block has no gaps. Foil, which does reflect (Fears carries some,
+sec. 17), would be the strong reflector. A mat should burn as what it was made of: dead grass and
 leaves at once, green ones slowly (now every mat burns as green leaves do).
+
+Convection (the user, 2026-12-02: above the fire should be hotter than below; a first
+term is enough). The body now takes the fire's radiation only (30% of its 15 kW); the
+rest, about 10 kW, rises as a plume. In the open, Heskestad's plume (Fire Safety Journal
+7, 1984, pp. 25-32; the centreline formula as NIST Technical Note 1984 gives it; the
+width, 0.12 of the height, from memory, not checked) puts the air directly above the
+fire 89 K warmer at 1 m and 32 K at 2 m, but the plume is only about 0.2-0.3 m wide
+there, so one node to the side the air is warmer by under 0.01 K. A body beside a fire is
+warmed by radiation alone; only things directly above are warmed by convection, and
+spread already counts that (twice as fast upward). Wind bends the plume onto whoever is
+downwind, but Minetest Game has no wind direction. The term that matters in play is
+under a roof: there the plume's heat collects, warmest at the top, and a small
+closed shelter or cave with a fire warms ("Construct a shelter no larger than needed.
+This will reduce the amount of space to heat ... Always block a shelter's entrance, if
+possible, to keep the heat in", FM 21-76, p. 152), as the body's own heat does in a
+small shelter ("making the shelter so large that it steals body heat", same page).
+Proposed: build it with the closed-space fire above, as the warming of the air in an
+enclosed space by the heat put into it (fire and body) against what its walls and openings let
+out; ventilation and carbon monoxide (same page) go with it. The user (2026-12-02):
+the closed space is what matters; keep it in the plan, not now. It is not the lean-to's
+help: with the fire a square outside the roof, the plume rises in front of it (in still
+air; wind from behind, as the lean-to is set, bends it away); it is a fire under a roof
+(a cave, a hut) and one's own heat in a small closed shelter. Telling a closed space
+from an open one: the rays that already measure the wind (exposure) and the sky test
+give a first measure, a roof and walls all round being closed and each open side
+letting air through, and how far the rays go before a wall gives the space's size. A
+flood fill of the air would measure the space exactly, but leaks out through any
+doorway into the open, so the rays come first.
 
 Shelter and rest (2026-11-29, `mods/sa_shelter`). Rest is lying down (the user's
 choice): the place key with an empty hand lies you on the ground, on bedding it lies
@@ -530,7 +646,9 @@ such where they don't.
 
 Loose shoes (the user, 2026-12-01): shoes with their laces taken out make trips and
 sprains more likely. The laces now start in the inventory (they serve as cord); when
-trips come, they start in the shoes, and taking them out is a choice.
+trips come, they start in the shoes, and taking them out is a choice. The other way
+(the user, 2026-12-02): once clothes can be taken off, shoes taken off leave the feet
+open to cold, and to cuts and the infections that follow.
 
 Being hurt must show plainly, and keep showing while it lasts, without the detailed
 HUD (the user, 2026-12-01: hearts are useful for that, though the user does not like
@@ -555,7 +673,12 @@ central.
 Inventory as in Exile (the user, 2026-11-28): a small main inventory; stack sizes by
 bulk, so that big, heavy things (soil, boulders) do not stack and small things stack
 far (Exile: bulky 2, medium 24, light 288); a belt pouch, a fanny pack or a backpack
-adds some room.
+adds some room. The user, 2026-12-02: without a pack, only the eight hotbar slots; a
+backpack worn opens the larger inventory (the prepared start with one), at a cost in
+energy and falls when it is heavy (Trade-offs, at the top). The trash slot moves from
+the inventory up beside the recipe search (`mods/crafting/gui.lua`, the sfinv page).
+A tab for what you wear, as in Exile, to take off clothes that are too warm, and
+perhaps to see where and how you are hurt (Phase 5).
 
 ## Phase 7: Balance and release
 
@@ -585,7 +708,8 @@ details stay on, for testing.
   what they have become.
 
 - **Direction finding.** The user, 2026-11-27: it is easier to stay oriented in the
-  game than in the real world, so it is not a priority.
+  game than in the real world, so it is not a priority. (The prepared get the game's
+  own map, 2026-12-02: Phase 2, kit.)
 - **Celestial navigation.** A separate project, if any.
 
 ## Open questions
@@ -605,7 +729,11 @@ details stay on, for testing.
   share of the fire by its orientation (end-on it catches far less than alongside).
   The user's answer (2026-12-01): fire passes a face readily, an edge less, a corner
   least, and a mat burns as the leaves and grass it is made of (both built); the
-  reflectors are planned (Phase 3, "Fire and the body").
+  reflectors are planned (Phase 3, "Fire and the body"). Built (2026-12-02): honest
+  reflectors add little (a fifth each at 2 m; all the walls of a lean-to, half; Phase
+  3). The mat stays a square from the fire (the user, 2026-12-02). The closed space
+  does not help a lean-to with the fire outside it: the fire's hot air rises in front
+  of the roof, not under it.
 
 - **Time compression.** With a 40-minute day, an eight-hour night lasts about 13 real minutes
   and travel feels slow against the clock. To be judged in Phase 2.

@@ -5,7 +5,8 @@
 -- heat clock: body minutes per game minute (ROADMAP, "Time"); stamina and the
 -- reserve (effort.lua) follow on their own clocks. The HUD shows the
 -- temperatures, where the heat goes, and stamina and reserve. Failing limbs and
--- tiredness slow you down, and without stamina you cannot jump; out of your depth,
+-- tiredness slow you down, and without stamina you cannot jump; the Special key
+-- hurries (a run, a fast swim; W.pace); out of your depth,
 -- without stamina or with failing limbs you sink and drown; blackout kills you, as
 -- it would alone in the cold.
 
@@ -52,29 +53,66 @@ local function load(player)
 	return fresh()
 end
 
+local function watery(p)
+	local def = minetest.registered_nodes[minetest.get_node(p).name]
+	return def and (def.groups.water or 0) > 0
+end
+
+-- How high water comes up the body: sample points at the knees, waist, neck
+-- and head (heights above the feet, nodes).
+local DEPTHS = {0.3, 0.9, 1.3, 1.6}
+local function water_depth(pos)
+	local depth = 0
+	for i, h in ipairs(DEPTHS) do
+		if watery(vector.offset(pos, 0, h, 0)) then
+			depth = i
+		end
+	end
+	return depth
+end
+
+-- Out of your depth: the water where you are is two nodes deep or more, over your
+-- head if you stood on the bottom (in one node of it you stand waist deep). There
+-- you swim, or keep your head up with the jump key. Holding the jump key, Luanti
+-- lifts a swimmer until the feet are near the surface, and lets them bob above it
+-- (src/client/localplayer.cpp), so the water is looked for at the feet or just
+-- under them, not up the body.
+local function out_of_depth(pos)
+	local p = vector.round(pos)
+	if not watery(p) then
+		p.y = p.y - 1
+	end
+	return watery(p) and (watery(vector.offset(p, 0, -1, 0)) or watery(vector.offset(p, 0, 1, 0)))
+end
+
 -- Climbing, measured at every server step: height gained and lost, and distance
--- covered on the level. Height is not counted in water (swimming), nor moves of
--- more than 4 nodes in one step (teleports).
-local tracks = {}  -- by player name: {pos, up, down, level}
+-- covered on the level; not moves of more than 4 nodes in one step (teleports).
+-- In water to the waist or deeper, or out of your depth, moving costs as swimming
+-- does (E.swim, at the pace the keys set: W.pace) and rising as climbing does, a
+-- push up to keep your head above water costing what a jump does on land (the user,
+-- 2026-12-02); as effort only, since in water the body's heat goes into the water
+-- (situation.lua). Sinking is free.
+local tracks = {}  -- by player name: {pos, up, down, level, work, swim, water}
 
 local function track(player)
 	local name, pos = player:get_player_name(), player:get_pos()
 	local t = tracks[name]
 	if not t then
-		tracks[name] = {pos = pos, up = 0, down = 0, level = 0, work = 0}
+		tracks[name] = {pos = pos, up = 0, down = 0, level = 0, work = 0, swim = 0}
 		return
 	end
+	t.water = out_of_depth(pos) or water_depth(pos) >= 2
 	local d = vector.subtract(pos, t.pos)
 	t.pos = pos
 	if vector.length(d) > 4 then
 		return
 	end
-	t.level = t.level + math.sqrt(d.x * d.x + d.z * d.z)
-	local def = minetest.registered_nodes[minetest.get_node(vector.round(pos)).name]
-	if def and def.liquidtype and def.liquidtype ~= "none" then
-		return
-	end
-	if d.y > 0 then
+	local level = math.sqrt(d.x * d.x + d.z * d.z)
+	t.level = t.level + level
+	if t.water then
+		t.swim = t.swim + E.swim(level, W.pace(player:get_player_control(), true))
+			+ E.climb(math.max(d.y, 0), 0)
+	elseif d.y > 0 then
 		t.up = t.up + d.y
 	else
 		t.down = t.down - d.y
@@ -82,16 +120,16 @@ local function track(player)
 end
 
 -- Energy of the climbing and of hard work done in a moment (M.exert) since the
--- last call, J. Descent counts as walking downhill up to a 45 degree slope;
--- anything steeper is falling.
+-- last call, J, and of moving in water (effort only). Descent counts as walking
+-- downhill up to a 45 degree slope; anything steeper is falling.
 local function take_events(name)
 	local t = tracks[name]
 	if not t then
-		return 0
+		return 0, 0
 	end
-	local j = E.climb(t.up, math.min(t.down, t.level)) + t.work
-	t.up, t.down, t.level, t.work = 0, 0, 0, 0
-	return j
+	local j, swim = E.climb(t.up, math.min(t.down, t.level)) + t.work, t.swim
+	t.up, t.down, t.level, t.work, t.swim = 0, 0, 0, 0, 0
+	return j, swim
 end
 
 -- Hard work done in a moment (a stroke of a fire drill): `joules` of metabolism,
@@ -105,7 +143,7 @@ function M.exert(player, joules)
 	end
 	local t = tracks[name]
 	if not t then
-		t = {pos = player:get_pos(), up = 0, down = 0, level = 0, work = 0}
+		t = {pos = player:get_pos(), up = 0, down = 0, level = 0, work = 0, swim = 0}
 		tracks[name] = t
 	end
 	if b.effort.stamina - t.work < joules then
@@ -113,28 +151,6 @@ function M.exert(player, joules)
 	end
 	t.work = t.work + joules
 	return true
-end
-
--- How high water comes up the body: sample points at the knees, waist, neck
--- and head (heights above the feet, nodes).
-local DEPTHS = {0.3, 0.9, 1.3, 1.6}
-local function water_depth(pos)
-	local depth = 0
-	for i, h in ipairs(DEPTHS) do
-		local node = minetest.get_node(vector.offset(pos, 0, h, 0))
-		local def = minetest.registered_nodes[node.name]
-		if def and (def.groups.water or 0) > 0 then
-			depth = i
-		end
-	end
-	return depth
-end
-
--- Out of your depth: the head under water, or the water at the neck and nothing
--- underfoot. There you swim, or keep your head up with the jump key.
-local function out_of_depth(pos, depth)
-	local under = minetest.registered_nodes[minetest.get_node(vector.offset(pos, 0, -0.1, 0)).name]
-	return depth >= 4 or depth >= 3 and not (under and under.walkable)
 end
 
 -- Radiant heat reaching the body from burning things nearby (nodes in group
@@ -153,16 +169,93 @@ local function clear_between(from, to)
 	return true
 end
 
-function M.irradiance(pos)
-	local body = vector.offset(pos, 0, 0.9, 0)
+local function solid(p)
+	local def = minetest.registered_nodes[minetest.get_node(p).name]
+	return def and def.walkable
+end
+
+-- Walls give part of a fire's heat back: a reflector wall beyond the fire (FM
+-- 21-76, p. 46), and a rock or bank at your back ("The heat is reflected to the
+-- rock or bank and back onto you while you sleep. You have heat from two sides",
+-- Fears, The Scouting Guide to Survival, 2018, sec. 54). Wood, rock and earth
+-- reflect little (emittance 0.8-0.95; Lienhard, A Heat Transfer Textbook, 6th ed.,
+-- Table 10.1, p. 546) but warm and radiate: once warm, a wall gives back about half
+-- of the fire's radiation falling on it (its extra emission against convection of
+-- 5-10 W/m2 K: 0.35-0.65 of it; game choice 0.5; the hours a thick wall takes to
+-- warm through are not counted), spread evenly over its face. Every face of a solid
+-- block counts that is open to the air, lit by the fire and in sight of the body,
+-- among the blocks around the fire and around the body (the user, 2026-12-02: a
+-- wall behind the fire, one at your back, a roof, walls at the head and feet);
+-- not faces that look up: the ground is everywhere, and its share of a fire's
+-- heat is taken as part of the fire's own radiation.
+local GIVE = 0.5
+-- The solid angle of a block's face (a 1 m square) seen from r away on its axis;
+-- off the axis it is taken times the cosine (first term).
+local function face_angle(r)
+	local a = 0.5 / r
+	return 4 * math.asin(a * a / (1 + a * a))
+end
+-- What the face of block q that looks along the unit vector n gives back to the
+-- body of the fire at p radiating w watts, W/m2.
+local function given_back(body, p, w, q, n)
+	local f = vector.add(q, vector.multiply(n, 0.5))
+	local to_fire, to_body = vector.subtract(p, f), vector.subtract(body, f)
+	local d, r = vector.length(to_fire), vector.length(to_body)
+	local cos_in, cos_out = vector.dot(to_fire, n) / d, vector.dot(to_body, n) / r
+	if cos_in <= 0 or cos_out <= 0 or solid(vector.add(q, n)) then
+		return 0
+	end
+	local front = vector.add(f, vector.multiply(n, 0.05))
+	if not (clear_between(front, p) and clear_between(body, front)) then
+		return 0
+	end
+	local taken = w * face_angle(d) * cos_in / (4 * math.pi)
+	return GIVE * taken * face_angle(r) * cos_out / math.pi
+end
+
+local FACES = {vector.new(1, 0, 0), vector.new(-1, 0, 0), vector.new(0, 0, 1), vector.new(0, 0, -1),
+	vector.new(0, -1, 0)}  -- not up
+-- The solid blocks from minp to maxp, into `into`, by position hash.
+local function solids(minp, maxp, into)
+	for x = minp.x, maxp.x do
+		for y = minp.y, maxp.y do
+			for z = minp.z, maxp.z do
+				local q = vector.new(x, y, z)
+				if solid(q) then
+					into[minetest.hash_node_position(q)] = q
+				end
+			end
+		end
+	end
+	return into
+end
+
+-- The body is taken as a point: standing, at its middle; lying, just above where
+-- it lies (game choices). The blocks around it: two squares each way, and from
+-- its feet up three.
+function M.irradiance(pos, lying)
+	local body = vector.offset(pos, 0, lying and 0.15 or 0.9, 0)
 	local r = vector.new(REACH, REACH, REACH)
+	local fires = minetest.find_nodes_in_area(vector.subtract(body, r), vector.add(body, r), {"group:radiant"})
+	if #fires == 0 then
+		return 0
+	end
+	local at = vector.round(pos)
+	local near = solids(vector.offset(at, -2, 0, -2), vector.offset(at, 2, 3, 2), {})
 	local e = 0
-	for _, p in ipairs(minetest.find_nodes_in_area(vector.subtract(body, r), vector.add(body, r),
-			{"group:radiant"})) do
+	for _, p in ipairs(fires) do
 		local w = minetest.registered_nodes[minetest.get_node(p).name]._radiant_w or 0
 		local d = math.max(vector.distance(body, p), 0.5)
-		if d <= REACH and clear_between(body, p) then
-			e = e + w / (4 * math.pi * d * d)
+		if d <= REACH then
+			if clear_between(body, p) then
+				e = e + w / (4 * math.pi * d * d)
+			end
+			local walls = solids(vector.offset(p, -1, -1, -1), vector.offset(p, 1, 1, 1), table.copy(near))
+			for _, q in pairs(walls) do
+				for _, n in ipairs(FACES) do
+					e = e + given_back(body, p, w, q, n)
+				end
+			end
 		end
 	end
 	return e
@@ -266,8 +359,10 @@ local function situation(player, b)
 	local open_sky = M.open_sky(pos)
 	local exposure = M.exposure(pos, b.lying ~= nil)
 	local wx = M.weather and M.weather[player:get_player_name()] or {mm_h = 0}
-	local depth = water_depth(pos)
-	local deep = out_of_depth(pos, depth)
+	-- Out of your depth, the body is in the water to the neck, however high Luanti
+	-- floats it.
+	local deep = out_of_depth(pos)
+	local depth = deep and math.max(water_depth(pos), 3) or water_depth(pos)
 	return {
 		heat = minetest.get_heat(pos) or 50,
 		humidity = minetest.get_humidity(pos) or 50,
@@ -276,17 +371,19 @@ local function situation(player, b)
 		open_sky = open_sky,
 		depth = depth,
 		deep = deep,
-		swimming = deep and (control.up or control.down or control.left or control.right) or false,
 		exposure = exposure,
 		rain_mm = wx.mm_h, snow = wx.snow,
 		rain = (open_sky and not wx.snow) and W.rain_on_body(wx.mm_h, W.wind(pos.y, exposure),
 			b.lying ~= nil, b.clothing.shell) or 0,
 		activity = b.lying and "lying" or control.dig and "digging"
-			or (vel.x * vel.x + vel.z * vel.z > 0.25) and "moving" or "still",
+			or (vel.x * vel.x + vel.z * vel.z > 0.25) and ((deep or depth >= 2) and "swimming"
+				or control.sneak and "sneaking" or control.aux1 and "running" or "moving")
+			or "still",
+		pace = W.pace(control, true),
 		r_bed = b.lying and b.lying.r_bed,
 		clothing = b.clothing,
 		wet = cloth_wet(b),
-		irradiance = M.irradiance(pos),
+		irradiance = M.irradiance(pos, b.lying ~= nil),
 	}
 end
 
@@ -363,7 +460,7 @@ local function apply_effects(player, out, e, lying, wading, deep)
 	local sinking = deep and (out.limbs_fail or not E.can_jump(e))
 	local f = (lying or sinking) and 0
 		or limb_factor(out.t_limbs) * E.speed(e) * (wading and W.SWIM_SPEED or 1)
-	player:set_physics_override({speed = f, jump = E.can_jump(e) and f or 0, speed_climb = f})
+	player:set_physics_override({speed = f, jump = E.can_jump(e) and f or 0})
 	if out.blackout and player:get_hp() > 0 then
 		minetest.chat_send_player(player:get_player_name(),
 			"You lost consciousness from the cold.")
@@ -374,20 +471,21 @@ end
 
 -- Advance a body (heat, clothing water, stamina and reserve) through
 -- `real_seconds` of play, `game_minutes` of game time, in situation `sit`, with
--- `climb` J of climbing and momentary work. Work is a rate on each stock's clock;
--- climbing and momentary work are events, counted once in each. Returns the
+-- `climb` J of climbing and momentary work and `swim` J of moving in water. Work
+-- is a rate on each stock's clock; climbing, momentary work and moving in water
+-- are events, counted once in each. Moving in water is effort only: its heat, and
+-- in water the activity's, goes into the water (situation.lua). Returns the
 -- model's environment and output.
-function M.advance(b, sit, real_seconds, game_minutes, climb)
+function M.advance(b, sit, real_seconds, game_minutes, climb, swim)
 	local body_minutes = game_minutes * heat_clock()
 	local env = W.env(sit, HEAD_SHARE)
-	-- Swimming costs its work in effort; its heat goes into the water (situation.lua).
-	local work = (sit.swimming and W.MET.swimming or env.met) * E.MET_W
+	local work = W.activity_met(sit) * E.MET_W
 	if body_minutes > 0 then
 		env.met = env.met + climb / (body_minutes * 60) / E.MET_W
 	end
 	env.shiver_cap = E.shiver_cap(b.effort)
 	local _, out = M.step(b.state, env, body_minutes)
-	E.step(b.effort, work, out.shivering, climb, real_seconds, game_minutes * energy_clock() * 60,
+	E.step(b.effort, work, out.shivering, climb + (swim or 0), real_seconds, game_minutes * energy_clock() * 60,
 		sit.activity == "lying", out.stage > 0)
 	b.water = W.cloth_water(b.water, sit, out, body_minutes, P.area_core, P.area_limbs, HEAD_SHARE)
 	b.out = out
@@ -402,7 +500,8 @@ local function step_player(player, real_seconds)
 	end
 	local game_minutes = real_seconds * (tonumber(minetest.settings:get("time_speed")) or 72) / 60
 	local sit = situation(player, b)
-	local env, out = M.advance(b, sit, real_seconds, game_minutes, take_events(name))
+	local climb, swim = take_events(name)
+	local env, out = M.advance(b, sit, real_seconds, game_minutes, climb, swim)
 	player:hud_change(b.hud, "text", hud_text(sit, env, out, b, b.effort))
 	local sinking = apply_effects(player, out, b.effort, b.lying ~= nil, sit.depth >= 3, sit.deep)
 	if sinking and not b.sinking then
@@ -438,8 +537,24 @@ function M.in_life(player)
 	return b ~= nil and b.clothing ~= nil
 end
 
+-- The pace the keys set (W.pace), as they change: Luanti's walking speed, which in
+-- water is the swimming speed, along and up. Cold, tiredness and deep water slow
+-- you as well (apply_effects, through `speed`).
+local function set_pace(player)
+	local b, t = bodies[player:get_player_name()], tracks[player:get_player_name()]
+	if not (b and b.clothing and t) then
+		return
+	end
+	local pace = W.pace(player:get_player_control(), t.water)
+	if pace ~= b.pace then
+		b.pace = pace
+		player:set_physics_override({speed_walk = pace})
+	end
+end
+
 -- For mods/sa_check, which runs these with a stand-in player.
-M.join_player, M.step_player = join_player, step_player
+M.join_player, M.step_player, M.set_pace = join_player, step_player, set_pace
+M.track, M.take_events = track, take_events
 
 minetest.register_on_leaveplayer(function(player)
 	-- Lying ends with the player: player_api clears its state, and the lying
@@ -457,8 +572,8 @@ minetest.register_on_respawnplayer(function(player)
 	local b = bodies[player:get_player_name()]
 	if b then
 		local fb = fresh()
-		b.state, b.water, b.effort, b.clothing, b.sinking = fb.state, fb.water, fb.effort, nil, nil
-		player:set_physics_override({speed = 1, jump = 1, speed_climb = 1})
+		b.state, b.water, b.effort, b.clothing, b.sinking, b.pace = fb.state, fb.water, fb.effort, nil, nil, nil
+		player:set_physics_override({speed = 1, jump = 1, speed_walk = 1})
 		player:hud_change(b.hud, "text", "")
 		save(player, b)
 	end
@@ -494,6 +609,7 @@ end
 minetest.register_globalstep(function(dtime)
 	for _, player in ipairs(minetest.get_connected_players()) do
 		track(player)
+		set_pace(player)
 		local c = bodies[player:get_player_name()] and player:get_player_control()
 		if c and bodies[player:get_player_name()].lying
 				and (c.jump or c.up or c.down or c.left or c.right) then

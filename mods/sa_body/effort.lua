@@ -69,6 +69,22 @@ function E.climb(up, down)
 	return E.MASS * G * (up / E.ETA_UP + down / E.ETA_DOWN)
 end
 
+-- Metabolic energy of swimming or wading `metres`, beyond the walking counted as
+-- the activity, J; an event, as climbing is (the user, 2026-12-02: moving in water
+-- should cost about what walking uphill does). A crawl at about 50 yards a minute,
+-- 0.76 m/s, is 8.3 METs in a swimsuit (Compendium of Physical Activities); clothed,
+-- swimming takes about 1.4-1.8 times the energy (a study of six university swimmers,
+-- known from search summaries, not read): 12.5 METs, of which walking, 3.0, is
+-- the activity. In the game you swim about 2 m a second, so this is about 2.2 kW above
+-- walking, as climbing a block every 1.3 seconds is. Wading waist deep costs the same
+-- (game choice, after the user: "I don't know if you can tell the difference").
+-- That is the fast pace; at a pace slower by `pace` (a share of the fast one), a
+-- metre costs pace^2 as much, as water's drag grows as the square of speed.
+E.SWIM_MET_S = (12.5 - 3.0) * 0.8 / 0.76  -- met seconds a metre
+function E.swim(metres, pace)
+	return metres * E.SWIM_MET_S * (pace or 1) ^ 2 * E.MET_W
+end
+
 -- Advance both stocks:
 --   work    metabolism of the activity, W (not shivering, not climbing)
 --   shiver  shivering, W

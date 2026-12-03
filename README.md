@@ -103,11 +103,13 @@ In the game:
   heat clock (0.21 body minutes per game minute), in air whose temperature comes from
   the biome, height and time of day, with wind in the open and water near freezing in
   snow country. Water up to the knees, waist or neck soaks the clothes below it, and
-  wet clothes dry in the air. Swimming is about half as fast as walking and hard work:
-  it runs your stamina down in a few minutes and your reserve about six times as fast
-  as walking, and does not keep you warm. Out of your depth the jump key keeps your
-  head up; without stamina, or with failing limbs, you sink and drown. Floating
-  (keeping your head up without moving) costs no more than standing still. The
+  wet clothes dry in the air. Swimming fast (the Special key, E) is about half as fast
+  as walking and hard work: moving in water to the waist or deeper costs about what
+  walking uphill does, so it runs your stamina out in under a minute, and does not keep
+  you warm. Without the key you swim at half that pace, which you can keep up. Out of your
+  depth the jump key keeps your head up, each push costing what a jump does on land;
+  without stamina, or with failing limbs, you sink and drown. Keeping still costs no
+  more than standing, so you can rest between pushes. The
   display, top right, shows air, wind and water
   temperatures, your core, limb and skin temperatures, and the heat lost by cause
   against the heat made. Limbs below 32 °C slow you down; at 28 °C they fail; a core
@@ -115,7 +117,9 @@ In the game:
 - Fire (`mods/sa_fire`): tinder (dead grass, or shavings carved from a stick), a fire
   stack of tinder and kindling, lit only by flint and steel or a hand or bow drill (hard
   work, which takes stamina); the fire burns the wood it
-  is fed and warms anyone near it, and the display shows by how much. Earth (soil,
+  is fed and warms anyone near it, and the display shows by how much. Blocks around
+  the fire and around you (behind the fire, at your back, a roof) give back part of
+  its heat. Earth (soil,
   sand, gravel, snow) puts it out and it keeps its unburnt wood, to be relit or carried;
   nothing else puts it out, and a bare hand is burned. A fire that burns out leaves ash.
   Everything touching a fire has a flammability from -1 to 1. Above 0 it catches, most
@@ -153,7 +157,8 @@ In the game:
   of minutes' rest brings it back, and without it you cannot jump. A day's walking,
   and shivering through a cold night, use up the reserve; below a quarter you are
   tired, slower, and shiver less. Rest refills it, most of the way in a night, but not while you are cold (shivering,
-  or hypothermic).
+  or hypothermic). The Special key (E) runs, for more of the reserve over the distance;
+  the sneak key creeps, which is light work.
 - The field guide (`mods/sa_guide`): chapters on keeping warm, fire, stone, wood and
   cord, and edged tools; what each thing is for and how it works, with its source, and
   how it is made, read from the recipes themselves, so it stays in step with them.
@@ -164,7 +169,7 @@ In the game:
   have no use until water and food exist. The prepared carry a field guide.
 - A 40-minute day; damage always on, creative mode off.
 - `tools/check_game.sh` starts a headless server on a fresh world and checks these
-  rules in Luanti itself (97 checks, including the per-player loop and the choice of
+  rules in Luanti itself (102 checks, including the per-player loop and the choice of
   starting condition with a stand-in player).
 
 ## Playing
