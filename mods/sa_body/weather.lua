@@ -5,11 +5,13 @@
 -- cloud noise it used is recovered from the density it returns, and when the
 -- noise is high it rains (situation.lua, W.rain). The sky darkens, rain or snow
 -- falls around the player, and sa_body reads the rain at each player from
--- `M.weather`. If Minetest Game's weather is off, there is no rain.
+-- `M.weather`. The same noise gives the cloud cover (W.cover), which the clouds
+-- drawn show, and which keeps a body from radiating to the cold night sky (W.sky).
+-- If Minetest Game's weather is off, there is no rain, and the sky is clear.
 
 local M, W = sa_body, sa_body.situation
 
-M.weather = {}  -- by player name: {mm_h, snow, last (game time it last rained there)}
+M.weather = {}  -- by player name: {mm_h, snow, cover, last (game time it last rained there)}
 
 -- Rain at a place: rain is computed at players, so a place takes the weather of
 -- a player within 64 nodes (nil if none: far from everyone, things are left dry).
@@ -19,11 +21,6 @@ function M.rain_near(pos)
 			return M.weather[player:get_player_name()]
 		end
 	end
-end
-
-local function density_max(humid)
-	-- As Minetest Game's weather mod scales its noise by humidity.
-	return math.min(math.max(0.8 + (humid - 50) / 50 * 0.55, 0.2), 1.0)
 end
 
 local CYCLE = 8.5  -- a little longer than Minetest Game's update, so rain never gaps
@@ -56,10 +53,12 @@ function weather.get(player)
 	local pos = player:get_pos()
 	local humid = minetest.get_humidity(pos) or 50
 	local density = params.clouds and params.clouds.density or 0
-	local tdb = W.air(minetest.get_heat(pos) or 50, pos.y, minetest.get_timeofday(), true)
-	local mm_h, snow = W.rain(density / density_max(humid), humid, tdb)
+	local tdb = W.air(minetest.get_heat(pos) or 50, pos.y, minetest.get_timeofday(), 1)
+	local n = density / W.cloud_max(humid)
+	local mm_h, snow = W.rain(n, humid, tdb)
+	local cover = W.cover(n, humid)
 	local old = M.weather[player:get_player_name()]
-	M.weather[player:get_player_name()] = {mm_h = mm_h, snow = snow,
+	M.weather[player:get_player_name()] = {mm_h = mm_h, snow = snow, cover = cover,
 		last = (mm_h > 0 and not snow) and minetest.get_gametime() or old and old.last}
 	if mm_h > 0 then
 		params.clouds.density = 1
@@ -68,7 +67,11 @@ function weather.get(player)
 		params.lighting.shadows = {intensity = 0.1}
 		fall(player, mm_h, snow)
 	elseif params.clouds then
+		params.clouds.density = cover
 		params.clouds.color = "#fff0f0e5"  -- Luanti's default
+		if params.lighting and params.lighting.shadows then
+			params.lighting.shadows.intensity = 0.7 * (1 - cover)  -- as Minetest Game's
+		end
 	end
 	return params
 end

@@ -37,11 +37,14 @@ sa_craft.edge("sa_start:knife", {})
 sa_craft.edge("sa_start:pocket_knife", {})
 
 -- Nylon cord, as hikers carry: cord (group cord) as grass cord is, for lashing and
--- a bow drill. Grass cord's picture, coloured.
+-- a bow drill. Grass cord's picture, coloured. Where a recipe takes any cord, grass
+-- cord, which can be made again, is used before nylon, and shoelaces last
+-- (`_spend_order`, mods/crafting; the user, 2026-12-03: the laces went first).
 minetest.register_craftitem("sa_start:cord", {
 	description = "Nylon Cord",
 	inventory_image = "sa_craft_cord.png^[multiply:#e0603a",
 	groups = {cord = 1},
+	_spend_order = 1,
 })
 
 -- Shoelaces: everyone's shoes are laced, and laces serve as cord ("ropes, vines,
@@ -51,6 +54,7 @@ minetest.register_craftitem("sa_start:shoelace", {
 	description = "Shoelace\n(from your shoes, which stay on: cord for a lashing or a bow drill)",
 	inventory_image = "sa_craft_cord.png^[colorize:#f0f0f0:190",
 	groups = {cord = 1},
+	_spend_order = 2,
 })
 
 -- Sleeping pad: closed-cell foam, carried rolled, laid as a mat a body long

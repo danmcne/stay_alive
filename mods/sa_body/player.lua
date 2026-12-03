@@ -110,7 +110,9 @@ local function track(player)
 	local level = math.sqrt(d.x * d.x + d.z * d.z)
 	t.level = t.level + level
 	if t.water then
-		t.swim = t.swim + E.swim(level, W.pace(player:get_player_control(), true))
+		local b = bodies[name]
+		t.swim = t.swim + E.swim(level, W.pace(player:get_player_control(), true,
+			b ~= nil and not E.can_jump(b.effort)))
 			+ E.climb(math.max(d.y, 0), 0)
 	elseif d.y > 0 then
 		t.up = t.up + d.y
@@ -356,6 +358,7 @@ local function situation(player, b)
 	local pos = player:get_pos()
 	local vel = player:get_velocity()
 	local control = player:get_player_control()
+	local winded = not E.can_jump(b.effort)
 	local open_sky = M.open_sky(pos)
 	local exposure = M.exposure(pos, b.lying ~= nil)
 	local wx = M.weather and M.weather[player:get_player_name()] or {mm_h = 0}
@@ -372,14 +375,14 @@ local function situation(player, b)
 		depth = depth,
 		deep = deep,
 		exposure = exposure,
-		rain_mm = wx.mm_h, snow = wx.snow,
+		rain_mm = wx.mm_h, snow = wx.snow, cover = wx.cover,
 		rain = (open_sky and not wx.snow) and W.rain_on_body(wx.mm_h, W.wind(pos.y, exposure),
 			b.lying ~= nil, b.clothing.shell) or 0,
 		activity = b.lying and "lying" or control.dig and "digging"
 			or (vel.x * vel.x + vel.z * vel.z > 0.25) and ((deep or depth >= 2) and "swimming"
-				or control.sneak and "sneaking" or control.aux1 and "running" or "moving")
+				or control.sneak and "sneaking" or W.pace(control, false, winded) > 1 and "running" or "moving")
 			or "still",
-		pace = W.pace(control, true),
+		pace = W.pace(control, true, winded),
 		r_bed = b.lying and b.lying.r_bed,
 		clothing = b.clothing,
 		wet = cloth_wet(b),
@@ -408,6 +411,10 @@ local function hud_text(sit, env, out, b, e)
 		where = where .. (sit.snow and ", snow" or (", %s rain"):format(W.rain_class(sit.rain_mm)))
 			.. (sit.open_sky and "" or " (under cover)")
 	end
+	if sit.open_sky and W.night(sit.timeofday) > 0 and (sit.rain_mm or 0) == 0 then
+		local c = sit.cover or 0
+		where = where .. (c < 0.2 and ", clear sky" or c < 0.8 and ", some cloud" or ", overcast")
+	end
 	lines[1] = where .. ". Clothes " .. clothes .. "."
 	local state = ("Core %.1f °C, limbs %.1f °C, skin %.0f °C"):format(out.t_core, out.t_limbs, out.t_skin)
 	local notes = {}
@@ -420,10 +427,14 @@ local function hud_text(sit, env, out, b, e)
 	if out.shivering > E.SHIVERING then notes[#notes + 1] = "shivering" end  -- and not resting
 	if #notes > 0 then state = state .. ": " .. table.concat(notes, ", ") end
 	lines[2] = state
-	-- A fire's heat is in the radiation term; shown apart, as the heat it puts on you.
-	local fire = out.q_radiant
+	-- A fire's heat and the night sky's cold are in the radiation term; shown apart:
+	-- the air as if all around were at its temperature, the sky as a loss, the fire as
+	-- the heat it puts on you.
+	local fire = out.g_radiant * (env.tr_fire - env.tdb)
+	local sky = out.g_radiant * (env.tdb - env.tr_sky)
 	local causes = {
-		{"water", out.q_water}, {"air", out.q_conv + out.q_rad + fire}, {"wet clothes", out.q_wet},
+		{"water", out.q_water}, {"air", out.q_conv + out.q_rad + out.q_radiant}, {"sky", sky},
+		{"wet clothes", out.q_wet},
 		{"evaporation", out.e_skin}, {"breath", out.q_resp}, {"ground", out.q_ground},
 	}
 	table.sort(causes, function(a, c) return a[2] > c[2] end)
@@ -537,18 +548,21 @@ function M.in_life(player)
 	return b ~= nil and b.clothing ~= nil
 end
 
--- The pace the keys set (W.pace), as they change: Luanti's walking speed, which in
--- water is the swimming speed, along and up. Cold, tiredness and deep water slow
--- you as well (apply_effects, through `speed`).
+-- The pace the keys set (W.pace), as they change, and on land the heading
+-- (W.heading): Luanti's walking speed, which in water is the swimming speed, along
+-- and up, and its sneaking speed. Cold, tiredness and deep water slow you as well
+-- (apply_effects, through `speed`).
 local function set_pace(player)
 	local b, t = bodies[player:get_player_name()], tracks[player:get_player_name()]
 	if not (b and b.clothing and t) then
 		return
 	end
-	local pace = W.pace(player:get_player_control(), t.water)
-	if pace ~= b.pace then
-		b.pace = pace
-		player:set_physics_override({speed_walk = pace})
+	local control = player:get_player_control()
+	local heading = t.water and 1 or W.heading(control)
+	local pace = W.pace(control, t.water, not E.can_jump(b.effort)) * heading
+	if pace ~= b.pace or heading ~= b.heading then
+		b.pace, b.heading = pace, heading
+		player:set_physics_override({speed_walk = pace, speed_crouch = heading})
 	end
 end
 
@@ -572,8 +586,9 @@ minetest.register_on_respawnplayer(function(player)
 	local b = bodies[player:get_player_name()]
 	if b then
 		local fb = fresh()
-		b.state, b.water, b.effort, b.clothing, b.sinking, b.pace = fb.state, fb.water, fb.effort, nil, nil, nil
-		player:set_physics_override({speed = 1, jump = 1, speed_walk = 1})
+		b.state, b.water, b.effort, b.clothing, b.sinking, b.pace, b.heading =
+			fb.state, fb.water, fb.effort, nil, nil, nil, nil
+		player:set_physics_override({speed = 1, jump = 1, speed_walk = 1, speed_crouch = 1})
 		player:hud_change(b.hud, "text", "")
 		save(player, b)
 	end

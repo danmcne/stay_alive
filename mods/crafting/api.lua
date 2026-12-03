@@ -260,24 +260,33 @@ function crafting.find_required_items(inv, listname, recipe)
 			local groupname = itemname:sub(7, #itemname)
 			local required = item:get_count()
 
-			-- Find stacks in group
+			-- Find stacks in group. Stay Alive: those whose definition has a higher
+			-- `_spend_order` (default 0) are used up after the others, whatever slot
+			-- they are in (shoelaces after cord), and the rest in slot order.
+			local slots = {}
 			for i = 1, inv:get_size(listname) do
-				local stack = inv:get_stack(listname, i)
-
-				-- Is it in group?
-				local def = minetest.registered_items[stack:get_name()]
+				local def = minetest.registered_items[inv:get_stack(listname, i):get_name()]
 				if def and def.groups and def.groups[groupname] then
-					stack = ItemStack(stack)
-					if stack:get_count() > required then
-						stack:set_count(required)
-					end
-					items[#items + 1] = stack
+					slots[#slots + 1] = {i = i, order = def._spend_order or 0}
+				end
+			end
+			table.sort(slots, function(a, b)
+				if a.order ~= b.order then
+					return a.order < b.order
+				end
+				return a.i < b.i
+			end)
+			for _, slot in ipairs(slots) do
+				local stack = ItemStack(inv:get_stack(listname, slot.i))
+				if stack:get_count() > required then
+					stack:set_count(required)
+				end
+				items[#items + 1] = stack
 
-					required = required - stack:get_count()
+				required = required - stack:get_count()
 
-					if required == 0 then
-						break
-					end
+				if required == 0 then
+					break
 				end
 			end
 

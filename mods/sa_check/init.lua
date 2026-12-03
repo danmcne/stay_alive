@@ -219,27 +219,86 @@ local function run()
 		("stones %s, honed %s, ground %s, rehafted %s, edge kept %s"):format(tostring(stones), tostring(honed),
 			tostring(ground), tostring(rehafted), tostring(refitted)))
 
-	-- The stone axe: its head a hard rock pecked with another rock (kept) and
-	-- ground with sand at a grinding spot, not at the crafting spot, not from one
-	-- rock, nor desert rock; then fitted to a haft with cord.
+	-- The stone axe: its head a hard rock pecked with another rock (kept) at a
+	-- grinding spot, not at the crafting spot, not from one rock, nor desert rock,
+	-- into a blank; the blank ground at the spot by holding the dig key, a step of
+	-- five seconds each dig, keeping what is done, 36 steps in all, the spot staying;
+	-- ground through, a head with a keen edge; fitted to a haft with cord, a stone axe.
 	inv:set_list("main", {"sa_craft:rock", "default:sand", "sa_craft:haft", "sa_craft:cord"})
-	local one_rock = craft("grinding_spot", "sa_craft:axe_head_stone")
+	local one_rock = craft("grinding_spot", "sa_craft:axe_blank_stone")
 	inv:set_list("main", {"sa_craft:desert_rock 2", "default:sand"})
-	local soft_rock = craft("grinding_spot", "sa_craft:axe_head_stone")
+	local soft_rock = craft("grinding_spot", "sa_craft:axe_blank_stone")
 	inv:set_list("main", {"sa_craft:rock", "sa_craft:desert_rock", "default:sand", "sa_craft:haft", "sa_craft:cord"})
-	local two_rocks = craft("grinding_spot", "sa_craft:axe_head_stone")
+	local two_rocks = craft("grinding_spot", "sa_craft:axe_blank_stone")
+	local slot
+	for i, st in ipairs(inv:get_list("main")) do
+		if st:get_name() == "sa_craft:axe_blank_stone" then
+			slot = i
+		end
+	end
+	local held = slot and inv:get_stack("main", slot) or ItemStack("")
+	local unground = held:get_wear() == 65535
+	local grinder = {is_player = function() return true end, get_player_name = function() return "sa_check" end,
+		get_wielded_item = function() return ItemStack(held) end, set_wielded_item = function(_, st) held = st end}
+	local spot = minetest.registered_nodes["sa_craft:grinding_spot"]
+	local steps, stays, keeps = 0, true, true
+	while held:get_name() == "sa_craft:axe_blank_stone" and steps < 50 do
+		local before = held:get_wear()
+		stays = stays and spot.on_dig(vector.new(0, 0, 0), {name = "sa_craft:grinding_spot"}, grinder) == false
+		steps = steps + 1
+		keeps = keeps and (held:get_name() ~= "sa_craft:axe_blank_stone" or held:get_wear() < before)
+	end
+	local step_s = dig_time("sa_craft:grinding_spot", minetest.registered_items["sa_craft:axe_blank_stone"].tool_capabilities)
+	local keen = held:get_name() == "sa_craft:axe_head_stone" and held:get_wear() == 0
+	if slot then
+		inv:set_stack("main", slot, held)
+	end
 	local fitted = craft_from("sa_craft:axe_stone", "sa_craft:axe_head_stone")
-	check("a stone axe head is ground at a grinding spot from a hard rock pecked with another (kept); "
-		.. "fitted with a haft and cord it is a stone axe",
-		not one_rock and not soft_rock and two_rocks and fitted and inv:contains_item("main", "sa_craft:axe_stone")
-		and inv:contains_item("main", "sa_craft:desert_rock") and find_recipe("crafting_spot", "sa_craft:axe_head_stone") == nil
+	check("a stone axe blank is pecked at a grinding spot from a hard rock with another (kept); held there with "
+		.. "the dig key it is ground, five seconds a step, keeping what is done, 36 steps to a keen head; the "
+		.. "hand still takes the spot up; fitted with a haft and cord the head is a stone axe",
+		not one_rock and not soft_rock and two_rocks and unground and steps == 36 and stays and keeps and keen
+		and step_s == 5 and dig_time("sa_craft:grinding_spot") ~= nil and fitted
+		and inv:contains_item("main", "sa_craft:axe_stone") and inv:contains_item("main", "sa_craft:desert_rock")
+		and find_recipe("crafting_spot", "sa_craft:axe_head_stone") == nil
+		and find_recipe("grinding_spot", "sa_craft:axe_head_stone") == nil
 		and dig_time("default:stone", minetest.registered_items["sa_craft:axe_stone"].tool_capabilities) == nil,
-		("one rock %s, desert rock %s, two rocks %s, fitted %s"):format(tostring(one_rock), tostring(soft_rock),
-			tostring(two_rocks), tostring(fitted)))
+		("one rock %s, desert rock %s, two rocks %s, unground %s, %d steps of %s s, spot stays %s, keeps %s, "
+			.. "keen %s, fitted %s"):format(tostring(one_rock), tostring(soft_rock), tostring(two_rocks),
+			tostring(unground), steps, tostring(step_s), tostring(stays), tostring(keeps), tostring(keen),
+			tostring(fitted)))
+	do
+		-- Any cord: grass cord before nylon, shoelaces last, whatever slots they are in
+		-- (the user, 2026-12-03: fitting a stone axe took the laces with nylon cord at hand).
+		local fit  -- fitting a head (not honing, which also gives a stone axe)
+		for _, r in ipairs(crafting.recipes.crafting_spot) do
+			if ItemStack(r.output):get_name() == "sa_craft:axe_stone" and r.items[1] == "sa_craft:axe_head_stone" then
+				fit = r
+			end
+		end
+		local function cord_taken(list)
+			inv:set_list("main", list)
+			for _, st in ipairs(fit and crafting.find_required_items(inv, "main", fit) or {}) do
+				if minetest.get_item_group(st:get_name(), "cord") > 0 then
+					return st:get_name()
+				end
+			end
+		end
+		local parts = {"sa_craft:axe_head_stone", "sa_craft:haft"}
+		local all = cord_taken({"sa_start:shoelace 2", "sa_start:cord 4", "sa_craft:cord", parts[1], parts[2]})
+		local no_grass = cord_taken({"sa_start:shoelace 2", parts[1], parts[2], "sa_start:cord 4"})
+		local laces = cord_taken({"sa_start:shoelace 2", parts[1], parts[2]})
+		check("a recipe takes grass cord before nylon, shoelaces last, whatever the slots",
+			all == "sa_craft:cord" and no_grass == "sa_start:cord" and laces == "sa_start:shoelace",
+			("all three: %s; nylon and laces: %s; laces: %s"):format(tostring(all), tostring(no_grass), tostring(laces)))
+	end
 	local steel_s = dig_time("default:tree", minetest.registered_items["default:axe_steel"].tool_capabilities)
 	local stone_s = dig_time("default:tree", minetest.registered_items["sa_craft:axe_stone"].tool_capabilities)
-	check("a stone axe fells at about a third of the steel axe's speed",
-		stone_s > 2.5 * steel_s and stone_s < 4 * steel_s, ("a trunk in %.2f s, steel %.2f s"):format(stone_s, steel_s))
+	-- Minetest Game's steel axe takes 0.7 s a trunk; here half as long again.
+	check("a steel axe fells a trunk in half as long again as in Minetest Game; a stone axe at about a third "
+		.. "of its speed",
+		math.abs(steel_s - 1.05) < 0.05 and stone_s > 2.5 * steel_s and stone_s < 4 * steel_s,
+		("a trunk in %.2f s, steel %.2f s"):format(stone_s, steel_s))
 	-- The hand axe: knapped (at the crafting spot) from a grey rock or flint with a
 	-- rock kept, not from desert rock; it cuts brush in a third of the hand's time
 	-- or less, and cannot fell a tree.
@@ -280,11 +339,12 @@ local function run()
 	for _, node in ipairs({"default:dirt", "default:gravel", "default:grass_1", "default:leaves",
 			"default:bush_stem", "sa_craft:boulder"}) do
 		local by_hand, stick_t = dig_time(node), with(node, caps_of("default:stick"))
-		if not (stick_t < by_hand) or with(node, caps_of("sa_start:plastic_bottle")) ~= by_hand then
+		if not (stick_t < by_hand) or with(node, caps_of("sa_start:plastic_bottle")) ~= by_hand
+				or with(node, caps_of("sa_craft:axe_blank_stone")) ~= by_hand then
 			wrong[#wrong + 1] = ("%s: hand %s, stick %s"):format(node, by_hand, stick_t)
 		end
 		for name, def in pairs(minetest.registered_items) do
-			if name ~= "" and def.tool_capabilities and name ~= "default:stick"
+			if name ~= "" and def.tool_capabilities and name ~= "default:stick" and not def._grinds_into
 					and not (with(node, def.tool_capabilities) < stick_t) then
 				wrong[#wrong + 1] = ("%s: %s %s, stick %s"):format(node, name, with(node, def.tool_capabilities), stick_t)
 			end
@@ -295,8 +355,8 @@ local function run()
 	end
 	local knife = caps_of("sa_start:knife")
 	local groups = function(node) return minetest.registered_nodes[node].groups end
-	check("any tool, even blunt, gathers faster than a stick, a stick faster than the hand; a bottle is a hand; "
-		.. "soil wears an edge",
+	check("any tool, even blunt, gathers faster than a stick, a stick faster than the hand; a bottle, or a "
+		.. "blank being ground, is a hand; soil wears an edge",
 		#wrong == 0 and with("default:bush_stem", caps_of("sa_craft:axe_stone")) <= brush_s
 		and minetest.get_dig_params(groups("default:dirt"), knife).wear > 0
 		and minetest.get_dig_params(groups("default:bush_stem"), knife).wear == 0,
@@ -510,6 +570,29 @@ local function run()
 		o_u.limbs_fail and low_u < 0.05 and not o_p.limbs_fail and low_p > 0.5,
 		("unprepared: limbs %.1f, lowest reserve %.0f%%; prepared: limbs %.1f, lowest reserve %.0f%%"):format(
 			o_u.t_limbs, 100 * low_u, o_p.t_limbs, 100 * low_p))
+	-- A dry grassland night, unprepared, lying on bedding, through M.advance: a clear
+	-- sky costs more of the reserve than an overcast one; a roof keeps the sky off
+	-- (with the air as open around, as under trees, just as overcast).
+	local function grass_night(place)
+		local b = {state = M.neutral_state(), water = 0, effort = E.fresh(), clothing = dress.unprepared}
+		local sit = {heat = 50, humidity = 50, y = 0, activity = "lying", r_bed = 0.3,
+			clothing = dress.unprepared, wet = 0, depth = 0}
+		for k, v in pairs(place) do
+			sit[k] = v
+		end
+		for t = 1, 1400 do  -- from 18:00 to 08:00
+			sit.timeofday = (18 / 24 + t * game_min / 1440) % 1
+			M.advance(b, sit, 1, game_min, 0)
+		end
+		return b.effort.reserve / E.RESERVE
+	end
+	local r_clear = grass_night({open_sky = true, exposure = 1, cover = 0})
+	local r_overcast = grass_night({open_sky = true, exposure = 1, cover = 1})
+	local r_roof = grass_night({open_sky = false, exposure = 1, cover = 0})
+	check("a clear night in the open costs the reserve more than an overcast one; a roof keeps the sky off",
+		r_clear < r_overcast - 0.05 and math.abs(r_roof - r_overcast) < 0.02,
+		("reserve at 08:00: clear %.0f%%, overcast %.0f%%, under a roof %.0f%%"):format(
+			100 * r_clear, 100 * r_overcast, 100 * r_roof))
 	-- Standing in icy water until blackout, through M.advance as in play: once
 	-- the body shivers, the reserve never rises, not even when the cold has
 	-- stopped the shivering.
@@ -573,6 +656,58 @@ local function run()
 	end
 	check("it rains about one hour in ten", wet_s / all_s > 0.06 and wet_s / all_s < 0.16,
 		("raining %.0f%% of the time"):format(100 * wet_s / all_s))
+	local clear_s = 0
+	for t = 0, 1080000, 30 do
+		if W.cover(clouds:get_2d({x = t, y = 0}), 70) == 0 then
+			clear_s = clear_s + 1
+		end
+	end
+	check("the sky is clear about three hours in five, overcast where it rains, thin-clouded where it is dry",
+		clear_s / all_s > 0.5 and clear_s / all_s < 0.7 and W.cover(0.95, 70) == 1
+		and W.cover(0.8, 10) <= W.cloud_max(10) and W.cloud_max(10) < 0.5,
+		("clear %.0f%% of the time"):format(100 * clear_s / all_s))
+
+	do
+		-- The night sky (situation.lua, W.sky): a clear one lies 5 to 30 K below the air
+		-- (Lienhard), clouds bring it up to the air's temperature; it draws heat from a
+		-- body only under open sky and at night; an enclosed space keeps the mean air.
+		local outside = {}
+		for _, a in ipairs({{-10, 50}, {4, 80}, {4, 50}, {20, 90}, {25, 30}}) do
+			local d = a[1] - W.sky(a[1], a[2], 0.1, 0)
+			if d < 5 or d > 30 then
+				outside[#outside + 1] = ("%d C, %d%%: %.1f K"):format(a[1], a[2], d)
+			end
+		end
+		local half = W.sky(4, 80, 0.1, 0.5)
+		check("a clear night sky lies 5 to 30 K below the air; clouds bring it up to the air",
+			#outside == 0 and math.abs(W.sky(4, 80, 0.1, 1) - 4) < 1e-6 and half > W.sky(4, 80, 0.1, 0) and half < 4,
+			table.concat(outside, "; "))
+		local function sky_tr(t, open, cover, activity)
+			local env = W.env({heat = 50, humidity = 50, y = 0, timeofday = t, open_sky = open, exposure = 1,
+				activity = activity or "lying", clothing = dress.unprepared, wet = 0, depth = 0, cover = cover})
+			return env.tdb - env.tr, env
+		end
+		local clear_night, env_n = sky_tr(0.1, true, 0)
+		local standing = sky_tr(0.1, true, 0, "still")
+		check("the sky draws heat at night under open sky, not under a roof, by day or under overcast; "
+			.. "lying more than standing",
+			clear_night > 5 and standing > 3 and standing < clear_night and math.abs(sky_tr(0.1, false, 0)) < 1e-6
+			and math.abs(sky_tr(0.5, true, 0)) < 1e-6 and math.abs(sky_tr(0.1, true, 1)) < 1e-6
+			and math.abs(env_n.tr_sky - env_n.tr) < 1e-6,
+			("clear night, lying: radiant %.1f K below the air; standing %.1f"):format(clear_night, standing))
+		check("the daily swing reaches the open air in full, a lean-to most of the way, an enclosed space not",
+			W.air(50, 0, 3 / 24, 1) == W.mean_air(50, 0) - 5 and W.air(50, 0, 3 / 24, 0) == W.mean_air(50, 0)
+			and W.air(50, 0, 3 / 24, 0.75) < W.mean_air(50, 0) - 3)
+
+		-- Paces: out of breath you cannot hurry; on land backward and sideways are slower.
+		check("out of breath, the Special key neither runs nor swims fast",
+			W.pace({aux1 = true}, false, true) == 1 and W.pace({aux1 = true}, true, true) == W.SLOW_SWIM
+			and W.pace({aux1 = true}, false, false) == W.RUN and W.pace({aux1 = true}, true, false) == 1)
+		check("backward is slower than forward, sideways slower still; a forward diagonal is forward",
+			W.heading({up = true}) == 1 and W.heading({up = true, left = true}) == 1
+			and W.heading({down = true}) == W.BACKWARD and W.heading({down = true, right = true}) == W.BACKWARD
+			and W.heading({left = true}) == W.SIDEWAYS and W.SIDEWAYS < W.BACKWARD and W.BACKWARD < 1)
+	end
 	local calm, windy = W.rain_on_body(4, 1, false), W.rain_on_body(4, 5, false)
 	check("rain wets more in wind and lying in the open; a poncho keeps most out", windy > 2 * calm
 		and W.rain_on_body(4, 1, true) > calm and W.rain_on_body(4, 1, false, 0.9) < 0.15 * calm
@@ -709,7 +844,7 @@ local function run()
 	-- The per-player loop, with a stand-in player: no body before a life begins;
 	-- choosing a condition dresses it and hands over the kit; it writes the HUD,
 	-- and slows a player whose limbs have cooled.
-	local meta, hud, physics = {}, nil, nil
+	local meta, hud, physics, fake_keys = {}, nil, nil, {}
 	local pinv = minetest.create_detached_inventory("sa_check_player", {})
 	pinv:set_size("main", 32)
 	local fake = {
@@ -717,7 +852,7 @@ local function run()
 		get_inventory = function() return pinv end,
 		get_pos = function() return vector.new(0, 10, 0) end,
 		get_velocity = function() return vector.new(0, 0, 0) end,
-		get_player_control = function() return {} end,
+		get_player_control = function() return fake_keys end,
 		get_meta = function()
 			return {get_string = function(_, k) return meta[k] or "" end,
 				set_string = function(_, k, v) meta[k] = v end}
@@ -725,6 +860,7 @@ local function run()
 		hud_add = function() return 1 end,
 		hud_change = function(_, _, _, text) hud = text end,
 		set_physics_override = function(_, o) physics = o end,
+		get_physics_override = function() return physics or {} end,
 		get_hp = function() return 20 end,
 		set_hp = function() end,
 	}
@@ -762,12 +898,30 @@ local function run()
 		and physics.speed < 0.5 and hud:find("out of breath") and hud:find("tired"),
 		ok and ("jump %s, speed %s"):format(tostring(physics and physics.jump), tostring(physics and physics.speed)) or err)
 	local spent = not M.exert(fake, 4000)
+	-- The pace as play sets it, each step: out of breath, E walks.
+	local function pace_with(keys)
+		fake_keys = keys
+		M.track(fake)
+		M.track(fake)
+		M.set_pace(fake)
+		fake_keys = {}
+		return physics and physics.speed_walk, physics and physics.speed_crouch
+	end
+	local winded_e = pace_with({aux1 = true, up = true})
 	meta.sa_body = minetest.serialize({state = M.neutral_state(), water = 0, clothing = dress.unprepared})
 	M.join_player(fake)
 	local fresh = M.exert(fake, 4000)
 	M.step_player(fake, 1)
 	check("hard work in a moment costs stamina, and needs it", spent and fresh and hud:find("Stamina 9%d%%"),
 		hud)
+	local fresh_e = pace_with({aux1 = true, up = true})
+	local back_e = pace_with({aux1 = true, down = true})
+	local back, back_sneak = pace_with({down = true, sneak = true})
+	check("in play, out of breath E only walks, with breath it runs; backward slower, running or sneaking",
+		winded_e == 1 and fresh_e == W.RUN and math.abs(back_e - W.RUN * W.BACKWARD) < 1e-9
+		and back == W.BACKWARD and back_sneak == W.BACKWARD,
+		("E: winded %s, fresh %s, backward %s; sneaking backward %s"):format(tostring(winded_e), tostring(fresh_e),
+			tostring(back_e), tostring(back_sneak)))
 
 	-- Slopes (sa_world): soft ground has them, they drop what the full block
 	-- drops, and their step is one the player walks up without jumping.
@@ -1447,6 +1601,7 @@ local function water_in_world()
 		hud_add = function() return 1 end,
 		hud_change = function() end,
 		set_physics_override = function(_, o) physics = o end,
+		get_physics_override = function() return physics or {} end,
 		get_hp = function() return 20 end,
 		set_hp = function() end,
 	}
@@ -1487,6 +1642,7 @@ local function water_in_world()
 		fresh > 0 and spent == 0 and numb == 0 and bobbed == 0 and waist > 0,
 		("speed afloat %.2f, out of breath %.2f, limbs failing %.2f, bobbing out of breath %.2f; "
 			.. "waist deep, out of breath %.2f"):format(fresh, spent, numb, bobbed, waist))
+	speed(afloat, E.W0)  -- breath back: what follows swims with it
 
 	-- Moves, through the tracker as in play: two nodes along and one up.
 	local function events(from, along, up)
@@ -1550,6 +1706,44 @@ local function generated(finish)
 			"sa_craft:rock_3", "sa_craft:flint_nodule", "sa_craft:flint_nodule_2", "sa_craft:flint_nodule_3"})
 		check("generated land has slopes and loose stones", slopes > 0 and rocks > 0,
 			("%d slopes, %d loose stones"):format(slopes, rocks))
+		-- Rocks and boulders on soil or sand lie mostly beside bare rock: stone or
+		-- gravel (its slopes too, made after) in the eight squares around, at their
+		-- level or the one below; far from it, now and then. Counted per surface square.
+		local function bare_rock(name)
+			return name == "default:stone" or name == "default:desert_stone" or name:find("gravel") ~= nil
+		end
+		local function beside_rock(p)  -- p: where a rock lies, or would
+			for _, d in ipairs({{-1, -1}, {-1, 0}, {-1, 1}, {0, -1}, {0, 1}, {1, -1}, {1, 0}, {1, 1}}) do
+				for dy = -1, 0 do
+					if bare_rock(minetest.get_node(vector.offset(p, d[1], dy, d[2])).name) then
+						return true
+					end
+				end
+			end
+			return false
+		end
+		local loose = {}
+		for _, name in ipairs({"sa_craft:rock", "sa_craft:rock_2", "sa_craft:rock_3", "sa_craft:desert_rock",
+				"sa_craft:desert_rock_2", "sa_craft:desert_rock_3", "sa_craft:boulder", "sa_craft:desert_boulder"}) do
+			loose[name] = true
+		end
+		local squares, lying = {near = 0, far = 0}, {near = 0, far = 0}
+		for _, q in ipairs(minetest.find_nodes_in_area(minp, maxp, {"group:soil", "group:sand"})) do
+			local above = vector.offset(q, 0, 1, 0)
+			local up = minetest.get_node(above).name
+			if up == "air" or loose[up] then
+				local where = beside_rock(above) and "near" or "far"
+				squares[where] = squares[where] + 1
+				if loose[up] then
+					lying[where] = lying[where] + 1
+				end
+			end
+		end
+		local near_d = lying.near / math.max(squares.near, 1)
+		local far_d = lying.far / math.max(squares.far, 1)
+		check("rocks and boulders on soil or sand lie mostly beside bare rock",
+			lying.near > 0 and near_d > 4 * far_d,
+			("beside rock %d on %d squares, elsewhere %d on %d"):format(lying.near, squares.near, lying.far, squares.far))
 		fire_in_world()
 		spread_in_world()
 		shelter_in_world()

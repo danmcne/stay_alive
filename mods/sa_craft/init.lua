@@ -54,7 +54,42 @@ crafting.register_recipe({
 -- Grinding spot: a flat place on rock where stone is ground with sand, as
 -- Exile's grinding spot (tech/craft_stations.lua, Dokimi; texture CC BY-SA 3.0):
 -- free, but placed only on rock (stone, a boulder or sandstone).
+--
+-- Grinding takes time, and is done a bit at a time (the user, 2026-12-03): a thing
+-- that is ground (its definition has `_grinds_into`, the name of what it becomes,
+-- and `_grind_steps`) is held to a grinding spot with the dig key, a step every
+-- GRIND_S seconds; its wear bar shows the grinding still to do, and it keeps it
+-- between times. Ground through, it becomes `_grinds_into`, passed to its
+-- `_on_ground` if it has one. The work costs what digging does while the key is held
+-- (sa_body). Its tool capabilities: sa_craft.GRIND_CAPS.
 crafting.register_type("grinding_spot")
+local GRIND_S, FULL_WEAR = 5, 65535
+sa_craft.GRIND_CAPS = {full_punch_interval = 1.0, max_drop_level = 0,
+	groupcaps = {grind = {times = {[1] = GRIND_S}, uses = 0, maxlevel = 1}}}
+
+-- Show how far a thing is ground, from its wear.
+function sa_craft.show_ground(stack)
+	local def = stack:get_definition()
+	stack:get_meta():set_string("description", ("%s\nGround %d%%"):format(def.description,
+		math.floor(100 * (1 - stack:get_wear() / FULL_WEAR))))
+	return stack
+end
+
+-- One step of grinding the stack (a thing with `_grinds_into`): the stack after it.
+function sa_craft.grind(stack, user)
+	local def = stack:get_definition()
+	local wear = math.max(stack:get_wear() - math.ceil(FULL_WEAR / def._grind_steps), 0)
+	if wear > 0 then
+		stack:set_wear(wear)
+		return sa_craft.show_ground(stack)
+	end
+	local done = ItemStack(def._grinds_into)
+	if user then
+		minetest.chat_send_player(user:get_player_name(), ("Ground: %s."):format(
+			done:get_definition().description:match("^[^\n]*")))
+	end
+	return def._on_ground and def._on_ground(done) or done
+end
 local GRIND_ON = {["default:sandstone"] = true, ["default:desert_sandstone"] = true,
 	["default:silver_sandstone"] = true}
 minetest.register_node("sa_craft:grinding_spot", {
@@ -70,9 +105,19 @@ minetest.register_node("sa_craft:grinding_spot", {
 	buildable_to = true,
 	floodable = true,
 	stack_max = 1,
-	groups = {dig_immediate = 3, attached_node = 1},
+	-- Taken up by hand; ground on with a thing to grind (grind), which leaves it.
+	groups = {oddly_breakable_by_hand = 3, grind = 1, attached_node = 1},
 	drop = "",
 	sounds = default.node_sound_stone_defaults(),
+	node_dig_prediction = "sa_craft:grinding_spot",
+	on_dig = function(pos, node, digger)
+		local stack = digger and digger:is_player() and digger:get_wielded_item()
+		if stack and stack:get_definition()._grinds_into then
+			digger:set_wielded_item(sa_craft.grind(stack, digger))
+			return false
+		end
+		return minetest.node_dig(pos, node, digger)
+	end,
 	on_rightclick = crafting.make_on_rightclick("grinding_spot", 1, {x = 8, y = 3}),
 	on_place = function(itemstack, placer, pointed_thing)
 		local acted = sa_craft.node_action(itemstack, placer, pointed_thing)
@@ -148,9 +193,10 @@ end
 -- material rather than a tool, in 0.9, only just faster. Where a tool has a time
 -- of its own (a digging stick in soil, a knife in grass, an axe in brush) the
 -- faster counts, so a blunt edge is never slower than a hand. What is not a
--- tool, a water bottle, is a bare hand. Soil's grit wears a tool, some 15 digs
--- blunting an edge or wearing out a flint blade; the rest costs it nothing.
--- Rates are game choices.
+-- tool, a water bottle, is a bare hand, and so is a thing being ground (it digs
+-- nothing but the grinding spot, the engine falling back on the hand for the
+-- rest). Soil's grit wears a tool, some 15 digs blunting an edge or wearing out a
+-- flint blade; the rest costs it nothing. Rates are game choices.
 local AS_TOOL, AS_STICK, SOIL_USES = 0.8, 0.9, 5
 function sa_craft.better_hand(def, caps)
 	local f = def.type == "tool" and AS_TOOL or AS_STICK
@@ -168,7 +214,7 @@ function sa_craft.better_hand(def, caps)
 end
 minetest.register_on_mods_loaded(function()
 	for name, def in pairs(minetest.registered_items) do
-		if name ~= "" and def.tool_capabilities then
+		if name ~= "" and def.tool_capabilities and not def._grinds_into then
 			minetest.override_item(name, {tool_capabilities = sa_craft.better_hand(def, def.tool_capabilities)})
 		end
 	end
@@ -240,7 +286,13 @@ end)
 -- trapped: the axe breaks stone, slowly, some ten blocks blunting it and the
 -- first nicking it (mods/sa_craft/edges.lua; game choices). A knife's point
 -- would snap.
+-- Chopping takes half as long again as in Minetest Game (the user, 2026-12-03:
+-- felling was too quick); the stone axe's times follow the steel axe's (edges.lua).
+local CHOP = 1.5
 local axe_caps = table.copy(minetest.registered_items["default:axe_steel"].tool_capabilities)
+for level, t in pairs(axe_caps.groupcaps.choppy.times) do
+	axe_caps.groupcaps.choppy.times[level] = CHOP * t
+end
 axe_caps.groupcaps.cracky = {times = {[3] = 6}, uses = 10, maxlevel = 0}
 minetest.override_item("default:axe_steel", {tool_capabilities = axe_caps})
 
@@ -372,8 +424,14 @@ register_boulder("sa_craft:boulder", "Boulder", "default_stone.png", "sa_craft:r
 register_boulder("sa_craft:desert_boulder", "Desert Boulder", "default_desert_stone.png",
 	"sa_craft:desert_rock")
 
--- Where they lie. Fill ratios are game choices (Exile's are 0.0005-0.05), halved
--- (the user, 2026-11-29: too many stones and boulders).
+-- Where they lie: on bare stone and gravel, in caves, and on soil or sand mostly
+-- beside bare rock, at the foot of every step of stone, and only now and then on
+-- level ground or a beach far from it (the user, 2026-12-03: stones near where
+-- there is rock, though not never elsewhere). Fill ratios are game choices
+-- (Exile's are 0.0005-0.05), halved twice (the user, 2026-11-29 and 2026-12-03:
+-- too many rocks, boulders and flint); on soil and sand, set to give on Carpathian
+-- land about half the rocks that lay there before, some four in five of them beside
+-- rock (about a quarter of soil and sand lies beside rock).
 local function scatter(nodes, place_on, fill_ratio, extra)
 	local deco = {
 		deco_type = "simple",
@@ -397,20 +455,31 @@ local soils = {"default:dirt_with_grass", "default:dirt_with_coniferous_litter",
 	"default:permafrost_with_stones"}
 local beaches = {"default:sand", "default:silver_sand"}
 
-scatter(rock, {"default:gravel"}, 0.015)
-scatter(rock, {"default:stone", "default:permafrost_with_stones"}, 0.005)
-scatter(rock, beaches, 0.0025)
-scatter(rock, soils, 0.0005)
-scatter(rock, {"default:stone"}, 0.01, {flags = "all_floors", y_max = -10})  -- caves
-scatter(desert_rock, {"default:desert_stone"}, 0.005)
-scatter(desert_rock, {"default:desert_sand"}, 0.0015)
-scatter(flint, {"default:gravel"}, 0.003)
-scatter(flint, beaches, 0.0005)
-scatter(flint, soils, 0.0001)
-scatter({"sa_craft:boulder"}, {"default:stone", "default:gravel"}, 0.002)
-scatter({"sa_craft:boulder"}, soils, 0.00015)
-scatter({"sa_craft:desert_boulder"}, {"default:desert_stone"}, 0.002)
-scatter({"sa_craft:desert_boulder"}, {"default:desert_sand"}, 0.00025)
+-- Beside bare rock: one of the eight squares around, at the stone's level or the
+-- one below (the engine's spawn_by).
+local by_rock = {spawn_by = {"default:stone", "default:gravel"}, num_spawn_by = 1}
+local by_desert_rock = {spawn_by = {"default:desert_stone"}, num_spawn_by = 1}
+local soil_and_sand = table.copy(soils)
+for _, name in ipairs(beaches) do
+	soil_and_sand[#soil_and_sand + 1] = name
+end
+scatter(rock, {"default:gravel"}, 0.0075)
+scatter(rock, {"default:stone", "default:permafrost_with_stones"}, 0.0025)
+scatter(rock, soil_and_sand, 0.002, by_rock)
+scatter(rock, soil_and_sand, 0.00015)
+scatter(rock, {"default:stone"}, 0.005, {flags = "all_floors", y_max = -10})  -- caves
+scatter(desert_rock, {"default:desert_stone"}, 0.0025)
+scatter(desert_rock, {"default:desert_sand"}, 0.002, by_desert_rock)
+scatter(desert_rock, {"default:desert_sand"}, 0.00015)
+scatter(flint, {"default:gravel"}, 0.0015)
+scatter(flint, beaches, 0.00025)
+scatter(flint, soils, 0.00005)
+scatter({"sa_craft:boulder"}, {"default:stone", "default:gravel"}, 0.001)
+scatter({"sa_craft:boulder"}, soil_and_sand, 0.0001, by_rock)
+scatter({"sa_craft:boulder"}, soil_and_sand, 0.00002)
+scatter({"sa_craft:desert_boulder"}, {"default:desert_stone"}, 0.001)
+scatter({"sa_craft:desert_boulder"}, {"default:desert_sand"}, 0.0001, by_desert_rock)
+scatter({"sa_craft:desert_boulder"}, {"default:desert_sand"}, 0.00002)
 
 -- Gravel is only gravel: rocks and flint come from where they lie.
 minetest.override_item("default:gravel", {drop = "default:gravel"})

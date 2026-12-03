@@ -167,9 +167,14 @@ head("sa_craft:axe_head_steel_nicked", "Steel Axe Head (nicked)", "sa_craft_axe_
 -- another rock (kept) and ground with sand at a grinding spot, as Exile grinds
 -- its stone tools; it is fitted to a haft with cord at a crafting spot. It chops
 -- at a third of the steel axe's speed (whose times the engine halves, two levels
--- above wood) and dulls faster; it cannot break rock; its
+-- above wood: so a stone axe's times are 1.5 times the steel axe's) and dulls
+-- faster; it cannot break rock; its
 -- lashing gives way some one cut in 200. Swung on its haft, it cuts brush a
 -- little faster than a hand axe (game choice).
+local stone_chop = {}
+for level, t in pairs(minetest.registered_items[AXE].tool_capabilities.groupcaps.choppy.times) do
+	stone_chop[level] = 1.5 * t
+end
 minetest.register_tool("sa_craft:axe_stone", {
 	description = "Stone Axe",
 	inventory_image = "sa_craft_axe_stone.png",
@@ -177,7 +182,7 @@ minetest.register_tool("sa_craft:axe_stone", {
 	tool_capabilities = {
 		full_punch_interval = 1.2,
 		max_drop_level = 0,
-		groupcaps = {choppy = {times = {[1] = 3.75, [2] = 2.1, [3] = 1.5}, uses = 10, maxlevel = 1},
+		groupcaps = {choppy = {times = stone_chop, uses = 10, maxlevel = 1},
 			brush = {times = {[1] = 0.8}, uses = 30, maxlevel = 1}},
 		damage_groups = {fleshy = 3},
 	},
@@ -186,10 +191,27 @@ minetest.register_tool("sa_craft:axe_stone", {
 sa_craft.edge("sa_craft:axe_stone", {head = "sa_craft:axe_head_stone", haft = 1 / 200})
 head("sa_craft:axe_head_stone", "Stone Axe Head", "sa_craft_axe_head_stone.png", "sa_craft:axe_stone",
 	{"group:cord"})
+-- Pecked to shape at the grinding spot, the head is a blank, still to be ground:
+-- held to the spot with the dig key, three minutes of digging (36 steps of five
+-- seconds; game choice, some two game hours), a bit at a time if you like (the
+-- user, 2026-12-03); ground through, it is a head with a keen edge.
+minetest.register_tool("sa_craft:axe_blank_stone", {
+	description = "Stone Axe Blank\n(hold the dig key on a grinding spot to grind it)",
+	inventory_image = "sa_craft_axe_head_stone.png^[multiply:#a8a8a8",
+	groups = {not_in_creative_inventory = 1},
+	tool_capabilities = sa_craft.GRIND_CAPS,
+	_grinds_into = "sa_craft:axe_head_stone",
+	_grind_steps = 36,
+	_on_ground = show_edge,
+})
 crafting.register_recipe({
 	type = "grinding_spot",
-	output = "sa_craft:axe_head_stone",
+	output = "sa_craft:axe_blank_stone",
 	items = {"sa_craft:rock", "group:sand"},
 	tools = {"group:hammer"},
 	always_known = true,
+	after_craft = function(output)
+		output:set_wear(65535)
+		return sa_craft.show_ground(output)
+	end,
 })

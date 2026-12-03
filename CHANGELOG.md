@@ -7,6 +7,28 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- Felling takes half as long again: a steel axe about a second a trunk (Minetest
+  Game's 0.7 s times 1.5), a stone axe still a third of its speed (its times now
+  follow the steel axe's).
+- Rocks, boulders and flint are half as many; on soil or sand rocks and boulders
+  lie mostly beside bare stone or gravel (as at the foot of a rock step), and only
+  now and then on open beaches and level ground.
+- A stone axe head is ground a bit at a time: the grinding spot pecks a rock into a
+  blank, which is ground by holding the dig key on the spot with it in hand, a step
+  every five seconds, 36 steps (some five real minutes in play); the blank keeps its progress (its wear
+  bar) and, ground through, becomes a head with a keen edge.
+- The night sky: cloud cover from Minetest Game's clouds (clear about three hours
+  in five, overcast when it rains; the clouds drawn match), and by night under open
+  sky the body radiates to a sky colder than the air (Lienhard and Lienhard, eq.
+  10.59), shown on the HUD. A roof no longer keeps the daily mean air temperature;
+  the daily swing reaches wherever the outside air does, less into enclosed spaces.
+- Out of breath, the Special key no longer runs or swims fast (it ran on uphill at
+  no stamina).
+- A recipe that takes any cord uses grass cord first, then nylon cord, and shoelaces
+  last, whatever slots they are in (fitting a stone axe took a shoelace with nylon
+  cord at hand).
+- On land, moving backward is slower than forward (0.6) and sideways slower still
+  (0.4), running or sneaking.
 - Fire spread by flammability, -1 to 1 (`sa_fire.flammability`, replacing
   `catch_chance`): above 0 a thing catches, across a face in a minute times (1 - f)/f
   on average (tinder, fire stacks and fire put out at 1: at once, at any touch; dead

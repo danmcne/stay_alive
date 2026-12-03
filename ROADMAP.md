@@ -280,11 +280,40 @@ dry at 18:00, moderate rain all night): prepared, in the open, clothes 3% wet an
 core 35.3 C, reserve 28%, and in a lean-to on bedding core 36.2 C, reserve 97%;
 unprepared, in the open, core 32.8 C and limbs nearly failing (28.3 C), reserve gone,
 and in a lean-to on bedding core 36.0 C. That is the gate's shape; play decides. The
-roof's help includes the climate's stand-in (cover keeps the daily mean temperature).
+roof's help includes the climate's stand-in (cover keeps the daily mean temperature),
+replaced on 2026-12-03 by the night sky (Phase 2, "The night sky", below).
 
 *Gate (the fun test):* one cold, wet night. Prepared, you get through it with little
 effort; partly prepared, only with shelter or fire; unprepared, only with skill and
 some luck. In every case the HUD tells you why you are cold.
+
+Played (the user, 2026-12-03): the first night is easily survived, even unprepared,
+unless you start in the middle of the taiga; even there it can be done, now that
+shoelaces serve as cord (there is no grass for cord to lash an axe head). Easier
+than the gate asks of the unprepared, though the gate's night is a wet one, and most
+first nights are dry. See Open questions, "An easy first night".
+
+The night sky (built 2026-12-03, the user: "if you can do it"; most nights clear,
+though perhaps more rain than in life). Cloud cover from Minetest Game's cloud
+noise: clear below 0.6, about three hours in five, thickening to overcast where it
+rains, thinner where the biome is dry; the clouds drawn show it. By night, under
+open sky, a share of the body's surroundings (half standing, 0.6 lying, from the
+view factor (1 + cos phi)/2) is the sky, at Lienhard's clear-sky temperature (A
+Heat Transfer Textbook, 6th ed., eq. 10.59, p. 597: from the dew point and the hour;
+"usually ... between 5 and 30 K below the ground level air temperature"), clouds
+bringing it up to the air's. A roof, a tarp or a forest canopy keeps it off. By
+day the sun is left out, and so is the sky. The HUD names the sky ("clear sky",
+"some cloud", "overcast") and its loss ("sky N W"). The old stand-in, cover keeping
+the daily mean air, is gone: the daily swing reaches wherever the outside air does,
+scaled by how open the place is around (a lean-to most of the way, a cave not at
+all). Dry grassland night, unprepared, lying on bedding, reserve at 08:00: open
+and clear 36%, open and overcast 46% (as the open was before), lean-to 52% (74%
+under the old stand-in, which made any roof warm). So the clear sky makes the open
+colder, but a lean-to alone is now worth less than before: in still air, a roof
+open in front keeps off the sky, the rain and some wind, not the cold air. What
+makes a shelter warm, an enclosed space that holds the body's heat and a fire's
+(debris hut, closed lean-to), is the closed-space model (Phase 3, "Fire and the
+body": the closed space; the user, 2026-12-02: in the plan, not now).
 
 Swimming (the user, 2026-12-01): slower than walking and harder work, using stamina;
 the jump key keeps your head up, and not being able to "jump" means sinking and
@@ -331,8 +360,24 @@ drag rises as the square of speed, so its power as the cube: a metre at half pac
 costs a quarter as much (`E.swim`), and swimming's rate above floating, walking's at
 the fast pace, an eighth (`W.activity_met`). In icy water a real minute takes 180
 kcal of the reserve at the fast pace, 86 at the slow, 73 floating; the fast pace runs
-stamina out in 47 s, the slow one can be kept up. In fast mode (the J key; a single
-player has the privilege) E is Luanti's own fast move, so fast mode should stay off.
+stamina out in 47 s, the slow one can be kept up. In fast mode (the J key) with the
+`fast` privilege E is Luanti's own fast move; a single player does not have that
+privilege unless granted it.
+The user's play (2026-12-03): the slow swim is right (it drains the reserve slowly,
+mostly by the pushes up); E works held with a direction key (a run measured at 6.4
+nodes a second, 1.6 times the walk). But E ran on with no stamina left, even uphill:
+fixed the same day, out of breath (the stamina a block's climb takes, as for a jump)
+E neither runs nor swims fast. On the flat a run is below critical power and costs
+only the reserve; uphill, the climb spends stamina, and once it is gone you walk
+until it comes back.
+
+Heading (the user, 2026-12-03: every direction went at the same speed). Built: on
+land, backward at 0.6 of forward and sideways at 0.4 (young adults chose 0.83 m/s
+backward against 1.38 forward, an abstract in Innovation in Aging, 2023; 0.575 m/s
+sideways, Handford and Srinivasan, Biology Letters, 2014, known from search
+summaries), running and sneaking alike; a forward diagonal goes at full speed. The
+cost stays by time, so a metre backward or sideways costs more (sideways 2.5 times
+forward; the study found over three). In water the heading is not applied.
 A float or a raft, perhaps (the user: a maybe).
 
 Swimming's heat goes into the water, not the body (game choice): the body model sees
@@ -597,6 +642,25 @@ Still to come from the same notes, in the order proposed:
    handles (BSA Home Repairs, 2012, p. 14); a stone head pecked to take a lashing and
    lashed to a straight hardwood handle; stone "will not hold a fine edge" but is "a
    good chopping tool" (FM 3-05.70, 2002, paras. 12-4 to 12-6, 12-11).
+   The user (2026-12-03): the stone axe is too easy to make; grinding should take
+   longer, and chopping too, so long as the game stays fun. Built: felling takes half
+   as long again (steel axe about 1 s a trunk, stone axe 3 s; the stone axe's times
+   follow the steel axe's, at a third of its speed). Grinding (the user, 2026-12-03:
+   done a bit at a time, keeping its progress, like dulling in reverse), built: the
+   grinding spot pecks a rock into a stone axe blank, which is ground by holding the
+   dig key on the spot with it in hand, a step every 5 s, 36 steps (three minutes
+   of digging; game choice), its wear bar the grinding still to do; ground through,
+   it is a head with a keen edge. The work costs what digging does (4 METs). Any
+   item with `_grinds_into` grinds the same way; sharpening stones could, if wanted.
+   The user's play (2026-12-03): about five real minutes, "which is fine".
+
+   Cord (the user, 2026-12-03): fitting the stone axe took a shoelace with nylon cord
+   at hand, a bug. Fixed: where a recipe takes any cord, grass cord goes first, then
+   nylon, shoelaces last, whatever slots they are in (`_spend_order`, read by
+   `mods/crafting`). Grass before nylon is a game choice (the user was unsure): grass
+   can be made again, nylon cannot. Cord used in anything stays there: nothing is
+   taken apart to get its cord back (a broken haft leaves the head, and the lashing
+   is lost with it).
 3. A manual, a field guide carried by the prepared: what each tool and material does
    and how it is made, as simplified real life, with the manuals as sources. Teaching
    is part of the game's purpose. Built (2026-11-29, `mods/sa_guide`): entries
@@ -644,9 +708,15 @@ with causes: untreated water, raw or spoiled meat, infected wounds, each with on
 course and treatment. Rates from the sources where they exist; game choices marked as
 such where they don't.
 
+Moving backward (the user, 2026-12-03) should raise the risk of a fall or a sprain;
+running perhaps not the chance of a trip, but the harm when one comes.
+
 Loose shoes (the user, 2026-12-01): shoes with their laces taken out make trips and
 sprains more likely. The laces now start in the inventory (they serve as cord); when
-trips come, they start in the shoes, and taking them out is a choice. The other way
+trips come, they start in the shoes, and taking them out is a choice, made once: the
+laces come out of the shoes one time (the user, 2026-12-03). The shoes can be laced
+again with cord made in the wild, grass cord, and then are laced with grass cord,
+which does not turn into shoelaces and cannot be taken out again. The other way
 (the user, 2026-12-02): once clothes can be taken off, shoes taken off leave the feet
 open to cold, and to cuts and the infections that follow.
 
@@ -657,6 +727,23 @@ them).
 *Gate:* every illness a player suffers can be traced to something they did.
 
 ## Phase 6: Breadth
+
+Felling (the user, 2026-12-03: can a whole tree fall when its base is cut, even if
+only straight down?). Now the trunk above a cut block floats, as in Minetest Game.
+Possible in Luanti, either way. On digging a trunk block of a tree that grew (not
+one placed by a player: placed trunks carry `cut` meta, sa_fire), find the trunk
+blocks joined to it above (a flood fill over that tree's trunk, capped so that it
+stays within one tree). Straight down: each becomes a falling block
+(`core.spawn_falling_node`), and they land stacked upright on the stump, a column
+of logs. Toppled: the trunk is laid along the ground, away from the feller, as
+lying logs (Minetest Game trunks lie by `param2`), through what is soft (leaves,
+plants, snow) and stopping at what is solid; branching trunks (acacia) laid as one
+straight log. Either way the leaves, left without a trunk, decay as they already do
+(Minetest Game's leafdecay). Toppling is about as much work and gives what a felled
+tree is, logs on the ground to split where they lie. With it: a falling tree hurts
+what it lands on (Phase 5); a freshly felled log is green wood, not dead (sa_fire
+now counts any lying or placed trunk as dead, so a felled log needs a mark of its
+own, green until it dries; Deferred, "Ageing").
 
 Walking stick (the user, 2026-11-29): carried, it lowers the risk of a fall or a
 sprained ankle (Phase 5) and eases walking up and down hill (2b); it can be made into
@@ -696,12 +783,11 @@ details stay on, for testing.
   forward for the gate, 2026-11-29.)
 - **Darker nights** (the user, 2026-11-29): nights darker, at least sometimes, with
   overcast skies and the phases of the moon (Luanti can set the night's light,
-  `override_day_night_ratio`, and the moon's look). With weather, the sky's radiation
-  too: a clear night sky cools a body in the open (Swinbank 1963 gives the sky's
-  temperature from the air's), and the sun warms it by day; the climate's present
-  stand-in is that cover keeps the daily mean temperature.
+  `override_day_night_ratio`, and the moon's look). The night sky's radiation is
+  built (2026-12-03, Phase 2, "The night sky"); the sun's warmth by day is not.
 - **Biome layout.** Minetest Game's biomes sit side by side with little regard for how
-  climates grade into each other; the layout may be adjusted later.
+  climates grade into each other; the layout may be adjusted later. The user
+  (2026-12-03): to talk about later, the biomes' size and distribution, and the caves.
 
 - **Ageing of gathered plants** (the user, 2026-12-01: maybe later). Mats, gathered
   leaves and grass, and cut timber dry over time, from green to dead, and burn as
@@ -738,7 +824,23 @@ details stay on, for testing.
 - **Time compression.** With a 40-minute day, an eight-hour night lasts about 13 real minutes
   and travel feels slow against the clock. To be judged in Phase 2.
 - **Density of materials.** How far apart water, stone, fibre and fuel should be, so
-  that the game is hard without being a chore.
+  that the game is hard without being a chore. The user (2026-12-03): a fairly
+  natural distribution of useful things, though playable. Built: rocks, boulders and
+  flint halved again; on soil or sand rocks and boulders lie mostly beside bare stone
+  or gravel (on Carpathian land about a quarter of the ground), some fifteen times as
+  thick there as on open ground or a beach, where they lie only now and then. On
+  three Carpathian seeds, surface rocks 460 to 222, cave rocks 655 to 330, flint 96
+  to 43, boulders 54 to about 28. Smooth land (seed 4157) has few: one rock in some
+  95 m square. The user: perhaps a limit of the terrain, where rock shows only on
+  crags and in caves; Minetest Game puts one to three nodes of soil over all land,
+  so bare rock shows only on steps steeper than that. To talk about with the biomes
+  and caves (Deferred, "Biome layout"). The user (2026-12-03, after play): stones,
+  flint and boulders now look hard enough to find.
+- **An easy first night** (2026-12-03). The user found the first night easy even
+  unprepared, outside the taiga (Phase 2, gate). The night sky is now built (Phase
+  2, "The night sky"): nights in the open are colder, most clear; but without the
+  old stand-in a lean-to alone is worth less than it was. To be played; the
+  closed-space model is what would make a closed shelter warm.
 - **Animal models.** Exile's creatures are invented; bodies for real species must come
   from compatibly licensed mods, checked file by file.
 - **Hands and feet.** Frostbite needs local skin temperatures. pythermalcomfort's

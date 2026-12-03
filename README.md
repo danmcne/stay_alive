@@ -78,11 +78,16 @@ In the game:
   slow on wood until the nicks are ground out with sand on the stone. Now and then a
   haft breaks, leaving the head: carve a haft from a stick with a blade and fit it; the
   head keeps its edge. A stone axe: its head a hard (grey) rock pecked with another
-  rock and ground with sand at a grinding spot (free, placed only on stone, a boulder
-  or sandstone, as Exile's), fitted with a haft and cord; a third of the steel axe's
-  speed, and it cannot break rock.
-- Materials (`mods/sa_craft`): rocks, flint nodules and boulders lie on gravel, beaches,
-  bare stone and cave floors, and more rarely on soil (Exile's meshes); rocks and flint
+  rock at a grinding spot (free, placed only on stone, a boulder or sandstone, as
+  Exile's) into a blank, which you grind there with sand by holding the dig key on
+  the spot with the blank in hand, a few minutes, a bit at a time if you like
+  (the blank keeps its progress); fitted with a haft and cord; a third of the steel axe's
+  speed, and it cannot break rock. Felling takes half as long again as in Minetest
+  Game (a steel axe about a second a trunk).
+- Materials (`mods/sa_craft`): rocks and boulders lie on gravel, bare stone and cave
+  floors, and on soil or sand mostly beside bare rock, as at the foot of a rock step,
+  only now and then elsewhere; flint nodules on gravel and beaches, and rarely on
+  soil (Exile's meshes); rocks and flint
   are picked up by hand. Leaves sometimes give a stick, and bush stems and dead shrubs
   break into sticks. A digging stick (a stick shaved to a point) digs soil and gravel
   faster than the hand. Any tool in the hand gathers what the hand does (soil,
@@ -102,7 +107,8 @@ In the game:
 - The body (`mods/sa_body`): every real second each player's body is advanced on the
   heat clock (0.21 body minutes per game minute), in air whose temperature comes from
   the biome, height and time of day, with wind in the open and water near freezing in
-  snow country. Water up to the knees, waist or neck soaks the clothes below it, and
+  snow country. On clear nights under open sky the body also radiates to a sky colder
+  than the air; clouds, a roof or trees keep that off, and most nights are clear. Water up to the knees, waist or neck soaks the clothes below it, and
   wet clothes dry in the air. Swimming fast (the Special key, E) is about half as fast
   as walking and hard work: moving in water to the waist or deeper costs about what
   walking uphill does, so it runs your stamina out in under a minute, and does not keep
@@ -157,8 +163,10 @@ In the game:
   of minutes' rest brings it back, and without it you cannot jump. A day's walking,
   and shivering through a cold night, use up the reserve; below a quarter you are
   tired, slower, and shiver less. Rest refills it, most of the way in a night, but not while you are cold (shivering,
-  or hypothermic). The Special key (E) runs, for more of the reserve over the distance;
-  the sneak key creeps, which is light work.
+  or hypothermic). The Special key (E), held with a direction key, runs, for more of
+  the reserve over the distance, but not when you are out of breath; the sneak key
+  creeps, which is light work. Backward you go at 0.6 of your forward speed, sideways
+  at 0.4.
 - The field guide (`mods/sa_guide`): chapters on keeping warm, fire, stone, wood and
   cord, and edged tools; what each thing is for and how it works, with its source, and
   how it is made, read from the recipes themselves, so it stays in step with them.

@@ -109,7 +109,7 @@ end
 -- c holds what is common to both segments (air, sweat demand).
 local function skin_out(t, g, env, c)
   local wet = c.wet
-  local conv, rad, ewet, esk, water, ground, radiant = 0, 0, 0, 0, 0, 0, 0
+  local conv, rad, ewet, esk, water, ground, radiant, g_rad = 0, 0, 0, 0, 0, 0, 0, 0
   if g.air > 0 then
     local r_cl = 0.155 * g.clo * (1 - S.wet_loss * wet)
     local f_a = 1.0 + 0.15 * g.clo
@@ -134,7 +134,8 @@ local function skin_out(t, g, env, c)
     ewet = e_cloth(t_cl)
     conv = f_a * h_c * (t_cl - env.tdb)
     rad = f_a * h_r * (t_cl - env.tr)
-    radiant = f_a * h_r * (env.tr - env.tdb)  -- of rad: what a fire adds, above the air's own
+    radiant = f_a * h_r * (env.tr - env.tdb)  -- of rad: what a fire adds (or the sky takes), against the air's own
+    g_rad = f_a * h_r
     -- Sweat and skin diffusion through the clothing (Gagge et al. 1986).
     local i_cl = (g.clo > 0) and 0.45 or 1.0
     local r_ea = 1.0 / (c.lr * f_a * h_c)
@@ -148,7 +149,7 @@ local function skin_out(t, g, env, c)
       esk = w * e_max
     end
     local A = g.area * g.air
-    conv, rad, ewet, esk, radiant = conv * A, rad * A, ewet * A, esk * A, radiant * A
+    conv, rad, ewet, esk, radiant, g_rad = conv * A, rad * A, ewet * A, esk * A, radiant * A, g_rad * A
   end
   if g.imm > 0 then
     water = (t - env.t_water) / (0.155 * g.clo * S.imm_keep + 1 / S.h_water)
@@ -161,7 +162,7 @@ local function skin_out(t, g, env, c)
   end
   return conv + rad + ewet + esk + water + ground,
          { conv = conv, rad = rad, wet = ewet, sweat = esk, water = water, ground = ground,
-           radiant = radiant }
+           radiant = radiant, g_rad = g_rad }
 end
 
 -- Solve a skin temperature: heat in from the body equals heat out to the world.
@@ -278,8 +279,10 @@ local function substep(s, env, h)
     q_water = sum("water"), q_ground = sum("ground"), e_skin = sweat,
     q_resp = q_res + c_res,
     -- heat from radiant sources (a fire) above the air's temperature, taken in
-    -- at the clothing's surface, W; q_rad is net of it
-    q_radiant = sum("radiant"),
+    -- at the clothing's surface, W, less what a sky colder than the air takes;
+    -- q_rad is net of it. g_radiant, W/K: how q_radiant grows with the mean radiant
+    -- temperature, to split it by source.
+    q_radiant = sum("radiant"), g_radiant = sum("g_rad"),
     -- heat made, W
     metabolic = m_total - shiver, shivering = shiver,
     -- net change of heat stored, W
