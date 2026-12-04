@@ -87,3 +87,6 @@ for name in pairs(BOTTLES) do
 		end,
 	})
 end
+
+-- Springs, laid as the map is made.
+dofile(minetest.get_modpath("sa_water") .. "/springs.lua")

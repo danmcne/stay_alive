@@ -187,6 +187,79 @@ minetest.register_craftitem("sa_start:plastic_bottle", {
 	stack_max = 1,
 })
 
+-- A butane lighter: "For ease of use, it is hard to beat flicking the BIC! ... The
+-- rule of thumb for a lighter or other open-flame device is five seconds to ignite
+-- tinder" (Canterbury, Bushcraft 101, 2014, "Lighters"); FM 21-76 puts one in the
+-- survival kit (1992, p. 15). Nine tries in ten light the stack, and it lights some
+-- 200 (game choices). "If the lighter itself is below 32°F, it will not light.
+-- Keeping one close to the body in a pocket is the best way to avoid this issue":
+-- carried, it is in a pocket. "If for some reason the lighter gets wet, it will not
+-- light until it is dry again" (same): it is wet while your clothes are.
+sa_fire.lighter("sa_start:lighter", {
+	description = "Lighter",
+	image = "sa_start_lighter.png",
+	sound = "fire_flint_and_steel",
+	chance = 0.9, effort = 0, uses = 200,
+	fails = function(user)
+		if sa_body.clothes_wet(user) > 0.2 then
+			return "The lighter is wet, as your clothes are. It will not light until it dries."
+		end
+	end,
+})
+
+-- Banknotes: paper money "is well-known worldwide" (FM 21-76, p. 220), but with no
+-- one to pay, it is tinder: thin, dry cotton paper (game choice; the manuals' tinder
+-- lists name cotton cloth, charred, not paper: FM 3-05.70, 2002, para. 7-10). Where
+-- a recipe takes any tinder, banknotes go last, after tinder that can be found or
+-- made again, shavings and grass (`_spend_order`, mods/crafting; the user,
+-- 2026-12-04: "As with the cord").
+minetest.register_craftitem("sa_start:cash", {
+	description = "Banknotes\n(cotton paper: tinder)",
+	inventory_image = "sa_start_cash.png",
+	groups = {tinder = 1, flammable = 1},
+	_spend_order = 1,
+})
+
+-- A mobile phone, with no signal here: "for most people, thanks to modern
+-- communications such as cell phones ... it is merely a sobering two- or three-hour
+-- adventure" (Fears, The Scouting Guide to Survival, 2018, introduction); this is
+-- the other kind. Its flashlight shines while in hand: some eight game hours from
+-- full (game choice: a phone's battery runs its lamp most of a night). The use key
+-- shows the time and the battery. Texture drawn for Stay Alive.
+sa_light.register_lamp("sa_start:phone", {
+	description = "Mobile Phone",
+	image = "sa_start_phone.png",
+	light = 9, hours = 8,  -- game choices
+	on_use = function(stack, user)
+		if user then
+			local t = minetest.get_timeofday() * 24
+			minetest.chat_send_player(user:get_player_name(), ("No signal. %02d:%02d, battery %d%%."):format(
+				math.floor(t), math.floor(t % 1 * 60), math.floor(sa_light.charge(stack) * 100 + 0.5)))
+		end
+	end,
+})
+
+-- An LED camping lantern on batteries: in hand it lights the way, set down the
+-- camp; some 24 game hours of light from full (game choices). Textures drawn for
+-- Stay Alive.
+sa_light.register_lamp("sa_start:lantern", {
+	description = "Lantern",
+	image = "sa_start_lantern.png",
+	light = 12, hours = 24,
+	node = {
+		drawtype = "nodebox",
+		node_box = {type = "fixed", fixed = {
+			{-0.1875, -0.5, -0.1875, 0.1875, -0.375, 0.1875},     -- base
+			{-0.125, -0.375, -0.125, 0.125, 0.0625, 0.125},       -- globe
+			{-0.1875, 0.0625, -0.1875, 0.1875, 0.1875, 0.1875},   -- cap
+		}},
+		tiles = {"sa_start_lantern_top.png", "sa_start_lantern_top.png", "sa_start_lantern_side.png"},
+		sounds = default.node_sound_metal_defaults(),
+	},
+	tiles_dark = {"sa_start_lantern_top.png", "sa_start_lantern_top.png",
+		"sa_start_lantern_side.png^[multiply:#8a8a8a"},
+})
+
 minetest.register_craftitem("sa_start:trail_food", {
 	description = "Trail Food (500 kcal)",
 	inventory_image = "sa_start_trail_food.png",
@@ -199,21 +272,30 @@ local prepared = table.copy(clothing.prepared)
 prepared.shell = 0.9
 prepared.worn = prepared.worn .. ", with a poncho over them"
 
--- The three conditions, best prepared first.
+-- The three conditions, best prepared first. Everyone has a phone, a little cash
+-- and a lighter (the user, 2026-12-03, among things one might have; 2026-12-04, the
+-- lighter for the less prepared too: with the banknotes, a fire the first night
+-- without an edge). The prepared charged the phone, the others less so (game
+-- choices); the prepared keep their lighter as a second way to fire (FM 21-76,
+-- p. 15; Fears keeps one "for backup", sec. 4) and carry a lantern.
 local conditions = {
 	{id = "prepared", title = "Prepared", clothing = prepared,
 		kit = {"default:axe_steel", "sa_start:knife", "sa_craft:sharpening_stone", "sa_fire:flint_and_steel",
-			"sa_start:tarp", "sa_start:sleeping_pad", "sa_start:cord 4",
-			"vessels:steel_bottle", "sa_start:trail_food 4", "sa_guide:field_guide", "sa_start:shoelace 2"},
-		carried = "a steel axe, a sheath knife, a sharpening stone, flint and steel, a tarp, a "
-			.. "sleeping pad, cord, a steel water bottle, a day's food (2,000 kcal), a field guide and "
-			.. "your shoelaces"},
+			"sa_start:lighter", "sa_start:tarp", "sa_start:sleeping_pad", "sa_start:cord 4", "sa_start:lantern",
+			"vessels:steel_bottle", "sa_start:trail_food 4", "sa_guide:field_guide", "sa_start:phone",
+			"sa_start:cash 3", "sa_start:shoelace 2"},
+		carried = "a steel axe, a sheath knife, a sharpening stone, flint and steel, a lighter, a tarp, a "
+			.. "sleeping pad, cord, a lantern, a steel water bottle, a day's food (2,000 kcal), a field guide, "
+			.. "your phone (charged), some banknotes and your shoelaces"},
 	{id = "partly", title = "Partly prepared", clothing = clothing.partly,
-		kit = {"sa_start:pocket_knife", "sa_start:plastic_bottle", "sa_start:shoelace 2"},
-		carried = "a pocket knife, a plastic water bottle and your shoelaces"},
+		kit = {"sa_start:pocket_knife", "sa_start:lighter", "sa_start:plastic_bottle",
+			sa_light.charged("sa_start:phone", 0.6), "sa_start:cash 3", "sa_start:shoelace 2"},
+		carried = "a pocket knife, a lighter, a plastic water bottle, your phone (60% charged), some banknotes "
+			.. "and your shoelaces"},
 	{id = "unprepared", title = "Unprepared", clothing = clothing.unprepared,
-		kit = {"sa_start:shoelace 2"},
-		carried = "nothing but your shoelaces"},
+		kit = {"sa_start:lighter", sa_light.charged("sa_start:phone", 0.25), "sa_start:cash 3",
+			"sa_start:shoelace 2"},
+		carried = "a lighter, your phone (a quarter charged), some banknotes and your shoelaces"},
 }
 
 sa_start = {conditions = conditions, tarp_squares = tarp_squares}

@@ -67,6 +67,7 @@ local function register_mat(foot, def)
 		groups.not_in_creative_inventory = half == head and 1 or nil
 		minetest.register_node(half, {
 			description = def.description,
+			stack_max = 1,  -- a mat a body long is bulky (mods/sa_world, stacks.lua)
 			drawtype = "nodebox",
 			node_box = {type = "fixed", fixed = {-0.5, -0.5, -0.5, 0.5, def.surface, 0.5}},
 			tiles = def.tiles,

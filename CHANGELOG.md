@@ -86,6 +86,42 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Things fall when what holds them up is dug away: earth (soil, sand, clay, snow,
+  and their slopes), sawn wood, logs not part of a standing tree, and a burning
+  fire, which burns on where it lands; a fire put out in the air drops. Rock, frozen
+  ground, standing trees, leaves a player places and the tarp stay up.
+- Wet earth: earth touching water, or under it, digs as wet earth, which stays wet;
+  it puts out a fire it touches (in some five minutes), a fire stack on it will not
+  light, and a fire smothered with it is left wet.
+- Green wood as an item: a log from a felled or living tree stays green wood in the
+  inventory and when set down again; fed to a smaller fire, it smothers it.
+- Stack sizes by bulk, as in Exile (`mods/sa_world/stacks.lua`): blocks of earth,
+  sand, clay, gravel, snow, ice and rock, logs and planks (and their slopes) and mats
+  take a slot each; leaves, a layer of snow, plants, saplings, rocks, apples, sticks,
+  hafts, flint, sharpening stones and lumps of clay or ore stack to 8; small things
+  to 16.
+- A tree falls, as a cut one does, which way chance decides, as soon as a block of
+  its trunk catches fire.
+- The crafting page's trash slot is on the search row, left of the search box, not
+  in the player's inventory.
+- A fire stack takes banknotes for tinder only when there is no other tinder at hand
+  (as grass cord before nylon and shoelaces).
+- Treading: what falls also falls when stepped on with nothing under it, so an
+  overhang the map made (over a cave, a bank) gives way under you.
+- Springs, laid as the map is made: on soil slopes above the sea, each one's stream
+  runs down the steepest way, fills hollows into ponds up to their rim (never above
+  the spring; a hollow with no way out lower than that stays a lake) and runs on,
+  across map chunks, until it meets other water, sinks into a hole or reaches its
+  size limit. River water, which does not spread far. Rare for now (about one in a
+  square 500 m a side; the setting `stay_alive_springs`).
+- Kit: everyone has a phone (charged for the prepared, 60% for the partly prepared,
+  25% for the unprepared), with no signal; held, its flashlight lights the way for
+  some eight game hours from full, and the use key shows the time and battery.
+  Everyone has three banknotes, which are tinder, and a lighter (nine tries in ten
+  light a stack, some 200 fires; not while your clothes are wet). The prepared also
+  carry a battery lantern (24 game hours; held, or set down to light a camp). A
+  lamp's charge shows as the bar under it.
+
 - Water (Phase 4 begun). The body loses water through sweat, skin and breath (the
   heat model's figures) and urine, on the reserve's clock, some two litres a game day
   at rest in mild air; thirsty at 2% of the body's fluids, weak and slower from 5%, a

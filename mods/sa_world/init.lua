@@ -139,4 +139,27 @@ for _, name in ipairs({"stone", "cobble", "mossycobble", "desert_stone", "desert
 end
 naturalslopeslib.reset_defaults()
 
+-- Override nodes chosen by want(name, def) with redef(name, def), each worked out
+-- from its own definition before any is changed: blocks first, then their slopes,
+-- since naturalslopeslib passes an override of a block on to its slopes as the
+-- block's own fields (its groups, its callbacks), which the slopes' own then undo.
+function sa_world.override_nodes(want, redef)
+	local todo = {}
+	for name, def in pairs(minetest.registered_nodes) do
+		if want(name, def) then
+			todo[#todo + 1] = {name, redef(name, def), (def.groups.natural_slope or 0) > 0}
+		end
+	end
+	for _, slopes in ipairs({false, true}) do
+		for _, t in ipairs(todo) do
+			if t[3] == slopes then
+				minetest.override_item(t[1], t[2])
+			end
+		end
+	end
+end
+
 dofile(minetest.get_modpath("sa_world") .. "/felling.lua")
+dofile(minetest.get_modpath("sa_world") .. "/falling.lua")
+dofile(minetest.get_modpath("sa_world") .. "/wet.lua")
+dofile(minetest.get_modpath("sa_world") .. "/stacks.lua")

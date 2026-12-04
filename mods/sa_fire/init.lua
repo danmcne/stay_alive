@@ -56,8 +56,8 @@ local function fuel_mass(stack)
 end
 
 -- Wet and dry (the user, 2026-11-29, after Exile). A thing is wet if it lies in
--- or beside water, or is open to the sky while it rains, and for some game hours
--- after (DRY_H, game choice). Rain is known at players (sa_body.rain_near); far
+-- or beside water, or on wet earth (mods/sa_world, wet.lua), or is open to the sky
+-- while it rains, and for some game hours after (DRY_H, game choice). Rain is known at players (sa_body.rain_near); far
 -- from every player things are taken as dry. Wet things do not catch fire, wet
 -- tinder cannot be lit, and a fire put out by rain stays wet for as long.
 local DRY_H = 6
@@ -76,7 +76,7 @@ local function rain_on(pos)  -- mm/h of rain falling on pos (not snow)
 end
 
 local function wet(pos)
-	if minetest.find_node_near(pos, 1, {"group:water"}) then
+	if minetest.find_node_near(pos, 1, {"group:water"}) or sa_world.wet_earth(vector.offset(pos, 0, -1, 0)) then
 		return true
 	end
 	if not open_sky(pos) then
@@ -126,6 +126,7 @@ local function burn(pos, real_seconds)
 	if fuel <= 0 then
 		local below = minetest.registered_nodes[minetest.get_node(vector.offset(pos, 0, -1, 0)).name]
 		minetest.set_node(pos, {name = (below and below.walkable) and "sa_fire:ash" or "air"})
+		minetest.check_for_falling(pos)  -- what the burnt wood held up
 		return false
 	end
 	meta:set_float("fuel", fuel)
@@ -148,6 +149,7 @@ end
 
 function put_out(pos, wetted)
 	minetest.swap_node(pos, {name = "sa_fire:fire_out"})  -- keeps the fuel
+	minetest.check_for_falling(pos)  -- a fire put out in the air drops
 	if wetted then
 		minetest.get_meta(pos):set_int("wet_until", minetest.get_gametime() + dry_s())
 	end
@@ -170,9 +172,17 @@ minetest.register_node("sa_fire:fire", {
 	floodable = true,
 	sunlight_propagates = true,
 	damage_per_second = 4,
-	groups = {not_in_creative_inventory = 1, radiant = 1},  -- no digging it
+	-- No digging it. It falls when what is under it goes (mods/sa_world, falling.lua);
+	-- the fire put out, the fire stack and ash drop, as things attached to the ground.
+	groups = {not_in_creative_inventory = 1, radiant = 1, falling_node = 1},
 	drop = "",
 	_radiant_w = POWER * RADIANT,
+	on_construct = function(pos)  -- lit, or landed after a fall (which keeps the wood, not the timer)
+		local timer = minetest.get_node_timer(pos)
+		if not timer:is_started() then
+			timer:start(STEP)
+		end
+	end,
 	on_timer = function(pos, elapsed)
 		return burn(pos, elapsed)
 	end,
@@ -180,22 +190,25 @@ minetest.register_node("sa_fire:fire", {
 		if not (puncher and puncher:is_player()) then
 			return
 		end
-		local item = puncher:get_wielded_item():get_name()
+		local wielded = puncher:get_wielded_item()
+		local item = wielded:get_name()
 		if smothers(item) then
-			put_out(pos)
+			put_out(pos, wielded:get_meta():get_int("wet") == 1)  -- wet earth leaves it wet
 		elseif item == "" then
 			puncher:set_hp(puncher:get_hp() - 1)
 		end
 	end,
 	-- Feeding the fire: the place key with fuel in hand. Wet wood (a fire put out
-	-- wet) heavier than the fire's own smothers it.
+	-- wet) or green wood (felled, below) heavier than the fire's own smothers it.
 	on_rightclick = function(pos, node, clicker, itemstack)
 		local mass = fuel_mass(itemstack)
 		if mass then
 			local meta = minetest.get_meta(pos)
 			local fuel = meta:get_float("fuel")
 			meta:set_float("fuel", fuel + mass)
-			if itemstack:get_meta():get_int("wet_until") > minetest.get_gametime() and mass > fuel then
+			local damp = itemstack:get_meta():get_int("wet_until") > minetest.get_gametime()
+				or itemstack:get_meta():get_int("green") == 1
+			if damp and mass > fuel then
 				put_out(pos, true)
 			end
 			if not minetest.is_creative_enabled(clicker and clicker:get_player_name() or "") then
@@ -327,6 +340,9 @@ end
 -- 6.5 feet (2 m) below the grass thatch should be safe" (Plant, "A-Frame Hut"). The
 -- values and the minute are game choices.
 local F = {tinder = 1, dead = 1 / 2, resin = 1 / 4, green = 1 / 20, water = -1}
+-- Wet earth (the user, 2026-12-03: "some degree of negative flammability"): as ice,
+-- a fire it touches across a face is put out in some five minutes (game choice).
+local WET_EARTH = -1 / 6
 local MELT = {["default:snow"] = {-1 / 2, "air"}, ["default:snowblock"] = {-1 / 2, "air"},
 	["default:ice"] = {-1 / 6, "default:water_source"}, ["default:cave_ice"] = {-1 / 6, "default:water_source"}}
 local MINUTE = 60  -- real seconds, across a face at f = 1/2
@@ -366,6 +382,9 @@ local function flammability(pos, node)
 	if MELT[node.name] then
 		return MELT[node.name][1]
 	end
+	if sa_world.wet_earth(pos, node) then
+		return WET_EARTH
+	end
 	if minetest.get_item_group(node.name, "flammable") == 0 and minetest.get_item_group(node.name, "water") == 0 then
 		return 0
 	end
@@ -376,19 +395,49 @@ local function flammability(pos, node)
 	return f
 end
 
--- Wood that is cut and placed is dead wood, as against a standing tree.
+-- Wood that is cut and placed is dead wood, as against a standing tree; but green
+-- wood stays green (the user, 2026-12-03: "felled logs should remain green in
+-- inventory, not change immediately to seasoned/dead timber"; drying deferred). A
+-- log dug from a living tree or a felled one is green (item meta `green`, which does
+-- not stack with dead), and set down again it is green wood. A log lying dead on
+-- the ground, or cut and placed dry, gives dead wood.
 for name, def in pairs(minetest.registered_nodes) do
 	if (def.groups.tree or 0) > 0 then
-		local after = def.after_place_node
-		minetest.override_item(name, {after_place_node = function(pos, ...)
-			minetest.get_meta(pos):set_int("cut", 1)
-			if after then
-				return after(pos, ...)
-			end
-		end})
+		local after, preserve = def.after_place_node, def.preserve_metadata
+		minetest.override_item(name, {
+			after_place_node = function(pos, placer, itemstack, ...)
+				minetest.get_meta(pos):set_int("cut", 1)
+				if itemstack and itemstack:get_meta():get_int("green") == 1 then
+					minetest.get_meta(pos):set_int("green", 1)
+				end
+				if after then
+					return after(pos, placer, itemstack, ...)
+				end
+			end,
+			preserve_metadata = function(pos, oldnode, oldmeta, drops)
+				if preserve then
+					preserve(pos, oldnode, oldmeta, drops)
+				end
+				local k = kind(pos, oldnode)
+				if k == "green" or k == "resin" then
+					for _, stack in ipairs(drops) do
+						if minetest.get_item_group(stack:get_name(), "tree") > 0 then
+							stack:get_meta():set_int("green", 1)
+							stack:get_meta():set_string("description",
+								stack:get_definition().description .. " (green wood)")
+						end
+					end
+				end
+			end,
+		})
 	end
 end
 
+-- A block of trunk on fire through is as good as cut: the tree above it falls at
+-- once, which way chance decides (mods/sa_world, felling.lua; the user, 2026-12-04:
+-- a tree burnt at the base stood on, and "should fall as soon as part of its trunk
+-- is completely on fire (not just the edge or side)"). A fire beside a trunk only
+-- touches it; the trunk is on fire when its own block catches.
 local function ignite(pos, node)
 	if LIGHTS[node.name] then
 		return light(pos)
@@ -396,10 +445,13 @@ local function ignite(pos, node)
 	minetest.set_node(pos, {name = "sa_fire:fire"})
 	minetest.get_meta(pos):set_float("fuel", fuel_mass(ItemStack(node.name)) or 0.5)
 	minetest.get_node_timer(pos):start(STEP)
+	if minetest.get_item_group(node.name, "tree") > 0 then
+		sa_world.fell(pos)
+	end
 end
 
 local TOUCH = {1, 1 / 2, 1 / 4}  -- by the number of axes apart: a face, an edge, a corner
-local NEAR = {"group:flammable", "group:water"}
+local NEAR = {"group:flammable", "group:water", "group:crumbly"}  -- crumbly: wet earth
 for name in pairs(MELT) do
 	NEAR[#NEAR + 1] = name
 end
@@ -471,10 +523,11 @@ local function practised(strokes, tries)
 end
 
 -- Each use (punch) of a fire-lighter at a fire stack or a fire put out is one
--- try: a spark that catches with chance `chance`, or friction over `strokes`
--- tries. A try costs `effort` J of hard work (stamina and reserve, through
+-- try: a spark (or flame) that catches with chance `chance`, or friction over
+-- `strokes` tries. A try costs `effort` J of hard work (stamina and reserve, through
 -- sa_body.exert) and wears the tool out after `uses` tries. Without the stamina
--- for it there is no try, and no wear. At anything else, nothing happens.
+-- for it there is no try, and no wear; nor when `fails(user)`, if given, says why
+-- not. At anything else, nothing happens. (sa_fire.lighter, for other mods' kit.)
 local function lighter(name, def)
 	minetest.register_tool(name, {
 		description = def.description,
@@ -492,6 +545,11 @@ local function lighter(name, def)
 					minetest.chat_send_player(user:get_player_name(),
 						"It is wet. Make fire under cover, or wait for it to dry.")
 				end
+				return
+			end
+			local why = def.fails and user and def.fails(user)
+			if why then
+				minetest.chat_send_player(user:get_player_name(), why)
 				return
 			end
 			if def.effort > 0 and user and not sa_body.exert(user, def.effort) then
@@ -573,4 +631,4 @@ crafting.register_recipe({
 })
 
 sa_fire = {RATE = RATE, light = light, burn = burn, fuel_mass = fuel_mass, put_out = put_out,
-	flammability = flammability, wet = wet}
+	flammability = flammability, wet = wet, lighter = lighter}

@@ -11,8 +11,14 @@ as cord loosen the shoes (Phase 5, loose shoes). The user (2026-12-02): the trad
 should come in play rather than from a limit on what you may pick: carrying heavy,
 bulky things should cost energy, walking and above all climbing (load carriage: the
 cost grows with the mass moved, body and load; the items would need masses), and they
-should not stack. Now only boulders and tools do not stack; soil and logs stack to
-99 (Phase 6, stack sizes by bulk).
+should not stack. Built 2026-12-04 (the user: "heavy/bulky items don't stack", as in
+Exile; then "stack sizes of just 1, 8 and 16"): blocks of earth, sand, clay, gravel,
+snow, ice and rock, logs, planks and mats are one to a slot; leaves, a layer of snow,
+other things set down as nodes (plants, saplings, rocks, apples), sticks, hafts, flint,
+sharpening stones and lumps of ore 8 (the user's list; lumps of clay with them, my
+choice); the rest 16 (`mods/sa_world/stacks.lua`). Tried first the same day: 1, 24 and
+99, with leaves 6 and a layer of snow 4; the user found 24 too many for hafts, stones
+and flint.
 
 ## Phase 0: Skeleton
 
@@ -152,8 +158,8 @@ blackout kills. Not yet: Exile's climate (seasons, weather, rain).
 Kit to come (the user, 2026-11-29): the prepared should also carry a lantern, cord, a
 tarp or small tent for a lean-to, bedding (a sleeping pad or bag) and a walking stick;
 the poncho is there (rain). Built (2026-11-30): cord, the tarp (a lean-to, after FM
-21-76's poncho lean-to, pp. 39-40) and a foam sleeping pad; the lantern waits for
-darker nights, the walking stick for falls. Also to come (the user, 2026-12-02): a map
+21-76's poncho lean-to, pp. 39-40) and a foam sleeping pad; the lantern
+(2026-12-03, below, "Light"); the walking stick waits for falls. Also to come (the user, 2026-12-02): a map
 and compass, which can be Minetest Game's mapping kit (the minimap while it is carried,
 `mods/mtg/map`), and a backpack (Phase 6, inventory); a watch (the time of day while
 it is carried), and something to make water safe besides the steel bottle they can boil
@@ -715,6 +721,50 @@ Still to come from the same notes, in the order proposed:
    going downhill, need falls and sprains (Phase 5); whether it saves energy is to be
    checked against the research before it is given an effect.
 
+Things fall (the user, 2026-12-03: a fire stayed in the air when the earth under it
+was dug, and the fire put out stayed there too; "most things should fall if left
+unsupported (at least after player interaction) ... the exception perhaps being
+leaves and brush that the player can use as a kind of lean-to shelter ... unless it
+would be easier to force the player to make these into some special kind of block").
+Built (`mods/sa_world/falling.lua`), with Luanti's own rule (a falling node falls
+when something next to it changes, so the land stands as made until dug into) and
+Exile's choice of what falls: earth (soil, sand, clay, snow and their slopes; rock
+and frozen ground stay), sawn wood, logs that are not part of a standing tree
+(felled, lying or placed; a growing trunk stays, or branches would drop), and the
+burning fire (which lands and burns on; its timer, lost in the fall, restarts). The
+fire stack, the fire put out and ash were already attached to the ground and drop
+with it; what went wrong was the fire itself, and a fire put out in place, which was
+never checked: now it is, and so is what a fire burnt away held up. Leaves a player
+places, and the tarp, stay up: they stand for brush laid over a frame of poles, as
+in FM 21-76's lean-tos and debris huts (pp. 39-46), whose frames the game does not
+build; special blocks would add a step and teach nothing more. One catch, found by
+the checks: naturalslopeslib passes an override of a block on to its slopes as the
+block's own fields, so overrides now go to blocks first and then to each slope from
+its own definition (`sa_world.override_nodes`). Dug under real ground (v7, Carpathian):
+earth drops into the hole, gravel and snow at the water's edge into the water that
+flows in. Not yet: a standing tree whose ground is dug away stays standing in the
+air (felling could take it as cut at the base).
+Treading (the user, the same day: sand and the like should fall "when it is simply
+walked on, if it is unsupported"): every quarter second, what each player stands on
+(under the middle and the four corners of the body) gets Luanti's check, which also
+looks below it and around, so an overhang the map made gives way under a step.
+
+Wet earth (the user, 2026-12-03: sand, dirt, clay and the like in contact with water
+should be wet, with "some degree of negative flammability"; after the first answer,
+which deferred it all: digging beside or under water gave no wet dirt; only drying is
+deferred). Built (`mods/sa_world/wet.lua`): earth a face of which touches water, or
+which lies under it, is wet; dug, it gives wet earth ("Wet Dirt", not stacking with
+dry), which stays wet when set down and does not dry. To a fire (mods/sa_fire): as
+ice, -1/6, a fire it touches across a face is out in some five minutes; a fire stack
+on it will not light; a fire smothered with it is left wet.
+
+Green wood as an item (the user, 2026-12-03: "felled logs should remain green in
+inventory, not change immediately to seasoned/dead timber"). Built (mods/sa_fire): a
+log dug from a felled or a living tree is green wood ("Apple Tree (green wood)", not
+stacking with dead), set down again it burns as green wood, and fed to a fire smaller
+than itself it smothers it, as wet wood does. A log lying dead, or cut and placed
+dry, gives dead wood. Drying deferred.
+
 *Gate:* a fire and a shelter each change the night's heat budget by amounts the
 sources support.
 
@@ -754,6 +804,37 @@ every world. So all water is fresh for now, and the salt code is gone. To come b
 with fresh water to find (lakes, springs, rain caught, snow melted; or, the user's
 thought, water connected to a large or deep enough body is salt), and with it a way
 to empty a bottle without drinking it.
+Fresh water to find (the user, 2026-12-03): springs sprinkled over the land when the
+world is made, left to flow for a while before the player comes, making rivers,
+ponds and lakes. Recorded that day as a plan only; the user looked for springs in
+play, found none, and asked for them "considerably more frequent just for a test".
+Built (`mods/sa_water/springs.lua`). Luanti's own water cannot make ponds from one
+spring (flow from a source runs a few squares on the level; only two sources side
+by side make more), so each spring's course is worked out as its map chunk is made:
+down the steepest way; in a hollow, a pond filled up to the lowest point of its rim
+(a priority flood, as in depression filling), then on from the spill; across level
+ground, the shortest way to the next drop; never above the spring's own height (a
+hollow with no way out lower than that stays a lake); ending at other water, a hole
+beneath (a cave), or a size limit (300 squares a pond, 1,200 a spring). The water is
+river water (fresh, spreading only a square), standing in a channel a square wide
+and deep, or in the pond up to its level, and the engine lets it flow. A course that
+reaches the chunk's edge goes on in the next chunk, when that is made or at once if it
+exists; the ground just beyond is read where that chunk exists, and guessed level
+with the edge where it does not. Heads: soil (not snowy) on a slope, at least two
+above the sea. Test rate two tries a chunk, about half of which find a place (some
+one spring every 80 m); in 480 m squares of v7 and Carpathian, streams of tens of
+squares, the longest some 200. Seen on a map of one (v7): a stream stepping down
+terraces in small falls, crossing a terrace in a straight run, winding over a flat.
+Approximations: a level stretch that crosses a chunk's edge can leave short pieces of
+stream along it, since one chunk cannot see where the level ground drains; a course
+that reaches a chunk not yet made assumes level ground beyond and can end at a bank
+there. Not yet: springs feeding rivers wider than a square; salt seas, with springs
+as the fresh water to find. The in-world check finds spring water in the land and
+none over a hole, but does not tell the chunk's own springs from the water that
+comes in from neighbours. Played (the user, 2026-12-04): streams found, but few
+ponds seen; how water works to be revisited later. Until then the rate is very low
+(0.05 tries a chunk, about one spring in a square 500 m a side); the checks run at
+the test rate.
 
 Water sources that differ in risk (flowing, stagnant, rain) and ways to make it safe
 (boiling, in a pot or with hot stones in a bark or hide container, if the manuals
@@ -858,6 +939,13 @@ them; fallen leaves need to fall when unsupported (leaves on standing trees cann
 Built: each kind of leaves has a fallen twin (`sa_world.fallen_leaves`), the same
 but for falling when nothing holds it up and not decaying; felling lays these, and
 gathered they give the leaves.
+The user, 2026-12-04: a tree set alight at the base stood on when the base had burnt
+away; put out, it left burnt wood under a standing tree. Then: it "should fall as
+soon as part of its trunk is completely on fire (not just the edge or side)". Now a
+trunk block that catches (becomes a fire) fells the tree above it at once
+(`sa_world.fell`, from mods/sa_fire), toppling which way chance decides; a fire
+beside the trunk only touches it. A first try felled it only when the base burnt
+out, an hour and a half of play for a log, so it was never seen.
 The plan before building, kept for its reasons: possible in Luanti, either way. On digging a trunk block of a tree that grew (not
 one placed by a player: placed trunks carry `cut` meta, sa_fire), find the trunk
 blocks joined to it above (a flood fill over that tree's trunk, capped so that it
@@ -879,7 +967,26 @@ a spear, itself a walking aid. The effect sizes are to be sourced (studies of
 trekking poles).
 
 Light (the user, 2026-11-29): a flashlight or lantern (perhaps in the prepared kit,
-with batteries that run down); torches perhaps.
+with batteries that run down); torches perhaps. The user, 2026-12-03, things one
+might have: a lantern, a cell phone "to use as a flashlight/torch", cash ("it might
+be used for tinder"), a lighter. Built: `mods/sa_light` (a lamp in hand lights the
+square at your head, by an invisible lit node moved with you, as the wielded-light
+mods do; a lantern set down shines where it stands; batteries run down on game time
+while the lamp shines, the charge kept as the item's wear and shown as its wear bar,
+not in its meta: Luanti's client lowers and raises a held item whenever its meta
+changes, so the first build, which kept the charge in the meta, shook in the hand;
+the user, 2026-12-04) and,
+in `mods/sa_start`, the phone (no signal; flashlight, eight game hours from full; the
+use key shows the time), the lantern (24 hours), banknotes (tinder, game choice: the
+manuals' tinder lists name cotton cloth, charred, not paper) and a lighter (nine
+tries in ten, some 200 fires; Canterbury, "Lighters": it will not light below 0 C
+unless kept in a pocket, as carried things are, nor wet until dried, here while the
+clothes are wet). In the kits: everyone has a phone, three banknotes and a lighter
+(the lighter for all, the user, 2026-12-04: with the banknotes, the less prepared
+can light a fire the first night without an edge); the phone charged for the
+prepared, 60% and 25% for the others, and the lantern for the prepared only (my
+choices). The unprepared so carry more than their shoelaces. For the list to pick from (Phase 2, Later), these are among the
+things to offer. Not yet: the cold draining batteries in a lamp set down, torches.
 
 The rest of the materials and their uses: bones, feathers, sinew, hide, bark; snares,
 spears, containers; clothing with insulation values. Clay and pots are kept but are not
@@ -887,11 +994,14 @@ central.
 
 Inventory as in Exile (the user, 2026-11-28): a small main inventory; stack sizes by
 bulk, so that big, heavy things (soil, boulders) do not stack and small things stack
-far (Exile: bulky 2, medium 24, light 288); a belt pouch, a fanny pack or a backpack
+far (Exile: bulky 2, medium 24, light 288; built 2026-12-04 as 1, 8 and 16:
+Trade-offs, at the top); a belt pouch, a fanny pack or a backpack
 adds some room. The user, 2026-12-02: without a pack, only the eight hotbar slots; a
 backpack worn opens the larger inventory (the prepared start with one), at a cost in
-energy and falls when it is heavy (Trade-offs, at the top). The trash slot moves from
-the inventory up beside the recipe search (`mods/crafting/gui.lua`, the sfinv page).
+energy and falls when it is heavy (Trade-offs, at the top). The trash slot moved from
+the inventory up beside the recipe search, as Minetest Game's creative page and
+Exile's other pages have it (built 2026-12-04, `mods/crafting/stations.lua`, whose
+page replaces the one `mods/crafting/gui.lua` makes, Exile's, left unchanged).
 A tab for what you wear, as in Exile, to take off clothes that are too warm, and
 perhaps to see where and how you are hurt (Phase 5).
 
@@ -925,14 +1035,6 @@ details stay on, for testing.
   leaves and grass, and cut timber dry over time, from green to dead, and burn as
   what they have become. The user (2026-12-03): drying and seasoning take weeks or
   months, longer than the survival the game is about for now: deferred.
-- **Green and dead wood as items** (the user, 2026-12-03). On the ground the kinds
-  burn differently (dead 1/2, pine 1/4, green broadleaf 1/20: lying dead wood catches
-  far sooner), but a log picked up is just a log: a felled green log gathered and
-  set down again burns as cut, dead timber. The kind should go with the item.
-- **Wet earth** (the user, 2026-12-03). Sand, dirt, clay and the like in contact with
-  water should be wet, and so put a fire out rather than feed it (a negative
-  flammability, as water's). Places beside water are already wet for fire (Phase 3);
-  earth dug from them, carried and set down, is not. Drying deferred (above).
 
 - **Direction finding.** The user, 2026-11-27: it is easier to stay oriented in the
   game than in the real world, so it is not a priority. (The prepared get the game's

@@ -313,6 +313,109 @@ local function run()
 				half_hour, taken))
 	end
 
+	-- Springs (sa_water.springs.flow), on made-up ground: a valley one square wide
+	-- between high banks, falling from a spring at x = 0 to a hollow (x 6-8, ground
+	-- at 2), over a rim (x 9, at 4) and down to the sea (x 15 on). The stream runs
+	-- down; the hollow fills to the rim and no higher, and holds its water (no side
+	-- of a pond square is lower than its water, unless it is the same pond); the water
+	-- spills over the rim and runs on to the sea, where it stops. Where the made-up
+	-- chunk ends (x 10 on), the water leaves for the next chunk at the height it
+	-- reached, if nothing is known there.
+	do
+		local Sp = sa_water.springs
+		local H = {[0] = 10, 9, 8, 7, 6, 5, 2, 2, 2, 4, 3, 3, 2, 2, 1}
+		local function valley(x, z)
+			if z ~= 0 or x < 0 then
+				return "ground", 20
+			elseif x >= 15 then
+				return "water", 0
+			end
+			return "ground", H[x]
+		end
+		local list, exits = Sp.flow(valley, 0, 0, 100)
+		local by = {}
+		for _, w in ipairs(list) do
+			by[w.x .. " " .. w.z] = w
+		end
+		local held = true
+		for _, w in ipairs(list) do
+			if w.y1 > w.y0 then
+				for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
+					local o = by[(w.x + d[1]) .. " " .. (w.z + d[2])]
+					local k, y = valley(w.x + d[1], w.z + d[2])
+					if not (o and o.y1 >= w.y1 or not o and k == "ground" and y >= w.y1) then
+						held = false
+					end
+				end
+			end
+		end
+		local pond = by["6 0"] and by["7 0"] and by["8 0"] and by["6 0"].y1 == 4 and by["8 0"].y1 == 4
+		local spilt = by["9 0"] and by["14 0"] and by["14 0"].y1 == 1 and not by["15 0"] and #exits == 0
+		local function cut(x, z)
+			if x >= 10 then
+				return "out"
+			end
+			return valley(x, z)
+		end
+		local _, left = Sp.flow(cut, 0, 0, 100)
+		local edge = #left == 1 and left[1].x == 10 and left[1].z == 0 and left[1].level == 4
+		-- Beyond the edge a bank is known (x 9 on, at 20): the water does not leave
+		-- there, but fills the valley up to the spring's own height (10), no higher.
+		local function banked(x, z)
+			if x >= 9 then
+				return "out", 20
+			end
+			return valley(x, z)
+		end
+		local lake, gone = Sp.flow(banked, 0, 0, 100)
+		local top = 0
+		for _, w in ipairs(lake) do
+			top = math.max(top, w.y1)
+		end
+		local kept = #gone == 0 and top == 10
+		-- Going on in the next chunk (x 11 on) from water at its level (x 10, at 3),
+		-- the stream does not stop at the water it came from, but runs on to the sea.
+		local function next_chunk(x, z)
+			if x == 10 and z == 0 then
+				return "water", 3
+			end
+			return valley(x, z)
+		end
+		local on = Sp.flow(next_chunk, 11, 0, 100, nil, 10, {x = 10, z = 0, y = 3})
+		local went_on = #on == 4
+		-- Reading the map (S.column), on a made-up chunk two columns wide (x 0-1) and
+		-- what is known beyond it (x 2; x 3 not made): ground with a hole beneath is
+		-- a sink; beyond the edge, made ground is "out" at its height, unmade has none.
+		local id = minetest.get_content_id
+		local area = VoxelArea:new({MinEdge = vector.new(0, 0, 0), MaxEdge = vector.new(3, 5, 0)})
+		local data = {}
+		local cols = {
+			[0] = {"default:stone", "air", "default:dirt", "air", "air", "air"},
+			{"default:stone", "default:stone", "default:dirt", "air", "air", "air"},
+			{"default:stone", "default:stone", "air", "air", "air", "air"},
+			{"ignore", "ignore", "ignore", "ignore", "ignore", "ignore"},
+		}
+		for x = 0, 3 do
+			for y = 0, 5 do
+				data[area:index(x, y, 0)] = id(cols[x][y + 1])
+			end
+		end
+		local ctx = {data = data, area = area, minp = vector.new(0, 0, 0), maxp = vector.new(1, 5, 0)}
+		local function col(x)
+			local k, y = Sp.column(ctx, x, 0)
+			return tostring(k) .. " " .. tostring(y)
+		end
+		local read = col(0) == "sink 2" and col(1) == "ground 2" and col(2) == "out 1" and col(3) == "out nil"
+		check("springs: a stream runs downhill, fills a hollow to its rim and no higher, holds it, spills over the "
+			.. "rim and runs on to the sea; at a chunk's edge it goes on into the next, unless the ground there is "
+			.. "known to be higher, and there runs on; no pond rises above its spring; ground over a hole is a sink",
+			pond and held and spilt and edge and kept and went_on and read,
+			("%d squares of water; pond to the rim %s, held %s, on to the sea %s, left at the edge %s; against a "
+				.. "bank %d left, water up to %d; on in the next chunk %d squares; map read %s, %s, %s, %s"):format(
+				#list, tostring(pond), tostring(held), tostring(spilt), tostring(edge), #gone, top, #on, col(0), col(1),
+				col(2), col(3)))
+	end
+
 	-- Hard work (sa_body.dig_work): chopping wood, digging earth (by hand, if the
 	-- tool cannot), prying a boulder cost stamina, by the dig's time; gathering leaves,
 	-- picking up a rock, taking up ash cost nothing besides (out of breath, a dig does
@@ -438,6 +541,50 @@ local function run()
 		check("a recipe takes grass cord before nylon, shoelaces last, whatever the slots",
 			all == "sa_craft:cord" and no_grass == "sa_start:cord" and laces == "sa_start:shoelace",
 			("all three: %s; nylon and laces: %s; laces: %s"):format(tostring(all), tostring(no_grass), tostring(laces)))
+	end
+	local function spot_recipe(output)
+		for _, r in ipairs(crafting.recipes.crafting_spot) do
+			if ItemStack(r.output):get_name() == output then
+				return r
+			end
+		end
+	end
+	do
+		-- Any tinder: banknotes last, whatever slots they are in (the user, 2026-12-04:
+		-- shavings before money, "As with the cord").
+		local stack_recipe = spot_recipe("sa_fire:fire_stack")
+		local function tinder_taken(list)
+			inv:set_list("main", list)
+			local taken = {}
+			for _, st in ipairs(stack_recipe and crafting.find_required_items(inv, "main", stack_recipe) or {}) do
+				if minetest.get_item_group(st:get_name(), "tinder") > 0 then
+					taken[#taken + 1] = st:to_string()
+				end
+			end
+			return table.concat(taken, " ")
+		end
+		local plenty = tinder_taken({"sa_start:cash 3", "default:stick 4", "sa_fire:shavings 2"})
+		local short = tinder_taken({"sa_start:cash 3", "default:stick 4", "sa_fire:shavings"})
+		check("a fire stack takes shavings before banknotes, whatever the slots",
+			plenty == "sa_fire:shavings 2" and short == "sa_fire:shavings sa_start:cash",
+			("shavings for both: %s; for one: %s"):format(plenty, short))
+	end
+	do
+		-- Stack sizes by bulk (mods/sa_world, stacks.lua).
+		local sizes = {}
+		for _, name in ipairs({"default:dirt", "default:sand", "default:clay", "default:gravel", "default:snowblock",
+				"default:ice", "default:tree", "default:wood", "sa_world:slope_dirt", "sa_shelter:bedding",
+				"sa_start:sleeping_pad", "default:leaves", "default:pine_needles", "default:snow", "default:grass_1",
+				"default:sapling", "sa_craft:rock", "default:apple", "default:stick", "sa_craft:haft", "default:flint",
+				"sa_craft:sharpening_stone", "default:iron_lump", "default:clay_lump", "sa_fire:shavings",
+				"sa_start:cash", "sa_start:cord", "default:blueberries"}) do
+			sizes[#sizes + 1] = ItemStack(name):get_stack_max()
+		end
+		local got = table.concat(sizes, " ")
+		check("stacks by bulk, as in Exile: blocks (earth, sand, clay, gravel, snow, ice, logs, planks, slopes) and "
+			.. "mats one to a slot; leaves, a layer of snow, plants, saplings, rocks, apples, sticks, hafts, flint, "
+			.. "sharpening stones and lumps 8; small things 16",
+			got == "1 1 1 1 1 1 1 1 1 1 1 8 8 8 8 8 8 8 8 8 8 8 8 8 16 16 16 16", got)
 	end
 	local steel_s = dig_time("default:tree", minetest.registered_items["default:axe_steel"].tool_capabilities)
 	local stone_s = dig_time("default:tree", minetest.registered_items["sa_craft:axe_stone"].tool_capabilities)
@@ -982,6 +1129,25 @@ local function run()
 		kit:find("sa_guide:field_guide", 1, true) and kit:find("sa_start:tarp", 1, true)
 		and kit:find("sa_start:sleeping_pad", 1, true) and kit:find("sa_start:cord", 1, true) and nylon_drill
 		and laced, kit)
+	-- Everyone has a phone (the prepared charged theirs), banknotes, which are
+	-- tinder, and a lighter; the prepared also carry a lantern.
+	local phones, cash = {}, true
+	for _, c in ipairs(sa_start.conditions) do
+		local found
+		for _, item in ipairs(c.kit) do
+			if ItemStack(item):get_name() == "sa_start:phone" then
+				found = sa_light.charge(ItemStack(item))
+			end
+		end
+		phones[#phones + 1] = found and ("%.2f"):format(found) or "none"
+		cash = cash and table.concat(c.kit, " "):find("sa_start:cash", 1, true) ~= nil
+			and table.concat(c.kit, " "):find("sa_start:lighter", 1, true) ~= nil
+	end
+	check("everyone has a phone, charged the more the better prepared, banknotes, which are tinder, and a "
+		.. "lighter; the prepared have a lantern",
+		table.concat(phones, " ") == "1.00 0.60 0.25" and cash and minetest.get_item_group("sa_start:cash", "tinder") > 0
+		and kit:find("sa_start:lantern", 1, true),
+		"phones " .. table.concat(phones, " "))
 	local shrub = minetest.get_node_drops("default:dry_shrub", "")
 	check("a dry shrub gives itself, which is tinder, and a stick",
 		table.concat(shrub, " ") == "default:dry_shrub default:stick"
@@ -1178,6 +1344,160 @@ local function fire_in_world()
 			("drunk: %s; bottle %.2f (%s), emptied %.2f, refilled %.2f, at sea %.2f, placed %s"):format(got, full, says,
 				emptied, refilled, at_sea, tostring(placed)))
 	end
+	do  -- What falls when what holds it up goes (mods/sa_world, falling.lua): a fire on
+		-- earth, earth, a log placed or felled; not a standing trunk nor leaves a player
+		-- placed. A fire put out in the air drops.
+		local function at(x, y)
+			return vector.new(-30 + x, 44 + y, -30)
+		end
+		local function falling_here(p)  -- the falling node that left p, if any (removed)
+			local name
+			for _, obj in ipairs(minetest.get_objects_inside_radius(p, 1.5)) do
+				local ent = obj:get_luaentity()
+				if ent and ent.name == "__builtin:falling_node" then
+					name = ent.node and ent.node.name
+					obj:remove()
+				end
+			end
+			return name
+		end
+		local cases = {
+			{"default:dirt", nil, true}, {"sa_fire:fire", nil, true}, {"default:tree", {cut = 1}, true},
+			{"default:tree", {green = 1}, true}, {"default:tree", nil, false},
+			{"default:leaves", nil, false, 1},
+		}
+		local got, ok = {}, true
+		for i, c in ipairs(cases) do
+			local ground, p = at(i * 2, 0), at(i * 2, 1)
+			minetest.set_node(ground, {name = "default:stone"})
+			minetest.set_node(p, {name = c[1], param2 = c[4] or 0})
+			for k, v in pairs(c[2] or {}) do
+				minetest.get_meta(p):set_int(k, v)
+			end
+			minetest.remove_node(ground)
+			minetest.check_for_falling(ground)
+			local fell = minetest.get_node(p).name == "air" and falling_here(p) == c[1]
+			ok = ok and fell == c[3]
+			got[#got + 1] = c[1]:gsub("default:", "") .. (c[2] and next(c[2]) or "") .. " " .. tostring(fell)
+			minetest.remove_node(p)
+		end
+		minetest.set_node(at(14, 1), {name = "sa_fire:fire"})
+		minetest.get_meta(at(14, 1)):set_float("fuel", 1)
+		sa_fire.put_out(at(14, 1))
+		local out_dropped = minetest.get_node(at(14, 1)).name == "air"
+		for _, obj in ipairs(minetest.get_objects_inside_radius(at(14, 1), 2)) do
+			if obj:get_luaentity() and obj:get_luaentity().name == "__builtin:item" then
+				obj:remove()
+			end
+		end
+		check("earth, a fire, a log placed or felled fall when what is under them goes; a standing trunk and "
+			.. "leaves a player placed stay; a fire put out in the air drops", ok and out_dropped,
+			table.concat(got, ", ") .. "; put out in the air: " .. tostring(out_dropped))
+		-- Treading (sa_world.tread): sand two deep over a hole, as the map leaves it,
+		-- stands until a body stands on it; then both give way. Sand on stone holds.
+		local top, under, held = at(16, 1), at(16, 0), at(18, 1)
+		minetest.set_node(under, {name = "default:sand"})
+		minetest.set_node(top, {name = "default:sand"})
+		minetest.set_node(at(18, 0), {name = "default:stone"})
+		minetest.set_node(held, {name = "default:sand"})
+		local stood = minetest.get_node(top).name == "default:sand" and minetest.get_node(under).name == "default:sand"
+		sa_world.tread(vector.offset(top, 0, 0.5, 0))
+		sa_world.tread(vector.offset(held, 0, 0.5, 0))
+		local gave = minetest.get_node(top).name == "air" and minetest.get_node(under).name == "air"
+		local holds = minetest.get_node(held).name == "default:sand"
+		falling_here(top)
+		falling_here(under)
+		minetest.remove_node(held)
+		minetest.remove_node(at(18, 0))
+		check("unsupported sand stands until it is stood on, then gives way; sand on stone holds",
+			stood and gave and holds,
+			("stood %s, gave way %s, on stone %s"):format(tostring(stood), tostring(gave), tostring(holds)))
+	end
+	do  -- Wet earth (mods/sa_world, wet.lua): dirt touching water digs wet, dirt away from
+		-- it dry; set down, wet earth stays wet; it puts out a fire it touches, a fire
+		-- stack on it cannot be lit, and a fire smothered with it is left wet.
+		local water, by, dry = vector.new(-30, 44, -26), vector.new(-29, 44, -26), vector.new(-26, 44, -26)
+		for _, p in ipairs({water, by, dry}) do  -- earth falls: ground under it all
+			minetest.set_node(vector.offset(p, 0, -1, 0), {name = "default:stone"})
+		end
+		minetest.set_node(water, {name = "default:water_source"})
+		minetest.set_node(by, {name = "default:dirt"})
+		minetest.set_node(dry, {name = "default:dirt"})
+		local dirt = minetest.registered_nodes["default:dirt"]
+		local function dug(p)
+			local drops = {ItemStack("default:dirt")}
+			dirt.preserve_metadata(p, minetest.get_node(p), minetest.get_meta(p):to_table().fields, drops)
+			return drops[1]
+		end
+		local wet_item, dry_item = dug(by), dug(dry)
+		minetest.remove_node(water)
+		minetest.remove_node(by)
+		dirt.after_place_node(dry, nil, wet_item)  -- wet earth set down away from water
+		local stays = sa_world.wet_earth(dry)
+		local above = vector.offset(dry, 0, 1, 0)
+		local on_wet = sa_fire.wet(above)
+		local f_wet = sa_fire.flammability(dry, minetest.get_node(dry))
+		minetest.set_node(above, {name = "sa_fire:fire"})
+		minetest.get_meta(above):set_float("fuel", 2)
+		local puncher = {is_player = function() return true end, get_player_name = function() return "sa_check" end,
+			get_wielded_item = function() return ItemStack(wet_item) end}
+		minetest.registered_nodes["sa_fire:fire"].on_punch(above, minetest.get_node(above), puncher)
+		local smothered_wet = minetest.get_node(above).name == "sa_fire:fire_out"
+			and minetest.get_meta(above):get_int("wet_until") > minetest.get_gametime()
+		minetest.remove_node(above)
+		minetest.remove_node(dry)
+		for _, p in ipairs({water, by, dry}) do
+			minetest.remove_node(vector.offset(p, 0, -1, 0))
+		end
+		local f_dry = sa_fire.flammability(dry, {name = "default:dirt"})
+		check("earth touching water digs wet (and says so) and stays wet when set down; on it a fire cannot be "
+			.. "lit, touching it a fire goes out; smothered with it a fire is left wet; dry earth does nothing",
+			wet_item:get_meta():get_int("wet") == 1
+			and minetest.get_translated_string("en", wet_item:get_description()) == "Wet Dirt"
+			and dry_item:get_meta():get_int("wet") == 0 and stays and on_wet and f_wet < 0 and f_dry == 0
+			and smothered_wet,
+			("wet item %s, dry item %d, stays %s, fire on it wet %s, flammability %.3f (dry %.3f), smothered wet %s")
+				:format(minetest.get_translated_string("en", wet_item:get_description()),
+				dry_item:get_meta():get_int("wet"), tostring(stays),
+				tostring(on_wet), f_wet, f_dry, tostring(smothered_wet)))
+	end
+	do  -- Green wood as an item (mods/sa_fire): a felled log or a living trunk digs green,
+		-- a dead lying log dead; set down, green wood is green; fed to a fire smaller than
+		-- itself, a green log puts it out.
+		local log = vector.new(-24, 44, -22)
+		local tree = minetest.registered_nodes["default:tree"]
+		local function dug(param2, green)
+			minetest.set_node(log, {name = "default:tree", param2 = param2})
+			if green then
+				minetest.get_meta(log):set_int("green", 1)
+			end
+			local drops = {ItemStack("default:tree")}
+			tree.preserve_metadata(log, minetest.get_node(log), minetest.get_meta(log):to_table().fields, drops)
+			minetest.remove_node(log)
+			return drops[1]
+		end
+		local felled, living, dead = dug(12, true), dug(0, false), dug(12, false)
+		minetest.set_node(log, {name = "default:tree"})
+		tree.after_place_node(log, nil, felled)
+		local f_placed = sa_fire.flammability(log, minetest.get_node(log))
+		minetest.remove_node(log)
+		local fire = vector.new(-24, 44, -20)
+		minetest.set_node(vector.offset(fire, 0, -1, 0), {name = "default:stone"})
+		minetest.set_node(fire, {name = "sa_fire:fire"})
+		minetest.get_meta(fire):set_float("fuel", 0.2)
+		minetest.registered_nodes["sa_fire:fire"].on_rightclick(fire, minetest.get_node(fire), nil, ItemStack(felled))
+		local smothered = minetest.get_node(fire).name == "sa_fire:fire_out"
+		minetest.remove_node(fire)
+		minetest.remove_node(vector.offset(fire, 0, -1, 0))
+		check("a felled log or a living trunk digs as green wood, a dead lying log as dead; set down, green "
+			.. "wood burns as green; fed to a smaller fire, a green log smothers it",
+			felled:get_meta():get_int("green") == 1 and living:get_meta():get_int("green") == 1
+			and dead:get_meta():get_int("green") == 0 and felled:get_description():find("green") ~= nil
+			and math.abs(f_placed - 1 / 20) < 1e-9 and smothered,
+			("felled %d, living %d, dead %d (%s); placed green burns at %.3f; smothered %s"):format(
+				felled:get_meta():get_int("green"), living:get_meta():get_int("green"), dead:get_meta():get_int("green"),
+				minetest.get_translated_string("en", felled:get_description()), f_placed, tostring(smothered)))
+	end
 	do  -- Out of breath, a dig of hard work does nothing (sa_body.dig_work).
 		local at = vector.new(6, 41, 3)
 		minetest.set_node(at, {name = "default:tree"})
@@ -1192,6 +1512,93 @@ local function fire_in_world()
 		minetest.remove_node(at)
 		check("out of breath, a chop does nothing", refused, ("returned %s %s"):format(tostring(ok), tostring(dug)))
 	end
+	do  -- The lighter (sa_start): it lights a fire stack, nine tries in ten, but not
+		-- while your clothes are wet. A lamp in hand (mods/sa_light) lights the square
+		-- at the head and follows it; its battery runs down on game time (the phone's in
+		-- eight game hours), in its wear, not its meta, so the client does not lower and
+		-- raise it in hand at every step; flat, or put away, it gives no light; two are
+		-- not mended into one. A lantern set down shines there, goes dark when its
+		-- battery is flat, and taken up keeps its charge.
+		local user = {get_player_name = function() return "sa_check" end, is_player = function() return true end}
+		local function on(p)
+			return {type = "node", under = p, above = vector.offset(p, 0, 1, 0)}
+		end
+		local lit_at, wet_at = vector.new(-6, 40, 6), vector.new(-8, 40, 6)
+		for _, p in ipairs({lit_at, wet_at}) do
+			minetest.set_node(vector.offset(p, 0, -1, 0), {name = "default:stone"})
+			minetest.set_node(p, {name = "sa_fire:fire_stack"})
+		end
+		local flick, wet_now = minetest.registered_items["sa_start:lighter"].on_use, sa_body.clothes_wet
+		sa_body.clothes_wet = function() return 0.5 end
+		for _ = 1, 30 do
+			flick(ItemStack("sa_start:lighter"), user, on(wet_at))
+		end
+		sa_body.clothes_wet = function() return 0 end
+		local flicks = 0
+		repeat
+			flicks = flicks + 1
+			flick(ItemStack("sa_start:lighter"), user, on(lit_at))
+		until minetest.get_node(lit_at).name ~= "sa_fire:fire_stack" or flicks >= 30
+		sa_body.clothes_wet = wet_now
+		local lit, wet_unlit = minetest.get_node(lit_at).name == "sa_fire:fire",
+			minetest.get_node(wet_at).name == "sa_fire:fire_stack"
+		for _, p in ipairs({lit_at, wet_at}) do
+			minetest.remove_node(p)
+			minetest.remove_node(vector.offset(p, 0, -1, 0))
+		end
+		check("a lighter lights a fire stack, but not while your clothes are wet", lit and wet_unlit,
+			("%d flicks: lit %s; wet, unlit %s"):format(flicks, tostring(lit), tostring(wet_unlit)))
+
+		local hour = 3600 / (tonumber(minetest.settings:get("time_speed")) or 72)  -- real seconds
+		local function glowing(p)
+			return minetest.get_item_group(minetest.get_node(vector.round(vector.offset(p, 0, 1.5, 0))).name,
+				"sa_glow") > 0
+		end
+		local who, here, there = "sa_check_light", vector.new(-6, 44, 10), vector.new(-4, 44, 10)
+		local phone = sa_light.hold(who, here, ItemStack("sa_start:phone"), 0.1)
+		local shines = glowing(here)
+		local full = sa_light.charge(phone)
+		phone = sa_light.hold(who, there, phone, hour)
+		local follows = glowing(there) and not glowing(here)
+		local an_hour = full - sa_light.charge(phone)
+		sa_light.hold(who, there, ItemStack(""), 0.1)
+		local away_dark = not glowing(there)
+		phone = sa_light.hold(who, there, phone, 8 * hour)
+		local flat = sa_light.charge(phone) == 0 and not glowing(there)
+		local still = next(phone:get_meta():to_table().fields) == nil
+		local mended = minetest.get_craft_result({method = "normal", width = 2, items = {phone, phone}}).item
+		local base = vector.new(-10, 43, 10)
+		minetest.set_node(base, {name = "default:stone"})
+		local lamp_at = vector.offset(base, 0, 1, 0)
+		minetest.registered_items["sa_start:lantern"].on_place(ItemStack(sa_light.charged("sa_start:lantern", 0.5)),
+			nil, on(base))
+		local set_down = minetest.get_node(lamp_at).name == "sa_start:lantern_lit"
+			and minetest.registered_nodes["sa_start:lantern_lit"].light_source > 0
+			and math.abs(minetest.get_meta(lamp_at):get_float("charge") - 0.5) < 1e-6
+		local lamp_def = minetest.registered_nodes["sa_start:lantern_lit"]
+		lamp_def.on_timer(lamp_at, 6 * hour)  -- a quarter of its 24 hours
+		local quarter = math.abs(minetest.get_meta(lamp_at):get_float("charge") - 0.25) < 1e-3
+			and minetest.get_node(lamp_at).name == "sa_start:lantern_lit"
+		local drops = {ItemStack("sa_start:lantern")}
+		lamp_def.preserve_metadata(lamp_at, minetest.get_node(lamp_at), minetest.get_meta(lamp_at):to_table().fields,
+			drops)
+		local kept = math.abs(sa_light.charge(drops[1]) - 0.25) < 1e-3
+		lamp_def.on_timer(lamp_at, 7 * hour)
+		local dark = minetest.get_node(lamp_at).name == "sa_start:lantern_dark"
+		minetest.remove_node(lamp_at)
+		minetest.remove_node(base)
+		check("a lamp in hand lights the square at your head and follows you; its battery runs down on game time "
+			.. "(the phone's in eight hours), its meta untouched; put away or flat, no light; two are not mended "
+			.. "into one; a lantern set down shines there, runs down, goes dark when flat, and taken up keeps its "
+			.. "charge",
+			shines and follows and math.abs(an_hour - 1 / 8) < 1e-3 and away_dark and flat and still
+			and mended:is_empty() and set_down and quarter and kept and dark,
+			("shines %s, follows %s, an hour %.3f, away dark %s, flat %s, meta untouched %s, mended %q; lantern set "
+				.. "down %s, a quarter %s, kept %s, dark %s"):format(tostring(shines), tostring(follows), an_hour,
+				tostring(away_dark), tostring(flat), tostring(still), mended:to_string(), tostring(set_down),
+				tostring(quarter), tostring(kept), tostring(dark)))
+	end
+
 	local stack, wood = vector.new(0, 40, 0), vector.new(3, 40, 0)
 	minetest.set_node(vector.new(0, 39, 0), {name = "default:stone"})  -- ground under the fire
 	minetest.set_node(stack, {name = "sa_fire:fire_stack"})
@@ -1501,7 +1908,8 @@ local function spread_in_world()
 	-- The scale's ends and middle: with the draw least likely to act, tinder across
 	-- a corner catches at once and water across a corner puts the fire out at once,
 	-- wet; with the draw most likely to, stone all round does nothing, and snow
-	-- beside it melts away and puts it out, as ice under it does, melting to water.
+	-- beside it melts away and puts it out, as ice under it does, melting to water,
+	-- into which the fire put out drops (mods/sa_world, falling.lua).
 	local function around(list, draw)
 		minetest.set_node(vector.offset(hub, 0, -1, 0), {name = "default:stone"})
 		minetest.set_node(hub, {name = "sa_fire:fire"})
@@ -1520,6 +1928,11 @@ local function spread_in_world()
 		local wet = minetest.get_meta(hub):get_int("wet_until") > minetest.get_gametime()
 		minetest.remove_node(hub)
 		minetest.remove_node(vector.offset(hub, 0, -1, 0))
+		for _, obj in ipairs(minetest.get_objects_inside_radius(hub, 2)) do  -- what dropped
+			if obj:get_luaentity() and obj:get_luaentity().name == "__builtin:item" then
+				obj:remove()
+			end
+		end
 		return got, wet
 	end
 	local corner, side, under = vector.new(1, 1, -1), vector.new(1, 0, 0), vector.new(0, -1, 0)
@@ -1535,7 +1948,7 @@ local function spread_in_world()
 		and stone_c[1] == "sa_fire:fire" and stone_c[2] == "default:stone"
 		and sa_fire.flammability(hub, {name = "default:stone"}) == 0
 		and snow_c[1] == "sa_fire:fire_out" and snow_wet and snow_c[2] == "air"
-		and ice_c[1] == "sa_fire:fire_out" and ice_c[2] == "default:water_source",
+		and ice_c[1] == "air" and ice_c[2] == "default:water_source",
 		("tinder: %s/%s; water: %s/%s; stone: %s; snow: %s/%s; ice: %s/%s"):format(tinder_c[1], tinder_c[2],
 			water_c[1], water_c[2], stone_c[1], snow_c[1], snow_c[2], ice_c[1], ice_c[2]))
 
@@ -1736,6 +2149,7 @@ local function shelter_in_world()
 	-- A lever turns a slope about its axis (punch) and tips it over (place key),
 	-- and wears.
 	local ramp = vector.new(12, 45, 12)
+	minetest.set_node(vector.offset(ramp, 0, -1, 0), {name = "default:stone"})  -- earth falls
 	minetest.set_node(ramp, {name = "sa_world:slope_dirt", param2 = 0})
 	local lever_def = minetest.registered_items["sa_craft:lever"]
 	local at_ramp = {type = "node", under = ramp, above = vector.offset(ramp, 0, 1, 0)}
@@ -1748,6 +2162,7 @@ local function shelter_in_world()
 	check("a lever turns a slope, tips it over, and wears", turned == 1 and tipped >= 4
 		and worn:get_wear() > 0, ("param2 0 -> %d -> %d"):format(turned, tipped))
 	minetest.remove_node(ramp)
+	minetest.remove_node(vector.offset(ramp, 0, -1, 0))
 
 	-- Bedding: placed facing east (param2 1), the head half lies beyond the foot;
 	-- the body lies on the mat's surface, in its middle, head east, as Minetest
@@ -2093,6 +2508,33 @@ local function felling_in_world()
 			end
 		end
 	end
+	-- A trunk on fire (mods/sa_fire): when the fire beside it catches its base block,
+	-- the tree above falls at once, as a cut one does, one way or another (here east,
+	-- away from the fire: the draw that makes the fire catch also picks the way).
+	for x = -1, 7 do
+		for z = 11, 19 do
+			minetest.set_node(at(x, -1, z), {name = "default:stone"})
+		end
+	end
+	column(3, 15, 4)
+	minetest.set_node(at(2, 0, 15), {name = "sa_fire:fire"})
+	minetest.get_meta(at(2, 0, 15)):set_float("fuel", 2)
+	local random = math.random
+	math.random = function() return 0.9999 end  -- it catches
+	sa_fire.burn(at(2, 0, 15), 5)
+	math.random = random
+	local lying = #minetest.find_nodes_in_area(at(-1, 0, 11), at(7, 0, 19), {"default:tree"})
+	local upright = #minetest.find_nodes_in_area(at(3, 1, 15), at(3, 3, 15), {"default:tree"})
+	check("a tree falls as soon as its trunk's base block is on fire", lying == 3 and upright == 0
+		and name(at(3, 0, 15)) == "sa_fire:fire", ("%d logs lying, %d upright, base %s"):format(lying, upright,
+		name(at(3, 0, 15))))
+	for x = -1, 7 do
+		for z = 11, 19 do
+			for y = -1, 3 do
+				minetest.remove_node(at(x, y, z))
+			end
+		end
+	end
 end
 
 local function generated(finish)
@@ -2144,6 +2586,20 @@ local function generated(finish)
 		check("rocks and boulders on soil or sand lie mostly beside bare rock",
 			lying.near > 0 and near_d > 4 * far_d,
 			("beside rock %d on %d squares, elsewhere %d on %d"):format(lying.near, squares.near, lying.far, squares.far))
+		-- Springs: river water above the sea (Minetest Game's rivers run at sea level),
+		-- each square of it on ground or water, none hanging over a hole.
+		local sea = tonumber(minetest.get_mapgen_setting("water_level")) or 1
+		local spring_water = minetest.find_nodes_in_area(vector.new(minp.x, sea + 2, minp.z), maxp,
+			{"default:river_water_source"})
+		local hanging = 0
+		for _, p in ipairs(spring_water) do
+			local below = minetest.registered_nodes[minetest.get_node(vector.offset(p, 0, -1, 0)).name]
+			if not (below and (below.walkable or (below.groups.water or 0) > 0)) then
+				hanging = hanging + 1
+			end
+		end
+		check("springs run in generated land, their water on ground or water", #spring_water > 0 and hanging == 0,
+			("%d squares of spring water, %d over a hole"):format(#spring_water, hanging))
 		fire_in_world()
 		spread_in_world()
 		shelter_in_world()

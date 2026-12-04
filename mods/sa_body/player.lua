@@ -404,6 +404,13 @@ local function cloth_wet(b)
 	return full > 0 and b.water / full or 0
 end
 
+-- How soaked a player's clothes are, 0 to 1 (the display calls them wet above a
+-- fifth); 0 outside a life.
+function M.clothes_wet(player)
+	local b = bodies[player:get_player_name()]
+	return (b and b.clothing) and cloth_wet(b) or 0
+end
+
 -- Whether the sky is open above a body at pos (its feet, or the surface it lies
 -- on): sunlight undimmed 1.6 m up.
 function M.open_sky(pos)

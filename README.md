@@ -41,9 +41,9 @@ You choose at the start of each life.
 
 | Condition | What you wear | What you carry |
 |---|---|---|
-| Prepared | Turtleneck, hooded down jacket, ski trousers, gloves (3.3 clo), poncho | Steel axe, sheath knife, sharpening stone, flint and steel, tarp, sleeping pad, nylon cord, steel water bottle, a day's food, field guide, shoelaces |
-| Partly prepared | T-shirt, long-sleeved shirt, jumper, jeans (1.1 clo) | Pocket knife, plastic water bottle, shoelaces |
-| Unprepared | T-shirt and jeans (0.6 clo) | Nothing but shoelaces |
+| Prepared | Turtleneck, hooded down jacket, ski trousers, gloves (3.3 clo), poncho | Steel axe, sheath knife, sharpening stone, flint and steel, lighter, tarp, sleeping pad, nylon cord, lantern, steel water bottle, a day's food, field guide, phone (charged), banknotes, shoelaces |
+| Partly prepared | T-shirt, long-sleeved shirt, jumper, jeans (1.1 clo) | Pocket knife, lighter, plastic water bottle, phone (60%), banknotes, shoelaces |
+| Unprepared | T-shirt and jeans (0.6 clo) | Lighter, phone (25%), banknotes, shoelaces |
 
 The clothing is insulation measured on a thermal manikin, part by part (Lee, Zhang
 and Arens, as tabulated in pythermalcomfort), combined for the model's core and limbs
@@ -93,7 +93,15 @@ In the game:
   Game (a steel axe about a second a trunk). Cut through a trunk and the tree above
   falls, away from you, and lies on the ground as seen from the stump: logs, branches
   beside them, leaves at the crown end to gather (`mods/sa_world/felling.lua`); fresh
-  logs burn as green wood.
+  logs burn as green wood. A tree also falls, which way chance decides, as soon as a
+  block of its trunk catches fire.
+- Carrying (`mods/sa_world/stacks.lua`): stack sizes by bulk, as in Exile. Heavy,
+  bulky things do not stack: a block of earth, sand, clay, gravel, snow, ice or rock,
+  a log, a plank or a mat takes a slot of its own. Leaves, snowballs (a layer of
+  snow), plants, saplings, rocks, apples, sticks, hafts, flint, sharpening stones and
+  lumps of clay or ore stack to 8; small things (banknotes, cord, shavings, berries)
+  to 16. The crafting page's trash slot is on the search row,
+  left of the search box.
 - Materials (`mods/sa_craft`): rocks and boulders lie on gravel, bare stone and cave
   floors, and on soil or sand mostly beside bare rock, as at the foot of a rock step,
   only now and then elsewhere; flint nodules on gravel and beaches, and rarely on
@@ -130,9 +138,11 @@ In the game:
   temperatures, your core, limb and skin temperatures, and the heat lost by cause
   against the heat made. Limbs below 32 °C slow you down; at 28 °C they fail; a core
   below 30 °C is a blackout, and alone in the cold that kills you.
-- Fire (`mods/sa_fire`): tinder (dead grass, or shavings carved from a stick), a fire
-  stack of tinder and kindling, lit only by flint and steel or a hand or bow drill (hard
-  work, which takes stamina); the fire burns the wood it
+- Fire (`mods/sa_fire`): tinder (dead grass, shavings carved from a stick, banknotes,
+  which a fire stack takes only when the rest has run out),
+  a fire stack of tinder and kindling, lit only by flint and steel, a lighter (which
+  will not light while your clothes are wet) or a hand or bow drill (hard work, which
+  takes stamina); the fire burns the wood it
   is fed and warms anyone near it, and the display shows by how much. Blocks around
   the fire and around you (behind the fire, at your back, a roof) give back part of
   its heat. Earth (soil,
@@ -181,6 +191,14 @@ In the game:
   the reserve over the distance, but not when you are out of breath; the sneak key
   creeps, which is light work. Backward you go at 0.6 of your forward speed, sideways
   at 0.4.
+- Things fall (`mods/sa_world/falling.lua`): earth (soil, sand, clay, snow and their
+  slopes), sawn wood, logs not part of a standing tree, and a burning fire fall when
+  what holds them up is dug away, as sand does in Minetest Game, or when they are
+  stepped on with nothing under them (an overhang over a cave); rock, frozen ground,
+  standing trees, leaves you place and the tarp stay up (leaves and the tarp stand
+  for brush over a frame of poles). Earth touching water is wet, and dug it stays
+  wet (`mods/sa_world/wet.lua`): it puts out a fire it touches, and a fire will not
+  light on it. A log from a felled or living tree stays green wood when carried.
 - Water (`mods/sa_body/fluids.lua`, `mods/sa_water`). The body loses water in breath,
   through the skin and as sweat (the heat model's figures, more with work and heat)
   and as urine, on the reserve's clock: some two litres a game day at rest in mild
@@ -190,18 +208,27 @@ In the game:
   quarter litre a sip, thirsty or not, a litre at a time, as the stomach passes it on
   at a litre an hour) or from a bottle (the kit's, a litre, full at the start: the use
   key drinks, the place key at water fills it). All water is fresh for now. Not yet:
-  salt seas, illness from untreated water, boiling, rain and snow.
+  salt seas, illness from untreated water, boiling, rain and snow. Springs
+  (`mods/sa_water/springs.lua`) rise on soil slopes above the sea as the map is made:
+  each one's stream runs down the steepest way, fills hollows into ponds up to the
+  rim (no higher than the spring) and runs on, across map chunks, until it meets
+  other water, sinks into a hole or reaches a size limit. Rare for now: about one in
+  a square 500 m a side (the setting `stay_alive_springs`).
+- Light (`mods/sa_light`): a phone or a lantern lights the square at your head while
+  you hold it, and a lantern set down lights the camp, until the battery runs flat
+  (the phone some eight game hours, the lantern 24); the bar under the item shows
+  the charge.
 - The field guide (`mods/sa_guide`): chapters on keeping warm, fire, stone, wood and
-  cord, and edged tools; what each thing is for and how it works, with its source, and
+  cord, edged tools, water and light; what each thing is for and how it works, with its source, and
   how it is made, read from the recipes themselves, so it stays in step with them.
   Punch or use it to read.
 - Starting conditions (`mods/sa_start`): at the start of each life you choose how
   prepared you are, which sets your clothes, as the body model sees them, and your kit.
-  The axe fells trees and the knives cut; the bottles and the food are carried but
-  have no use until water and food exist. The prepared carry a field guide.
+  The axe fells trees and the knives cut; the food is carried but has no use until
+  food exists. The prepared carry a field guide.
 - A 40-minute day; damage always on, creative mode off.
 - `tools/check_game.sh` starts a headless server on a fresh world and checks these
-  rules in Luanti itself (102 checks, including the per-player loop and the choice of
+  rules in Luanti itself (127 checks, including the per-player loop and the choice of
   starting condition with a stand-in player).
 
 ## Playing
