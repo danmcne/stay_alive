@@ -142,7 +142,8 @@ In the game:
   which a fire stack takes only when the rest has run out),
   a fire stack of tinder and kindling, lit only by flint and steel, a lighter (which
   will not light while your clothes are wet) or a hand or bow drill (hard work, which
-  takes stamina); the fire burns the wood it
+  takes stamina); these also light dry grass and shrubs where they grow, but tinder
+  alone burns out in seconds unless fed sticks; the fire burns the wood it
   is fed and warms anyone near it, and the display shows by how much. Blocks around
   the fire and around you (behind the fire, at your back, a roof) give back part of
   its heat. Earth (soil,
@@ -186,7 +187,7 @@ In the game:
   dig does nothing until you rest. Gathering leaves and grass takes none, and loose
   stones and flint come up for nothing. A day's walking,
   and shivering through a cold night, use up the reserve; below a quarter you are
-  tired, slower, and shiver less. Rest refills it, most of the way in a night, but not while you are cold (shivering,
+  tired, slower, and shiver less. Rest refills it from the body's fat, most of the way in a night, but not while you are cold (shivering,
   or hypothermic). The Special key (E), held with a direction key, runs, for more of
   the reserve over the distance, but not when you are out of breath; the sneak key
   creeps, which is light work. Backward you go at 0.6 of your forward speed, sideways
@@ -207,13 +208,22 @@ In the game:
   to drink, some five game days at rest. Drink by hand (the place key at water, a
   quarter litre a sip, thirsty or not, a litre at a time, as the stomach passes it on
   at a litre an hour) or from a bottle (the kit's, a litre, full at the start: the use
-  key drinks, the place key at water fills it). All water is fresh for now. Not yet:
+  key drinks, the place key at water fills it); each sip says how much. All water is fresh for now. Not yet:
   salt seas, illness from untreated water, boiling, rain and snow. Springs
   (`mods/sa_water/springs.lua`) rise on soil slopes above the sea as the map is made:
   each one's stream runs down the steepest way, fills hollows into ponds up to the
   rim (no higher than the spring) and runs on, across map chunks, until it meets
   other water, sinks into a hole or reaches a size limit. Rare for now: about one in
   a square 500 m a side (the setting `stay_alive_springs`).
+- Food and fat (`mods/sa_body/effort.lua`, `mods/sa_food`). Metabolism up to resting
+  draws on the body's fat (some 10,000 kcal; even at rest a day costs some 2,250), work
+  above it on the reserve, which rest refills from fat. Fasting at rest, fat and reserve
+  last 5.4 game days; with both gone you die of hunger. The use key eats: food shares
+  the stomach's litre with water and passes on at 2.5 kcal a minute, filling the reserve
+  first, then fat. Apples (95 kcal), blueberries (57 a handful), brown mushrooms (11) and
+  the kit's trail food (500) carry their real energy; the red mushroom harms. The display
+  shows fat and what is digesting. Wild fruit is rare: one tree in ten bears apples, and
+  picked fruit does not grow back. Not yet: hunger as a sign, cooking, other wild foods.
 - Light (`mods/sa_light`): a phone or a lantern lights the square at your head while
   you hold it, and a lantern set down lights the camp, until the battery runs flat
   (the phone some eight game hours, the lantern 24); the bar under the item shows

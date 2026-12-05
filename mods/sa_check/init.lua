@@ -10,6 +10,15 @@ local function check(name, ok, detail)
 	results[#results + 1] = {name = name, ok = ok and true or false, detail = detail}
 end
 
+-- Fresh effort stocks (sa_body.effort) with some values set.
+local function effort_with(values)
+	local e = sa_body.effort.fresh()
+	for k, v in pairs(values) do
+		e[k] = v
+	end
+	return e
+end
+
 local function find_recipe(type, output)
 	for _, r in ipairs(crafting.recipes[type] or {}) do
 		if ItemStack(r.output):get_name() == output then
@@ -311,6 +320,50 @@ local function run()
 			("a day %.2f L, dead after %d h; stages %s; %d sips, unneeded left %.2f L short; half an hour on, "
 				.. "%.2f L in the stomach, %.3f L taken up net"):format(day, hours, tostring(stages), sips, wasted,
 				half_hour, taken))
+	end
+
+	-- Food and fat (sa_body.effort): fasting from full at rest, fat and reserve are
+	-- gone in 5.4 game days (the time plan's three weeks); energy is conserved
+	-- through work, shivering, climbing, rest and eating; food eaten is taken up at
+	-- 2.5 kcal a minute, into the reserve until it is full, then into fat; the
+	-- stomach takes no more than it has room for.
+	do
+		local E, KCAL = sa_body.effort, 4184
+		local f, hours = E.fresh(), 0
+		while not E.starved(f) and hours < 24 * 30 do
+			E.step(f, E.REST, 0, 0, 1, 3600, false, false)
+			hours = hours + 1
+		end
+		local c = effort_with({reserve = 0.4 * E.RESERVE})
+		local function store(s)
+			return s.reserve + s.fat + s.gut
+		end
+		local before, spent = store(c), 0
+		E.eat(c, 800, 0.2, 1)
+		for i = 1, 600 do
+			local work = i % 3 == 0 and 3 * E.REST or 0.8 * E.REST
+			local shiver, climb = i % 5 == 0 and 150 or 0, i % 7 == 0 and E.climb(1, 0) or 0
+			E.step(c, work, shiver, climb, 1, 60, i % 2 == 0, false)
+			spent = spent + (work + shiver) * 60 + climb
+		end
+		local drift = store(c) - (before + 800 * KCAL - spent)
+		local r = effort_with({reserve = 0.5 * E.RESERVE})
+		local ate = E.eat(r, 1500, 0.3, 1)
+		E.step(r, 0, 0, 0, 1, 3600, false, true)  -- nothing burnt, no refill (cold)
+		local hour, fat_hour = (r.reserve - 0.5 * E.RESERVE) / KCAL, (r.fat - E.FAT) / KCAL
+		for _ = 1, 10 do
+			E.step(r, 0, 0, 0, 1, 3600, false, true)
+		end
+		local full, fat_gain = r.reserve / E.RESERVE, (r.fat - E.FAT) / KCAL
+		local no_room = not E.eat(E.fresh(), 95, 0.182, 0.1)
+		check("food and fat: fasting at rest, fat and reserve gone in 5.4 game days; energy conserved; food "
+			.. "taken up at 2.5 kcal a minute, the reserve first, then fat; no eating without room",
+			hours >= 129 and hours <= 131 and math.abs(drift) < 10 and ate and math.abs(hour - 150) < 1
+			and math.abs(fat_hour) < 1e-6 and math.abs(full - 1) < 1e-9 and math.abs(fat_gain - 500) < 1
+			and r.gut == 0 and r.gut_kg == 0 and no_room,
+			("starved after %d h; drift %.3f J; first hour %.1f kcal to the reserve, %.3f to fat; then reserve "
+				.. "%.0f%%, fat +%.1f kcal, stomach %.3f kg; no room %s"):format(hours, drift, hour, fat_hour,
+				100 * full, fat_gain, r.gut_kg, tostring(no_room)))
 	end
 
 	-- Springs (sa_water.springs.flow), on made-up ground: a valley one square wide
@@ -733,6 +786,24 @@ local function run()
 	local o_long = run_body(swim, 90)
 	check("an hour and a half in it: limbs fail, then blackout", o_long.limbs_fail and o_long.blackout,
 		("limbs %.1f, core %.1f"):format(o_long.t_limbs, o_long.t_core))
+	do  -- Controls and skins solved together (2026-12-04): standing still on a
+		-- clear night in grassland, partly dressed, shivering held steady from step
+		-- to step; taking the controls from the last step's skins, it flipped
+		-- between about 50 and 420 W.
+		local night = {heat = 50, humidity = 50, y = 10, timeofday = 0.1, open_sky = true, exposure = 1,
+			activity = "still", clothing = dress.partly, wet = 0, depth = 0}
+		local s, env = M.neutral_state(), W.env(night, head)
+		for _ = 1, 480 do
+			M.step(s, env)
+		end
+		local lo, hi = math.huge, 0
+		for _ = 1, 6 do
+			local _, o = M.step(s, env, 0.126)  -- a real second at the game's clocks
+			lo, hi = math.min(lo, o.shivering), math.max(hi, o.shivering)
+		end
+		check("shivering holds steady from step to step, not flipping", hi > 50 and hi - lo < 5,
+			("shivering %.0f to %.0f W"):format(lo, hi))
+	end
 	local wading = table.copy(base)
 	wading.depth = 1
 	local w = W.cloth_water(0, wading, {cloth_dry = 0}, 1, M.P.area_core, M.P.area_limbs, head)
@@ -777,7 +848,7 @@ local function run()
 	check("eight hours lying down restore most of the reserve; standing, much less",
 		e.reserve > 0.85 * E.RESERVE and tired_at < upright.reserve and upright.reserve < 0.6 * E.RESERVE,
 		("lying %.0f%%, standing %.0f%%"):format(100 * e.reserve / E.RESERVE, 100 * upright.reserve / E.RESERVE))
-	local shivering = {stamina = E.W0, reserve = 0.5 * E.RESERVE}
+	local shivering = effort_with({reserve = 0.5 * E.RESERVE})
 	local past_shivering = table.copy(shivering)
 	for _ = 1, 300 do
 		E.step(shivering, W.MET.lying * E.MET_W, 2 * E.SHIVERING, 0, 1, energy_s, true, false)
@@ -907,7 +978,7 @@ local function run()
 	-- Standing in icy water until blackout, through M.advance as in play: once
 	-- the body shivers, the reserve never rises, not even when the cold has
 	-- stopped the shivering.
-	local soak = {state = M.neutral_state(), water = 0, effort = {stamina = E.W0, reserve = 0.3 * E.RESERVE},
+	local soak = {state = M.neutral_state(), water = 0, effort = effort_with({reserve = 0.3 * E.RESERVE}),
 		clothing = dress.partly}
 	local in_water = {heat = 0, humidity = 50, y = 0, timeofday = 0.5, open_sky = true, exposure = 1,
 		activity = "still", clothing = dress.partly, wet = 1, depth = 3}
@@ -934,7 +1005,7 @@ local function run()
 	check("lying on bare ground draws heat; bedding keeps most of it", bare.q_ground > 3 * bed.q_ground
 		and bare.q_ground > 50, ("ground %.0f W bare, %.0f W on bedding"):format(bare.q_ground, bed.q_ground))
 	local function rest(activity)
-		local b = {state = M.neutral_state(), water = 0, effort = {stamina = E.W0, reserve = 0.3 * E.RESERVE},
+		local b = {state = M.neutral_state(), water = 0, effort = effort_with({reserve = 0.3 * E.RESERVE}),
 			clothing = dress.prepared}
 		local sit = {heat = 60, humidity = 50, y = 0, timeofday = 0.5, open_sky = true, exposure = 1,
 			activity = activity, r_bed = sa_shelter.R_BED, clothing = dress.prepared, wet = 0, depth = 0}
@@ -1178,6 +1249,7 @@ local function run()
 	local pinv = minetest.create_detached_inventory("sa_check_player", {})
 	pinv:set_size("main", 32)
 	local fake = {
+		is_player = function() return true end,
 		get_player_name = function() return "sa_check" end,
 		get_inventory = function() return pinv end,
 		get_pos = function() return vector.new(0, 10, 0) end,
@@ -1209,6 +1281,31 @@ local function run()
 		and pinv:contains_item("main", "sa_craft:sharpening_stone"), err)
 	check("the per-player loop runs and writes the HUD, with the net heat signed", ok and type(hud) == "string"
 		and hud:find("Core") and hud:find("Net [%+%-]%d+ W") and physics and physics.speed == 1, ok and hud or err)
+	do  -- Eating (mods/sa_food): the use key eats one portion, which digests (the HUD
+		-- shows fat and what is digesting); it shares the stomach's litre with water,
+		-- so a full stomach takes no apple. With fat and reserve gone, you die of hunger.
+		local left = minetest.registered_items["sa_start:trail_food"].on_use(ItemStack("sa_start:trail_food 4"),
+			fake)
+		M.step_player(fake, 1)
+		local shown = hud:find("fat %d+ kcal") ~= nil and hud:find("eaten, digesting") ~= nil
+		local drunk = M.drink(fake, 1)
+		local apple = minetest.registered_items["default:apple"].on_use(ItemStack("default:apple"), fake)
+		check("food is eaten a portion at a time and digests, shown on the HUD; it shares the stomach's litre "
+			.. "with water",
+			left and left:get_count() == 3 and shown and math.abs(drunk - (1 - 0.5 / 4.62)) < 0.002 and apple == nil,
+			("left %s, shown %s, then drank %.3f L, apple %s"):format(left and left:to_string() or "nil",
+				tostring(shown), drunk, tostring(apple)))
+		local E = sa_body.effort
+		meta.sa_body = minetest.serialize({state = M.neutral_state(), water = 0, clothing = dress.unprepared,
+			effort = effort_with({reserve = 0, fat = 0})})
+		local set_hp, cause = fake.set_hp, nil
+		fake.set_hp = function(_, _, reason) cause = reason and reason.cause end
+		M.join_player(fake)
+		M.step_player(fake, 1)
+		fake.set_hp = set_hp
+		check("with fat and reserve gone, you die of hunger", cause == "sa_body:hunger" and E.starved(
+			effort_with({reserve = 0, fat = 0})) and hud:find("starving") ~= nil, tostring(cause) .. "; " .. hud)
+	end
 	local cold = M.neutral_state()
 	cold.t_limbs = 29
 	meta.sa_body = minetest.serialize({state = cold, water = 0, clothing = dress.unprepared})
@@ -1615,6 +1712,41 @@ local function fire_in_world()
 	end
 	check("flint and steel lights a fire stack, and never a log", minetest.get_node(stack).name == "sa_fire:fire"
 		and minetest.get_node(wood).name == "default:tree", ("%d strikes"):format(strikes))
+
+	do  -- Dry grass lights where it grows (the user, 2026-12-04): a fire of tinder
+		-- alone, which burns out in seconds unless fed; a stick keeps it going.
+		local h_per_s = tonumber(minetest.settings:get("time_speed")) / 60
+			* tonumber(minetest.settings:get("stay_alive_heat_clock")) / 60
+		local function lit_grass(at)
+			minetest.set_node(vector.offset(at, 0, -2, 0), {name = "default:stone"})  -- earth falls
+			minetest.set_node(vector.offset(at, 0, -1, 0), {name = "default:dirt"})
+			minetest.set_node(at, {name = "default:dry_grass_3"})
+			local n = 0
+			repeat
+				n = n + 1
+				on_use(steel, nil, {type = "node", under = at, above = vector.offset(at, 0, 1, 0)})
+			until minetest.get_node(at).name ~= "default:dry_grass_3" or n >= 100
+			return minetest.get_node(at).name == "sa_fire:fire" and minetest.get_meta(at):get_float("fuel")
+		end
+		local alone, fed = vector.new(0, 40, 6), vector.new(0, 40, 9)
+		local fuel = lit_grass(alone)
+		local lasts = fuel and fuel / sa_fire.RATE / h_per_s or 0
+		sa_fire.burn(alone, lasts * 1.05)
+		local fed_fuel = lit_grass(fed)
+		minetest.registered_nodes["sa_fire:fire"].on_rightclick(fed, minetest.get_node(fed), nil,
+			ItemStack("default:stick"))
+		sa_fire.burn(fed, lasts * 1.05)
+		check("dry grass lights where it grows, burns out in seconds alone, and goes on fed a stick",
+			fuel and fuel < 0.1 and lasts < 20 and minetest.get_node(alone).name == "sa_fire:ash"
+			and fed_fuel and minetest.get_node(fed).name == "sa_fire:fire",
+			("tinder fire %s kg, lasts %.0f real s; alone %s, fed %s"):format(tostring(fuel), lasts,
+				minetest.get_node(alone).name, minetest.get_node(fed).name))
+		for _, p in ipairs({alone, fed}) do
+			for dy = 0, 2 do
+				minetest.remove_node(vector.offset(p, 0, -dy, 0))
+			end
+		end
+	end
 
 	local drill_at = vector.new(-3, 40, 0)
 	minetest.set_node(drill_at, {name = "sa_fire:fire_stack"})
@@ -2537,6 +2669,55 @@ local function felling_in_world()
 	end
 end
 
+-- Wild fruit (mods/sa_food): of 200 small trees, each with four apples about its top,
+-- about one in ten keeps them, each all or none; an apple set down stays; a picked
+-- apple does not grow back.
+local function food_in_world()
+	local base, trees = vector.new(-70, 43, -70), {}  -- inside the land generated for the checks
+	for i = 0, 199 do
+		local t = vector.offset(base, (i % 20) * 7, 0, math.floor(i / 20) * 7)
+		minetest.set_node(vector.offset(t, 0, -1, 0), {name = "default:stone"})
+		for y = 0, 3 do
+			minetest.set_node(vector.offset(t, 0, y, 0), {name = "default:tree"})
+		end
+		local apples = {vector.offset(t, 1, 3, 0), vector.offset(t, -1, 3, 0), vector.offset(t, 0, 3, 2),
+			vector.offset(t, 0, 2, -1)}
+		for _, a in ipairs(apples) do
+			minetest.set_node(a, {name = "default:apple"})
+		end
+		trees[#trees + 1] = apples
+	end
+	local set_down = vector.offset(base, -5, 0, -5)
+	minetest.set_node(set_down, {name = "default:apple", param2 = 1})
+	sa_food.thin(vector.offset(base, -6, -1, -6), vector.offset(base, 140, 4, 70))
+	local bearing, partial = 0, 0
+	for _, apples in ipairs(trees) do
+		local kept = 0
+		for _, a in ipairs(apples) do
+			kept = kept + (minetest.get_node(a).name == "default:apple" and 1 or 0)
+		end
+		bearing = bearing + (kept == 4 and 1 or 0)
+		partial = partial + ((kept > 0 and kept < 4) and 1 or 0)
+	end
+	local picked = trees[1][1]
+	minetest.set_node(picked, {name = "air"})
+	minetest.registered_nodes["default:apple"].after_dig_node(picked, {name = "default:apple", param2 = 0})
+	local regrows = minetest.get_node(picked).name ~= "air"
+	check("wild fruit is rare: about one tree in ten keeps its apples, all or none; an apple set down stays; "
+		.. "a picked apple does not grow back",
+		bearing >= 10 and bearing <= 32 and partial == 0 and minetest.get_node(set_down).name == "default:apple"
+		and not regrows, ("%d of 200 trees bear, %d partly; picked leaves %s"):format(bearing, partial,
+			minetest.get_node(picked).name))
+	for i = 0, 199 do
+		local t = vector.offset(base, (i % 20) * 7, 0, math.floor(i / 20) * 7)
+		for _, p in ipairs(minetest.find_nodes_in_area(vector.offset(t, -1, -1, -1), vector.offset(t, 1, 3, 2),
+				{"default:tree", "default:apple", "default:leaves", "default:stone"})) do
+			minetest.remove_node(p)
+		end
+	end
+	minetest.remove_node(set_down)
+end
+
 local function generated(finish)
 	local minp, maxp = vector.new(-80, -16, -80), vector.new(79, 47, 79)
 	minetest.emerge_area(minp, maxp, function(_, _, remaining)
@@ -2605,6 +2786,7 @@ local function generated(finish)
 		shelter_in_world()
 		water_in_world()
 		felling_in_world()
+		food_in_world()
 		finish()
 	end)
 end

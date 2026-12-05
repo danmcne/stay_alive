@@ -21,6 +21,7 @@ local function sip(player, most)
 	local drunk = sa_body.drink(player, math.min(F.SIP, most or F.SIP))
 	if drunk > 0 then
 		minetest.sound_play("default_water_footstep", {to_player = player:get_player_name(), gain = 0.4}, true)
+		minetest.chat_send_player(player:get_player_name(), ("You drink %.2f L of water."):format(drunk))
 	else
 		minetest.chat_send_player(player:get_player_name(), "You cannot drink any more just now.")
 	end

@@ -261,7 +261,7 @@ sa_light.register_lamp("sa_start:lantern", {
 })
 
 minetest.register_craftitem("sa_start:trail_food", {
-	description = "Trail Food (500 kcal)",
+	description = "Trail Food",  -- its energy added by mods/sa_food
 	inventory_image = "sa_start_trail_food.png",
 })
 
@@ -333,8 +333,7 @@ local function formspec()
 		y = y + 2.1
 	end
 	fs[#fs + 1] = ("textarea[0.5,%.1f;11,1.6;;;%s]"):format(y, minetest.formspec_escape(
-		"Drink at water by hand, or fill a bottle there. Eating comes in a "
-		.. "later version; until then the food is carried but not eaten."))
+		"Drink at water by hand, or fill a bottle there. The use key eats food."))
 	return table.concat(fs)
 end
 

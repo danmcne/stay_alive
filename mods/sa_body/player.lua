@@ -48,6 +48,10 @@ local function load(player)
 		if type(e) ~= "table" or type(e.stamina) ~= "number" or type(e.reserve) ~= "number" then
 			e = E.fresh()
 		end
+		if type(e.fat) ~= "number" then  -- a life from before there was food: well fed
+			local f = E.fresh()
+			e.fat, e.gut, e.gut_kg = f.fat, f.gut, f.gut_kg
+		end
 		local f = data.fluids
 		if type(f) ~= "table" or type(f.deficit) ~= "number" or type(f.stomach) ~= "number" then
 			f = F.fresh()
@@ -514,13 +518,20 @@ local function hud_text(sit, env, out, b, e)
 		table.concat(parts, ", "), made,
 		out.shivering > 5 and (" (shivering %.0f)"):format(out.shivering) or "",
 		fire >= 5 and ("; fire +%.0f W"):format(fire) or "")
-	local effort = ("Stamina %.0f%%, reserve %.0f kcal"):format(100 * e.stamina / E.W0, e.reserve / 4184)
+	local effort = ("Stamina %.0f%%, reserve %.0f kcal, fat %.0f kcal"):format(100 * e.stamina / E.W0,
+		e.reserve / 4184, e.fat / 4184)
+	if e.gut > 0 then
+		effort = effort .. (" (%.0f kcal eaten, digesting)"):format(e.gut / 4184)
+	end
 	local tired = {}
 	if not E.can_jump(e) then
 		tired[#tired + 1] = "out of breath"
 	end
 	if E.tired(e) then
 		tired[#tired + 1] = "tired"
+	end
+	if e.fat <= 0 then
+		tired[#tired + 1] = "starving"
 	end
 	local fl = b.fluids
 	if fl and fl.deficit >= 0.05 then
@@ -549,6 +560,9 @@ local function apply_effects(player, out, e, lying, wading, deep, fluids)
 	elseif F.dead(fluids) and player:get_hp() > 0 then
 		minetest.chat_send_player(player:get_player_name(), "You lost consciousness from thirst.")
 		player:set_hp(0, {type = "set_hp", cause = "sa_body:thirst"})
+	elseif E.starved(e) and player:get_hp() > 0 then
+		minetest.chat_send_player(player:get_player_name(), "You lost consciousness from hunger.")
+		player:set_hp(0, {type = "set_hp", cause = "sa_body:hunger"})
 	end
 	return sinking
 end
@@ -619,6 +633,11 @@ function M.begin_life(player, clothing)
 	save(player, b)
 end
 
+-- The stomach's room, litres: water and food share it (sa_body.fluids, effort).
+local function room(b)
+	return F.STOMACH - b.fluids.stomach - b.effort.gut_kg
+end
+
 -- Drink `litres` of water, as much as the stomach has room for (sa_body.fluids.drink).
 -- Returns the litres drunk; 0 outside a life.
 function M.drink(player, litres)
@@ -626,7 +645,17 @@ function M.drink(player, litres)
 	if not (b and b.clothing and b.fluids) then
 		return 0
 	end
-	return F.drink(b.fluids, litres)
+	return F.drink(b.fluids, math.max(math.min(litres, room(b)), 0))
+end
+
+-- Eat `kcal` of food weighing `kg`, if the stomach has room for it (sa_body.effort.eat).
+-- Returns whether it was eaten; false outside a life.
+function M.eat(player, kcal, kg)
+	local b = bodies[player:get_player_name()]
+	if not (b and b.clothing and b.fluids) then
+		return false
+	end
+	return E.eat(b.effort, kcal, kg, room(b))
 end
 
 function M.in_life(player)

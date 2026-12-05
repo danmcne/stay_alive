@@ -189,21 +189,8 @@ local function substep(s, env, h)
   local v = math.max(env.v, 0.1)
   local met = env.met
 
-  -- Control signals, from the last solved skin temperatures.
-  local t_sk = (P.area_core * s.t_skin_core + P.area_limbs * s.t_skin_limbs) / A
-  local warm_sk = math.max(t_sk - T_SKIN_N, 0)
-  local colds = math.max(T_SKIN_N - t_sk, 0)
   local c_warm = math.max(s.t_core - T_CORE_N, 0)
   local c_cold = math.max(T_CORE_N - s.t_core, 0)
-  -- Gagge's regulated body temperature, with his neutral weighting.
-  local warm_b = math.max(0.1 * t_sk + 0.9 * s.t_core
-                          - (0.1 * T_SKIN_N + 0.9 * T_CORE_N), 0)
-
-  -- Skin blood flow (Gagge's law and his neutral flow, which belong together:
-  -- JOS-3's basal flows go with JOS-3's own set points, not Gagge's), L/h.
-  local bl = clamp((BLOOD_N + 120 * c_warm) / (1 + 0.5 * colds), BLOOD_MIN, BLOOD_MAX)
-  local fsk_core = bl * P.area_core
-  local fsk_limbs = bl * P.area_limbs
 
   -- Heat production: basal by segment (JOS-3), the rest of the activity
   -- distributed as JOS-3 distributes work, shivering as JOS-3 distributes it.
@@ -211,40 +198,85 @@ local function substep(s, env, h)
   local basal = P.bmr_core + P.bmr_limbs
   local work = math.max(m_act - basal, 0)
   local scale = math.min(m_act / basal, 1)
-  local shiver = 19.4 * colds * c_cold * A
-  shiver = math.min(shiver, S.shiver_max_met * MET * A * (env.shiver_cap or 1))
-  shiver = shiver * clamp((s.t_core - S.shiver_fade_lo)
-                          / (S.shiver_fade_hi - S.shiver_fade_lo), 0, 1)
-  -- Muscle heat in the core segment (work and shivering) is made outside the
-  -- deep core: a share beta_core flows out to the skin, the rest into the core
-  -- (derived from JOS-3's layer conductances, see params.lua).
-  local q_muscle = work * P.work_core + shiver * P.shiver_core
-  local m_core = P.bmr_core * scale + (1 - P.beta_core) * q_muscle
-  local m_limbs = P.bmr_limbs * scale + work * P.work_limbs + shiver * P.shiver_limbs
-  local m_total = P.bmr_core * scale + q_muscle + m_limbs
-
-  -- Blood flow to limb tissue rises 1 L/h per 1.163 W of extra muscle heat (JOS-3).
-  local k_cl = CB * P.flow_limbs + (work * P.work_limbs + shiver * P.shiver_limbs)
-
-  -- Sweat demand (Gagge), W per m2 of skin.
-  local m_rsw = math.min(170 * warm_b * math.exp(warm_sk / 10.7), 500)
 
   -- What both skins share.
   local vp = env.rh * M.p_sat_torr(env.tdb) / 100
   local h_c = math.max(3.0, 8.600001 * v ^ 0.53)
   if met > 0.85 then h_c = math.max(h_c, 5.66 * (met - 0.85) ^ 0.39) end
   local c = { wet = wet, vp = vp, lr = 2.2, h_c = h_c, v = v,
-              e_rsw = LATENT * m_rsw, rad_frac = 0.73 }
+              e_rsw = 0, rad_frac = 0.73 }
 
   local gc, gl = segment_env(env, "core"), segment_env(env, "limbs")
   local lo = math.min(env.tdb, env.tr, env.t_water or 99, env.t_ground or 99) - 20
   local hi = math.max(s.t_core, s.t_limbs) + 1
   local tc, tl = s.t_core, s.t_limbs
-  local t_skc, parts_c = solve_skin(gc, env, c,
-      function(t) return (P.k_core + CB * fsk_core) * (tc - t) + P.beta_core * q_muscle end,
-      lo, hi + 10)
-  local t_skl, parts_l = solve_skin(gl, env, c,
-      function(t) return P.k_limbs * (tl - t) + CB * fsk_limbs * (tc - t) end, lo, hi)
+
+  -- The control laws acting on a mean skin temperature t_sk, and the skins they
+  -- lead to.
+  local function solve(t_sk)
+    local r = {}
+    local warm_sk = math.max(t_sk - T_SKIN_N, 0)
+    local colds = math.max(T_SKIN_N - t_sk, 0)
+    -- Gagge's regulated body temperature, with his neutral weighting.
+    local warm_b = math.max(0.1 * t_sk + 0.9 * tc
+                            - (0.1 * T_SKIN_N + 0.9 * T_CORE_N), 0)
+    -- Skin blood flow (Gagge's law and his neutral flow, which belong together:
+    -- JOS-3's basal flows go with JOS-3's own set points, not Gagge's), L/h.
+    local bl = clamp((BLOOD_N + 120 * c_warm) / (1 + 0.5 * colds), BLOOD_MIN, BLOOD_MAX)
+    r.fsk_core, r.fsk_limbs = bl * P.area_core, bl * P.area_limbs
+    local shiver = 19.4 * colds * c_cold * A
+    shiver = math.min(shiver, S.shiver_max_met * MET * A * (env.shiver_cap or 1))
+    r.shiver = shiver * clamp((tc - S.shiver_fade_lo)
+                              / (S.shiver_fade_hi - S.shiver_fade_lo), 0, 1)
+    -- Muscle heat in the core segment (work and shivering) is made outside the
+    -- deep core: a share beta_core flows out to the skin, the rest into the core
+    -- (derived from JOS-3's layer conductances, see params.lua).
+    r.q_muscle = work * P.work_core + r.shiver * P.shiver_core
+    -- Sweat demand (Gagge), W per m2 of skin.
+    c.e_rsw = LATENT * math.min(170 * warm_b * math.exp(warm_sk / 10.7), 500)
+    local k_c, q_m = P.k_core + CB * r.fsk_core, P.beta_core * r.q_muscle
+    r.t_skc, r.parts_c = solve_skin(gc, env, c,
+        function(t) return k_c * (tc - t) + q_m end, lo, hi + 10)
+    local f_l = r.fsk_limbs
+    r.t_skl, r.parts_l = solve_skin(gl, env, c,
+        function(t) return P.k_limbs * (tl - t) + CB * f_l * (tc - t) end, lo, hi)
+    r.t_sk = (P.area_core * r.t_skc + P.area_limbs * r.t_skl) / A
+    return r
+  end
+  -- The skins store no heat, so the controls and the skins must agree: find the
+  -- mean skin temperature that the control laws, acting on it, lead to. (Taking
+  -- the controls from the last step's skins, as until 2026-12-04, made shivering
+  -- flip between two values from step to step wherever the loop's gain exceeds
+  -- one.) Sensed colder, the body shivers and the skin warms, so the skin it
+  -- leads to falls as the sensed one rises, and the root is bracketed: found by
+  -- regula falsi in its Illinois form, to a thousandth of a degree.
+  local a, b = lo, hi + 10
+  local fa, fb = solve(a).t_sk - a, solve(b).t_sk - b
+  local side = 0
+  local r
+  for _ = 1, 60 do
+    local x = (a * fb - b * fa) / (fb - fa)
+    r = solve(x)
+    local fx = r.t_sk - x
+    if math.abs(fx) < 1e-3 or b - a < 1e-3 then break end
+    if (fx > 0) == (fa > 0) then
+      a, fa = x, fx
+      if side == -1 then fb = fb / 2 end
+      side = -1
+    else
+      b, fb = x, fx
+      if side == 1 then fa = fa / 2 end
+      side = 1
+    end
+  end
+  local shiver, q_muscle, fsk_core, fsk_limbs = r.shiver, r.q_muscle, r.fsk_core, r.fsk_limbs
+  local t_skc, parts_c, t_skl, parts_l = r.t_skc, r.parts_c, r.t_skl, r.parts_l
+  local m_core = P.bmr_core * scale + (1 - P.beta_core) * q_muscle
+  local m_limbs = P.bmr_limbs * scale + work * P.work_limbs + shiver * P.shiver_limbs
+  local m_total = P.bmr_core * scale + q_muscle + m_limbs
+
+  -- Blood flow to limb tissue rises 1 L/h per 1.163 W of extra muscle heat (JOS-3).
+  local k_cl = CB * P.flow_limbs + (work * P.work_limbs + shiver * P.shiver_limbs)
 
   -- Breath (Gagge's formulas, on all heat production), from the core.
   local q_res = 0.0023 * (m_total / A) * (44.0 - vp) * A

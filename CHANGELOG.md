@@ -7,6 +7,9 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- Rest refills the reserve from the body's fat, not from nothing; work with an empty
+  reserve draws on fat.
+
 - Felling takes half as long again: a steel axe about a second a trunk (Minetest
   Game's 0.7 s times 1.5), a stone axe still a third of its speed (its times now
   follow the steel axe's).
@@ -86,6 +89,18 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Food and fat: the body has some 10,000 kcal of fat, burnt for metabolism up to
+  resting and refilling the reserve; fasting at rest, fat and reserve last 5.4 game
+  days, and with both gone you die of hunger. The use key eats apples, blueberries,
+  brown mushrooms and the kit's trail food, with their real energy (USDA); food shares
+  the stomach's litre with water and passes on at 2.5 kcal a minute, into the reserve
+  first and then fat. The display shows fat and what is digesting. Eating no longer
+  heals.
+- Wild fruit is rare: one tree in ten keeps its apples as the map is made (and in
+  older worlds as each part is next loaded); picked apples no longer grow back.
+- Flint and steel, the lighter and the drills light dry grass and dry shrubs where
+  they grow; tinder alone burns out in some ten seconds unless fed.
+- A message says how much you drank.
 - Things fall when what holds them up is dug away: earth (soil, sand, clay, snow,
   and their slopes), sawn wood, logs not part of a standing tree, and a burning
   fire, which burns on where it lands; a fire put out in the air drops. Rock, frozen
@@ -314,6 +329,11 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- Shivering, skin blood flow and sweating flipped between two values from one real
+  second to the next in moderate cold (shivering between about 50 and 420 W): they
+  were taken from the last step's skin temperature, and the skins hold no heat. Now
+  controls and skins are solved together. On average the flip had cost up to half a
+  degree of core temperature and a third more of the reserve.
 - Climbing speed on anything climbable was slowed twice by cold limbs and tiredness: the
   engine multiplies `speed_climb` by `speed`, and both were set.
 - The field guide still said that what you carry is as wet as your clothes; carried

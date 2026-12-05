@@ -1,6 +1,6 @@
 -- Stay Alive: fire. A fire is built, not struck into the world (ROADMAP, Phase 3):
--- tinder and kindling are laid as a fire stack, a spark lights only that, and the
--- fire burns the fuel it is fed. "You need three types of materials to build a
+-- tinder and kindling are laid as a fire stack, a spark lights only tinder (the
+-- stack, or dry grass where it grows), and the fire burns the fuel it is fed. "You need three types of materials to build a
 -- fire--tinder, kindling, and fuel. Tinder is dry material that ignites with little
 -- heat--a spark starts a fire" (FM 21-76, 1992, p. 66).
 --
@@ -522,8 +522,9 @@ local function practised(strokes, tries)
 	return strokes / (1 + tries / PRACTICE)
 end
 
--- Each use (punch) of a fire-lighter at a fire stack or a fire put out is one
--- try: a spark (or flame) that catches with chance `chance`, or friction over
+-- Each use (punch) of a fire-lighter at a fire stack, a fire put out, or tinder
+-- where it lies (dry grass, a dry shrub: the user, 2026-12-04; a fire of tinder
+-- alone, 0.05 kg, burns out in some ten real seconds unless fed) is one try: a spark (or flame) that catches with chance `chance`, or friction over
 -- `strokes` tries. A try costs `effort` J of hard work (stamina and reserve, through
 -- sa_body.exert) and wears the tool out after `uses` tries. Without the stamina
 -- for it there is no try, and no wear; nor when `fails(user)`, if given, says why
@@ -537,7 +538,8 @@ local function lighter(name, def)
 				return
 			end
 			local pos = pointed_thing.under
-			if not LIGHTS[minetest.get_node(pos).name] then
+			local node = minetest.get_node(pos)
+			if not (LIGHTS[node.name] or minetest.get_item_group(node.name, "tinder") > 0) then
 				return
 			end
 			if soaked(pos) then
@@ -564,7 +566,7 @@ local function lighter(name, def)
 				meta:set_int(key, meta:get_int(key) + 1)
 			end
 			if def.chance and math.random() < def.chance or strokes and friction(pos, strokes) then
-				light(pos)
+				ignite(pos, node)
 			end
 			if def.uses then
 				itemstack:add_wear(math.ceil(65535 / def.uses))

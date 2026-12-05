@@ -96,6 +96,20 @@ in Gagge's model (`tools/test_body.py` reports them); in the model alone shiveri
 never tires (in the game the reserve of 2b tires it); there is no hands node, so no
 numb-hands end point.
 
+Controls and skins solved together (2026-12-04). The skins store no heat and are
+solved each step, but skin blood flow, sweating and shivering were taken from the
+last step's skin temperature. Where that loop's gain exceeds one, the two settled
+into a swing from step to step: in moderate cold, shivering flipped between about 50
+and 420 W every real second (the user saw the heat flows swing between two values).
+It was not harmless on average: standing still on a clear grassland night, partly
+prepared, the core ended 0.5 C colder and shivering cost 30% more of the reserve,
+and a shivering under 20 W on every other step let the reserve refill. Now the mean
+skin temperature that the controls, acting on it, lead to is found each step (regula
+falsi), and shivering holds steady. The validation figures above are unchanged; the
+comparison with Gagge moves by 0.01 C at most; lying on the ground the loop is damped,
+so the user's night on a mat hardly changes. A step costs about six times as much
+(under a millisecond).
+
 **1c. Balance sheet.** From the model: how long a person lasts doing nothing, by
 season, weather and starting condition. These are the first balance targets. A
 first table is in `tools/validate_body.py` (part E): standing still at 5 °C, soaked,
@@ -222,8 +236,8 @@ did: once it ran down, you could not rest a little and walk on.
   target). Climbing and descending are counted by height, once, as events: uphill
   at 25% efficiency and downhill at -120% (Margaria 1968), so a block down costs a
   fifth of a block up; descent steeper than 45 degrees is falling and costs nothing.
-- *Fat (and muscle)*: the food stock, on the food clock (about a game week), with food
-  (Phase 4). The reserve's refill will then draw on it.
+- *Fat*: the food stock (built 2026-12-05, Phase 4, "Food"). Metabolism up to resting
+  draws on it, and the reserve refills from it.
 Health (hit points) stays for injury (Phase 5).
 
 Three departures from the plan, for reasons:
@@ -298,6 +312,18 @@ unless you start in the middle of the taiga; even there it can be done, now that
 shoelaces serve as cord (there is no grass for cord to lash an axe head). Easier
 than the gate asks of the unprepared, though the gate's night is a wet one, and most
 first nights are dry. See Open questions, "An easy first night".
+Played again (the user, 2026-12-04, after the night sky): unprepared in grassland,
+on a grass mat, no fire, air 5-8 C under a clear sky: survived with mild hypothermia
+(core 35.2 C), shivering all night, the reserve gone by morning. The user: "I think
+that level of survival is fine." It fits the manuals: "a naked man exposed to still
+air at or about 0 degrees C (32 degrees F) can maintain a heat balance if he shivers
+as hard as he can. However, he can't shiver forever" (The Official U.S. Army Survival
+Handbook, Larsen ed., 2017, ch. 15); the model alone, naked at 0 C in still air,
+settles at a core of 34.3 C shivering near its limit, and fails in a 0.5 m/s breeze.
+From a full reserve the model keeps some 890 kcal of it through the user's night;
+the user began it tired, and tiredness caps shivering ("Shivering ... also causes
+fatigue that, in turn, leads to a drop in body temperature", same chapter). Without
+the mat the limbs reach 27.9 C, failing, by 07:00.
 
 The night sky (built 2026-12-03, the user: "if you can do it"; most nights clear,
 though perhaps more rain than in life). Cloud cover from Minetest Game's cloud
@@ -506,6 +532,13 @@ point source, blocked by solid nodes, and the irradiance raises the body's mean
 radiant temperature (projected area factor 0.3, Fanger 1970). The display shows "fire
 +N W". A log splits into eight sticks with an axe or sheath knife and a baton (stick,
 kept); a pocket knife cannot (Canterbury, ch. 2).
+
+Tinder where it grows (the user, 2026-12-04: "we should be able to use dry grass as
+tinder ... perhaps even for a very short lived fire that we have to keep feeding").
+Flint and steel, the lighter and the drills light dry grass and dry shrubs where
+they grow, as they light a fire stack; tinder alone is 0.05 kg of fuel and burns out
+in some ten real seconds, and a stick fed to it (0.2 kg, dead wood) keeps it going.
+Since tinder catches at any touch, the grass around goes up too.
 
 One node from the fire, the body takes in about 170 W, about what hard shivering
 makes. In the taiga (-6 C at night), unprepared, standing: core 34.4 C at 10:00 with
@@ -835,6 +868,44 @@ comes in from neighbours. Played (the user, 2026-12-04): streams found, but few
 ponds seen; how water works to be revisited later. Until then the rate is very low
 (0.05 tries a chunk, about one spring in a square 500 m a side); the checks run at
 the test rate.
+Drinking says how much you drank (the user, 2026-12-04: "There should be a
+notification when we drink").
+
+Food (built 2026-12-05, at the user's "go on with the other next steps"). Until
+then the reserve refilled from nothing, so energy was free. Now there is a third
+stock, fat (`mods/sa_body/effort.lua`), and a stomach for food:
+- Metabolism up to resting (1 met) draws on fat; above it, and climbing, on the
+  reserve; the reserve refills from fat. Either store makes up what the other lacks
+  (an empty reserve leaves you tired, working on fat; gone fat leaves you living on
+  the reserve, and starving); with both gone you die of hunger. Energy is conserved
+  throughout (checked).
+- Fasting from full at rest, both are gone in 5.4 game days: the time plan's three
+  weeks on its scale through air and water ("Time"; the table's "about 1 game week"
+  is the earlier target). "Although you can live several weeks without food"; "The
+  average person needs 2,000 calories per day to function at a minimum level" (The
+  Official U.S. Army Survival Handbook, Larsen ed., 2017, ch. 4); the model's resting
+  day is some 2,250 kcal. So fat is some 10,100 kcal, an eighth of what a man of the
+  model's 74 kg carries at 15% body fat, while food and work keep real values, so a
+  game day's food is a day's food (game choice: the compression is in the stock, not
+  in the rates; a food clock of 3.9 on a real store would have asked for four days'
+  food in a game day).
+- Eating (the user asked whether food fills the reserve or the fat): food waits in
+  the stomach, sharing its litre with water, and passes on at 2.5 kcal a minute
+  ("gastric emptying of liquid nutrient is regulated at approximately 2-3 kcal/min",
+  a review known from search summaries, not read; the range given is 1-4), topping
+  up the reserve first and then fat, as the body restores glycogen before it stores
+  the surplus.
+- Foods (`mods/sa_food`, the use key eats one): energy per 100 g from the USDA's
+  tables (FoodData Central, SR Legacy, by way of sites that copy them): an apple
+  (182 g, 95 kcal), a handful of blueberries (100 g, 57), a few brown mushrooms
+  (50 g, 11), the kit's trail food (500 kcal, 108 g). Bread (a 400 g loaf, 265 kcal
+  per 100 g from memory) cannot be had for now. Minetest Game's eating healed; here
+  food feeds and nothing heals. The red mushroom keeps Minetest Game's harm and gives
+  nothing, until illness (Phase 5).
+- The display shows fat in kcal beside the reserve, what is digesting, and
+  "starving" once fat is gone. Lives begun before food start with full fat.
+Not yet: hunger as a felt sign before starvation (Phase 7's symptoms), cooking,
+spoilage, and foods worth finding (below).
 
 Water sources that differ in risk (flowing, stagnant, rain) and ways to make it safe
 (boiling, in a pot or with hot stones in a bark or hide container, if the manuals
@@ -858,6 +929,16 @@ deciduous forest is an apple tree (`default:apple_tree`; its trunk is "Apple Tre
 and each carries apples; a domestic apple does not belong in the wild. Planned: most
 broadleaf trees without fruit; wild fruit and nuts (crab apple, wild cherry, hazel,
 berries, as the manuals list them) rare, and later seasonal.
+Built in part (2026-12-05, `mods/sa_food`): as the map is made, one tree in ten keeps
+its apples (game choice), the rest have leaves there, a tree all or none (decided by
+its trunk's place, so alike from either map chunk it reaches into); parts of worlds
+made before are thinned once, when next loaded. Picked apples no longer grow back
+(Minetest Game regrew one in 5 to 25 real minutes, a few game hours). Measured on the
+user's Carpathian seed (723), a 160 m square of deciduous forest: 36 apples left,
+some 3,400 kcal, a day and a half at rest (before, about ten times as many, growing
+back within the day); 37 brown mushrooms (some 400 kcal) and 36 red; no blueberries.
+So fruit is now a small help, not a diet. Still to come: the trunk's name ("Apple
+Tree"), other wild fruit and nuts, and seasons.
 
 Species (the user, 2026-12-03): animals, plants, fungi, even rocks and minerals, of
 the kinds the survival manuals name as useful and as dangerous, each to be found in
@@ -1082,8 +1163,10 @@ details stay on, for testing.
 - **An easy first night** (2026-12-03). The user found the first night easy even
   unprepared, outside the taiga (Phase 2, gate). The night sky is now built (Phase
   2, "The night sky"): nights in the open are colder, most clear; but without the
-  old stand-in a lean-to alone is worth less than it was. To be played; the
-  closed-space model is what would make a closed shelter warm.
+  old stand-in a lean-to alone is worth less than it was. Played (2026-12-04):
+  unprepared on a mat in grassland, mild hypothermia and an empty reserve by
+  morning, "that level of survival is fine" (Phase 2, gate). The closed-space model
+  is still what would make a closed shelter warm.
 - **Animal models.** Exile's creatures are invented; bodies for real species must come
   from compatibly licensed mods, checked file by file.
 - **Hands and feet.** Frostbite needs local skin temperatures. pythermalcomfort's
