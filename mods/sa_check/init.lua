@@ -2716,6 +2716,59 @@ local function food_in_world()
 		end
 	end
 	minetest.remove_node(set_down)
+
+	do  -- Grubs and worms (mods/sa_food): digging a rotting log (lying, not just
+		-- felled, not set down) finds grubs, the earth under one worms and grubs, by
+		-- chance, in warm enough ground only; a green log gives none. Mushrooms are not
+		-- eaten.
+		local inv = minetest.create_detached_inventory("sa_check_food", {})
+		inv:set_size("main", 8)
+		local digger = {is_player = function() return true end, get_player_name = function() return "sa_check" end,
+			get_inventory = function() return inv end}
+		local log, earth = vector.offset(base, -3, 0, -3), vector.offset(base, -3, -1, -3)
+		local tree = minetest.registered_nodes["default:tree"]
+		local random, warm = math.random, sa_food.WARM
+		math.random = function() return 0 end  -- every chance comes up
+		local function dig_log(fields)
+			inv:set_list("main", {})
+			tree.after_dig_node(log, {name = "default:tree", param2 = 4}, {fields = fields}, digger)
+			return inv:contains_item("main", "sa_food:grubs")
+		end
+		sa_food.WARM = -100
+		local rotten, green, placed = dig_log({}), dig_log({green = "1"}), dig_log({cut = "1"})
+		minetest.set_node(earth, {name = "default:dirt"})
+		minetest.set_node(log, {name = "default:tree", param2 = 4})
+		inv:set_list("main", {})
+		minetest.registered_nodes["default:dirt"].after_dig_node(earth, {name = "default:dirt"}, {fields = {}}, digger)
+		local under = inv:contains_item("main", "sa_food:worms") and inv:contains_item("main", "sa_food:grubs")
+		-- The log taken first: the earth it lay on keeps its worms.
+		minetest.set_node(earth, {name = "default:dirt"})
+		minetest.set_node(log, {name = "default:tree", param2 = 4})
+		minetest.remove_node(log)
+		tree.after_dig_node(log, {name = "default:tree", param2 = 4}, {fields = {}}, digger)
+		inv:set_list("main", {})
+		minetest.registered_nodes["default:dirt"].after_dig_node(earth, {name = "default:dirt"},
+			minetest.get_meta(earth):to_table(), digger)
+		local lay = inv:contains_item("main", "sa_food:worms")
+		sa_food.WARM = 100
+		local cold = dig_log({})
+		sa_food.WARM, math.random = warm, random
+		minetest.remove_node(log)
+		minetest.remove_node(earth)
+		local eat, eaten = sa_body.eat, false
+		sa_body.eat = function() eaten = true return true end
+		minetest.registered_items["flowers:mushroom_brown"].on_use(ItemStack("flowers:mushroom_brown"), digger)
+		minetest.registered_items["flowers:mushroom_red"].on_use(ItemStack("flowers:mushroom_red"), digger)
+		local mushroom_eaten = eaten
+		minetest.registered_items["sa_food:grubs"].on_use(ItemStack("sa_food:grubs"), digger)
+		sa_body.eat = eat
+		check("a rotting log hides grubs, the earth under it worms, also once the log is taken; not a green or placed log, not in cold "
+			.. "ground; grubs are eaten, mushrooms not",
+			rotten and not green and not placed and under and lay and not cold and eaten and not mushroom_eaten,
+			("rotting %s, green %s, placed %s, under %s, where it lay %s, cold %s, grubs eaten %s, mushroom eaten %s"
+				):format(tostring(rotten), tostring(green), tostring(placed), tostring(under), tostring(lay),
+				tostring(cold), tostring(eaten), tostring(mushroom_eaten)))
+	end
 end
 
 local function generated(finish)

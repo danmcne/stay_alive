@@ -900,12 +900,69 @@ stock, fat (`mods/sa_body/effort.lua`), and a stomach for food:
   (182 g, 95 kcal), a handful of blueberries (100 g, 57), a few brown mushrooms
   (50 g, 11), the kit's trail food (500 kcal, 108 g). Bread (a 400 g loaf, 265 kcal
   per 100 g from memory) cannot be had for now. Minetest Game's eating healed; here
-  food feeds and nothing heals. The red mushroom keeps Minetest Game's harm and gives
-  nothing, until illness (Phase 5).
+  food feeds and nothing heals. Mushrooms (2026-12-05) are not eaten at all (the
+  user: "we shouldn't encourage eating any kind of mushrooms -- they are difficult
+  to identify"); the use key says so.
 - The display shows fat in kcal beside the reserve, what is digesting, and
   "starving" once fat is gone. Lives begun before food start with full fat.
 Not yet: hunger as a felt sign before starvation (Phase 7's symptoms), cooking,
 spoilage, and foods worth finding (below).
+
+Grubs and worms (built 2026-12-05; the user: "simply collecting dead logs, or digging
+the earth under them (assuming the right temperature) should simply give one some
+bugs and/or worms with some probability"). A rotting log is a trunk lying on its
+side, neither just felled (green) nor cut and set down. Digging one finds grubs one
+time in two; digging the earth under one, worms one time in two and grubs one in
+four (game choices); only where the ground, at the place's mean air temperature, is
+5 C or warmer. The earth a rotting log lay on keeps them once the log is taken (the
+user, 2026-12-05, took a log, dug where it had lain and found nothing: the first
+build looked only under a log still there; a rotting log dug now marks the earth
+under it). A handful is 20 g: grubs about 37 kcal (beetle larvae, 490 kcal per
+100 g dry, a review known from a search summary, at some 62% water, from memory),
+worms about 13 (no figure found; 65 kcal per 100 g, an estimate). "Rotting logs lying
+on the ground are excellent places to look for a variety of insects including ants,
+termites, beetles, and grubs"; "You can eat most soft-shelled insects raw"; worms,
+purged in clean water for about fifteen minutes, "you can eat them raw" (Army
+Survival Handbook, ch. 8). Eaten raw for now; purging, and illness from skipping it,
+with Phase 5.
+
+The plan for food (the user, 2026-12-05, after the food stock: "More or less on
+track"):
+- *Wild plants and animals* are the focus.
+- *Nut trees and roots*: oaks, or other nut trees, "at some point"; wild roots. To
+  come from the manuals' temperate plant foods (FM 21-76 appendix B and the others),
+  in the biomes they belong to, with the preparation they need (acorns, for one, are
+  leached of tannin before eating, in the manuals). The user (2026-12-05): acorns,
+  needing washing or even lye, may not be very useful; to be decided.
+- *Mushrooms* (the user, 2026-12-05, a thought: "Maybe we should allow eating
+  mushrooms, with the red ones always causing illness (even death), and the brown
+  ones having some probability?"). Not eaten for now. The manuals: "avoid--All
+  mushrooms. Mushroom identification is very difficult and must be precise ... Some
+  mushrooms cause death very quickly. Some mushrooms have no known antidote. Two
+  general types of mushroom poisoning are gastrointestinal and central nervous
+  system" (Army Survival Handbook, ch. 10). Eating them belongs with illness (Phase
+  5): a poisoning has an onset hours after the meal and a course, and Phase 5's gate
+  asks that every illness be traced to what the player did. Then: the red always
+  poisons (it looks like fly agaric, which acts on the nervous system and seldom
+  kills; a deadly one would be a death cap, which looks harmless, and is the real
+  danger), the brown with some chance; the guide warns as the manuals do.
+- *No regrowth at a noticeable rate*: "we don't want the game to regenerate apples
+  and nuts at any noticeable rate (we have no expectation of a person playing for
+  in-game years)". Apples no longer regrow (built); nuts, when they come, will not.
+- *Cooking*: "a way to cook and boil water, at least in the metal bottle. Some things
+  can be roasted and we may allow making a soup in the metal bottle." Boiling makes
+  water safe once untreated water carries illness (Phase 5); roasting by a fire;
+  soup in the steel bottle (the plastic one would melt).
+- *Animals*: "fairly few, not very numerous like they can be in minetest mods",
+  smaller animals first; "shy, skitish, flighty and fast, in general, though perhaps
+  not all of them". Rabbits, birds and fish matter most. The way (my proposal, the
+  user's "more or less on track"): Exile's ecology on `mobkit` (placed once as the
+  map is made, then breeding, ageing and spending energy, so that a species hunted
+  out stays gone), with real species and models checked file by file for licence
+  (Open questions, "Animal models"). Order: grubs and worms (built), then fish, then
+  rabbits and birds.
+- *Snares and nets*: "not only snares, but nets ... these may take quite a while to
+  make though": a net from much cord, its making long (a time cost, as grinding is).
 
 Water sources that differ in risk (flowing, stagnant, rain) and ways to make it safe
 (boiling, in a pot or with hot stones in a bark or hide container, if the manuals
@@ -978,7 +1035,10 @@ open to cold, and to cuts and the infections that follow.
 
 Being hurt must show plainly, and keep showing while it lasts, without the detailed
 HUD (the user, 2026-12-01: hearts are useful for that, though the user does not like
-them).
+them). The user (2026-12-05): "I'm kinda okay with the hearts as a simple way to
+communicate with the player, but eventually we'll want the character sheet with
+more detail of health effects/signs/symptoms": hearts stay as the plain sign; a
+character sheet (with the clothing tab, Phase 2) gives the signs and symptoms.
 
 *Gate:* every illness a player suffers can be traced to something they did.
 

@@ -96,6 +96,9 @@ All notable changes to this project are recorded here. The format follows
   the stomach's litre with water and passes on at 2.5 kcal a minute, into the reserve
   first and then fat. The display shows fat and what is digesting. Eating no longer
   heals.
+- Grubs and worms: digging a rotting log, or the earth under one (or where one lay),
+  finds them now and then where the ground is not cold; eaten raw.
+- Mushrooms are not eaten (they are hard to tell apart).
 - Wild fruit is rare: one tree in ten keeps its apples as the map is made (and in
   older worlds as each part is next loaded); picked apples no longer grow back.
 - Flint and steel, the lighter and the drills light dry grass and dry shrubs where

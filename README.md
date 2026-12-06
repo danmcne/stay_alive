@@ -220,8 +220,9 @@ In the game:
   above it on the reserve, which rest refills from fat. Fasting at rest, fat and reserve
   last 5.4 game days; with both gone you die of hunger. The use key eats: food shares
   the stomach's litre with water and passes on at 2.5 kcal a minute, filling the reserve
-  first, then fat. Apples (95 kcal), blueberries (57 a handful), brown mushrooms (11) and
-  the kit's trail food (500) carry their real energy; the red mushroom harms. The display
+  first, then fat. Apples (95 kcal), blueberries (57 a handful) and the kit's trail food
+  (500) carry their real energy. Digging a rotting log, or the earth under one, finds grubs
+  and worms now and then where the ground is not cold. Mushrooms are not eaten. The display
   shows fat and what is digesting. Wild fruit is rare: one tree in ten bears apples, and
   picked fruit does not grow back. Not yet: hunger as a sign, cooking, other wild foods.
 - Light (`mods/sa_light`): a phone or a lantern lights the square at your head while

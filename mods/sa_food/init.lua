@@ -4,11 +4,11 @@
 -- water (a litre), and as it passes on its energy tops up the reserve and then fat
 -- (sa_body.effort). Each food has its energy and its mass. Energy from the USDA's
 -- food tables (FoodData Central, SR Legacy, by way of sites that copy them) per
--- 100 g: raw apple with skin 52 kcal, raw blueberries 57, raw white mushrooms 22,
--- trail mix 462. Portions are game choices unless said. Minetest Game's eating
--- (minetest.item_eat) heals; here food feeds and nothing heals. The red mushroom
--- (fly agaric) keeps Minetest Game's harm and gives nothing: poisoning as an
--- illness waits for Phase 5.
+-- 100 g: raw apple with skin 52 kcal, raw blueberries 57, trail mix 462. Portions
+-- are game choices unless said. Minetest Game's eating (minetest.item_eat) heals;
+-- here food feeds and nothing heals. Mushrooms are not eaten (the user, 2026-12-05:
+-- "we shouldn't encourage eating any kind of mushrooms -- they are difficult to
+-- identify").
 
 sa_food = {}
 
@@ -17,8 +17,16 @@ local FOODS = {
 	["default:apple"] = {kg = 0.182, per_100g = 52, what = "an apple"},
 	-- A handful (game choice).
 	["default:blueberries"] = {kg = 0.1, per_100g = 57, what = "a handful of blueberries"},
-	-- A few small mushrooms (game choice).
-	["flowers:mushroom_brown"] = {kg = 0.05, per_100g = 22, what = "the mushrooms"},
+	-- Grubs and worms, a handful (20 g, game choice) from a rotting log or the earth
+	-- under it (below). Beetle larvae: 490 kcal per 100 g of dry matter (a review of
+	-- edible insects' composition, Coleoptera, known from a search summary), at some
+	-- 62% water (from memory), about 185 kcal fresh. Earthworms: no figure found;
+	-- about 65 kcal per 100 g fresh, an estimate (game choice). "You can eat most
+	-- soft-shelled insects raw"; worms, after purging in clean water, "you can eat
+	-- them raw" (The Official U.S. Army Survival Handbook, Larsen ed., 2017, ch. 8;
+	-- purging, and illness from not doing it, wait for Phase 5).
+	["sa_food:grubs"] = {kg = 0.02, per_100g = 185, what = "a handful of grubs"},
+	["sa_food:worms"] = {kg = 0.02, per_100g = 65, what = "a handful of worms"},
 	-- A packet of the kit's food, 500 kcal of trail mix.
 	["sa_start:trail_food"] = {kg = 0.5 / 4.62, per_100g = 462, what = "a packet of trail food"},
 	-- A loaf (game choice; white bread, about 265 kcal per 100 g, from memory, not
@@ -26,6 +34,15 @@ local FOODS = {
 	["farming:bread"] = {kg = 0.4, per_100g = 265, what = "the bread"},
 }
 sa_food.FOODS = FOODS
+
+minetest.register_craftitem("sa_food:grubs", {
+	description = "Grubs",
+	inventory_image = "sa_food_grubs.png",
+})
+minetest.register_craftitem("sa_food:worms", {
+	description = "Worms",
+	inventory_image = "sa_food_worms.png",
+})
 
 function sa_food.kcal(name)
 	local f = FOODS[name]
@@ -124,3 +141,95 @@ minetest.override_item("default:apple_mark", {  -- markers left in worlds made b
 		minetest.remove_node(pos)
 	end,
 })
+
+-- Mushrooms are not eaten (above): the use key leaves them be.
+for _, name in ipairs({"flowers:mushroom_brown", "flowers:mushroom_red"}) do
+	minetest.override_item(name, {
+		on_use = function(_, user)
+			if user and user:is_player() then
+				minetest.chat_send_player(user:get_player_name(),
+					"Mushrooms are hard to tell apart, and some kill. You do not eat it.")
+			end
+		end,
+	})
+end
+
+-- Grubs and worms (the user, 2026-12-05: "simply collecting dead logs, or digging
+-- the earth under them (assuming the right temperature) should simply give one some
+-- bugs and/or worms with some probability"). "Rotting logs lying on the ground are
+-- excellent places to look for a variety of insects including ants, termites,
+-- beetles, and grubs"; worms: "Dig for them in damp humus soil" (Army Survival
+-- Handbook, ch. 8). A rotting log is a trunk lying on its side, neither just felled
+-- (green) nor cut and set down by a player (mods/sa_fire, mods/sa_world). Digging one
+-- finds grubs one time in two; digging the earth under one, or the earth one lay on
+-- (marked when the log is taken: the user, 2026-12-05, lifted a log and dug where it
+-- had been), finds worms one time in two and grubs one time in four (game choices). Only where the ground is at 5 C or
+-- more, the place's mean air temperature (game choice: in cold ground they are deep
+-- or still).
+sa_food.FIND = {log = {["sa_food:grubs"] = 1 / 2}, earth = {["sa_food:worms"] = 1 / 2, ["sa_food:grubs"] = 1 / 4}}
+sa_food.WARM = 5
+
+local function rotting(node, fields)
+	return minetest.get_item_group(node.name, "tree") > 0 and node.param2 >= 4
+		and (fields.green or "") ~= "1" and (fields.cut or "") ~= "1"
+end
+
+local function warm_ground(pos)
+	local W = sa_body.situation
+	return W.mean_air(minetest.get_heat(pos) or 50, pos.y) >= sa_food.WARM
+end
+
+local function find(pos, digger, where)
+	if not (digger and digger:is_player()) or not warm_ground(pos) then
+		return
+	end
+	for item, chance in pairs(sa_food.FIND[where]) do
+		if math.random() < chance then
+			local left = digger:get_inventory():add_item("main", item)
+			if not left:is_empty() then
+				minetest.add_item(pos, left)
+			end
+			minetest.chat_send_player(digger:get_player_name(),
+				("You find %s."):format(item == "sa_food:grubs" and "grubs" or "worms"))
+		end
+	end
+end
+sa_food.find = find
+
+-- The log itself, whose marks are gone once it is dug, and the earth under one,
+-- before what it held up falls: both in after_dig_node, which runs before the
+-- engine's falling check (wrapping mods/sa_world's felling, set up before this mod's).
+local function after_dig(name, where, test)
+	local after = minetest.registered_nodes[name].after_dig_node
+	minetest.override_item(name, {after_dig_node = function(pos, oldnode, oldmetadata, digger)
+		if test(pos, oldnode, oldmetadata) then
+			find(pos, digger, where)
+		end
+		if after then
+			return after(pos, oldnode, oldmetadata, digger)
+		end
+	end})
+end
+
+minetest.register_on_mods_loaded(function()
+	for name, def in pairs(minetest.registered_nodes) do
+		if (def.groups.tree or 0) > 0 then
+			after_dig(name, "log", function(pos, oldnode, oldmetadata)
+				if not rotting(oldnode, oldmetadata and oldmetadata.fields or {}) then
+					return false
+				end
+				local below = vector.offset(pos, 0, -1, 0)
+				if minetest.get_item_group(minetest.get_node(below).name, "soil") > 0 then
+					minetest.get_meta(below):set_int("sa_food:log_lay", 1)
+				end
+				return true
+			end)
+		elseif (def.groups.soil or 0) > 0 then
+			after_dig(name, "earth", function(pos, _, oldmetadata)
+				local above = vector.offset(pos, 0, 1, 0)
+				return (oldmetadata and oldmetadata.fields or {})["sa_food:log_lay"] == "1"
+					or rotting(minetest.get_node(above), minetest.get_meta(above):to_table().fields)
+			end)
+		end
+	end
+end)
