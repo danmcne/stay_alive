@@ -99,14 +99,15 @@ end
 -- does (E.swim, at the pace the keys set: W.pace) and rising as climbing does, a
 -- push up to keep your head above water costing what a jump does on land (the user,
 -- 2026-12-02); as effort only, since in water the body's heat goes into the water
--- (situation.lua). Sinking is free.
-local tracks = {}  -- by player name: {pos, up, down, level, work, swim, water}
+-- (situation.lua). Sinking is free. Running on land costs by the metre as well
+-- (E.run), the slope's climb or descent besides.
+local tracks = {}  -- by player name: {pos, up, down, level, run, work, swim, water}
 
 local function track(player)
 	local name, pos = player:get_player_name(), player:get_pos()
 	local t = tracks[name]
 	if not t then
-		tracks[name] = {pos = pos, up = 0, down = 0, level = 0, work = 0, swim = 0}
+		tracks[name] = {pos = pos, up = 0, down = 0, level = 0, run = 0, work = 0, swim = 0}
 		return
 	end
 	t.water = out_of_depth(pos) or water_depth(pos) >= 2
@@ -117,28 +118,33 @@ local function track(player)
 	end
 	local level = math.sqrt(d.x * d.x + d.z * d.z)
 	t.level = t.level + level
+	local b = bodies[name]
+	local control, winded = player:get_player_control(), b ~= nil and not E.can_jump(b.effort)
 	if t.water then
-		local b = bodies[name]
-		t.swim = t.swim + E.swim(level, W.pace(player:get_player_control(), true,
-			b ~= nil and not E.can_jump(b.effort)))
+		t.swim = t.swim + E.swim(level, W.pace(control, true, winded))
 			+ E.climb(math.max(d.y, 0), 0)
-	elseif d.y > 0 then
+		return
+	end
+	if W.pace(control, false, winded) > 1 then
+		t.run = t.run + level
+	end
+	if d.y > 0 then
 		t.up = t.up + d.y
 	else
 		t.down = t.down - d.y
 	end
 end
 
--- Energy of the climbing and of hard work done in a moment (M.exert) since the
--- last call, J, and of moving in water (effort only). Descent counts as walking
+-- Energy of the climbing, running and hard work done in a moment (M.exert) since
+-- the last call, J, and of moving in water (effort only). Descent counts as walking
 -- downhill up to a 45 degree slope; anything steeper is falling.
 local function take_events(name)
 	local t = tracks[name]
 	if not t then
 		return 0, 0
 	end
-	local j, swim = E.climb(t.up, math.min(t.down, t.level)) + t.work, t.swim
-	t.up, t.down, t.level, t.work, t.swim = 0, 0, 0, 0, 0
+	local j, swim = E.climb(t.up, math.min(t.down, t.level)) + E.run(t.run) + t.work, t.swim
+	t.up, t.down, t.level, t.run, t.work, t.swim = 0, 0, 0, 0, 0, 0
 	return j, swim
 end
 
@@ -153,7 +159,7 @@ function M.exert(player, joules)
 	end
 	local t = tracks[name]
 	if not t then
-		t = {pos = player:get_pos(), up = 0, down = 0, level = 0, work = 0, swim = 0}
+		t = {pos = player:get_pos(), up = 0, down = 0, level = 0, run = 0, work = 0, swim = 0}
 		tracks[name] = t
 	end
 	if b.effort.stamina - t.work < joules then

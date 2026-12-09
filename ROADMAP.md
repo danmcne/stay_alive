@@ -271,6 +271,18 @@ stroll under 2 mph (2.0 METs). Running costs the reserve 221 kcal a real minute
 against walking's 92, 1.5 times as much for the distance, but stays under critical
 power, so it does not take stamina; creeping is light activity, under 3 METs. Falls
 when running over rough ground or in the dark: Phase 5.
+Changed 2026-12-06 (the user: "Running doesn't drain stamina at all or seem to drain
+reserve any faster than walking. Have running on flat land simply drain stamina more
+or less like walking uphill. Running uphill or downhill will simply be the running
+drain, plus the uphill or downhill drain"): besides its rate, each metre run on land
+is an event, as a metre climbed is (E.run): about 1 kcal per kg per km, the cost of
+running on the level whatever the speed (Margaria et al., "Energy cost of running",
+J. Appl. Physiol. 18, 1963, as summarised; not read), what climbing a tenth of a
+metre costs. At the run's 6.4 m a second that is about 2 kW, and with the run's rate
+you are out of breath in some 48 s on the level (walking up a slope of one in six
+takes 59 s, one in four 34 s); a slope's climb or descent adds to it. Then E only
+walks until breath comes back (half of it in a minute and a half). A real minute's
+running now costs the reserve about 250 kcal, against walking's 92.
 
 **2c. Movement.** Exile's half-blocks (naturalslopeslib, LGPL 2.1+): terrain edges
 become slopes, so that you walk up gentle ground instead of jumping all the time;
@@ -401,7 +413,7 @@ nodes a second, 1.6 times the walk). But E ran on with no stamina left, even uph
 fixed the same day, out of breath (the stamina a block's climb takes, as for a jump)
 E neither runs nor swims fast. On the flat a run is below critical power and costs
 only the reserve; uphill, the climb spends stamina, and once it is gone you walk
-until it comes back.
+until it comes back. (Since 2026-12-06 a run on the flat takes stamina too: above.)
 
 Heading (the user, 2026-12-03: every direction went at the same speed). Built: on
 land, backward at 0.6 of forward and sideways at 0.4 (young adults chose 0.83 m/s
@@ -867,7 +879,10 @@ none over a hole, but does not tell the chunk's own springs from the water that
 comes in from neighbours. Played (the user, 2026-12-04): streams found, but few
 ponds seen; how water works to be revisited later. Until then the rate is very low
 (0.05 tries a chunk, about one spring in a square 500 m a side); the checks run at
-the test rate.
+the test rate. To change, at some point (the user, 2026-12-08): a spring's source
+"shouldn't just sprout from bare ground, but should go all the way down to some rock";
+and springs "tend to overflow their banks", so "we should carve a deeper trough for
+them, not just 1 cube in cross section, but perhaps 2x2 or [an] inverted triangle".
 Drinking says how much you drank (the user, 2026-12-04: "There should be a
 notification when we drink").
 
@@ -956,18 +971,139 @@ track"):
 - *Animals*: "fairly few, not very numerous like they can be in minetest mods",
   smaller animals first; "shy, skitish, flighty and fast, in general, though perhaps
   not all of them". Rabbits, birds and fish matter most. The way (my proposal, the
-  user's "more or less on track"): Exile's ecology on `mobkit` (placed once as the
-  map is made, then breeding, ageing and spending energy, so that a species hunted
-  out stays gone), with real species and models checked file by file for licence
+  user's "more or less on track"): on `mobkit`, with numbers by place ("Numbers over
+  time", below; first planned as Exile's breeding ecology), with real species and models checked file by file for licence
   (Open questions, "Animal models"). Order: grubs and worms (built), then fish, then
   rabbits and birds.
 - *Snares and nets*: "not only snares, but nets ... these may take quite a while to
   make though": a net from much cord, its making long (a time cost, as grinding is).
 
+Fish (built 2026-12-06; first of the animals, before cooking: until illness comes,
+cooking and boiling would change nothing in play, while the gate needs game). Fish
+of the brown trout's size, called just "fish" in play (the user, 2026-12-06)
+(`mods/sa_animals`), on mobkit (TheTermos, MIT, vendored unchanged from
+Exile), with Exile's gundu model as a stand-in (Jan Wielkiewicz, CC BY-SA 4.0); not
+Exile's ecology code, which leans on its climate and nodes: a small brain of our own.
+- *Few*: one fish to some 60 squares of bank on average, in still water two or more
+  deep (game choice); in the 480 m square about the start of three Carpathian worlds,
+  that is some 8, 29 and 42 fish, at about 200 kcal each. How the number changes:
+  "Numbers over time", below. (As first built, 2026-12-06, they were placed once as the
+  map was made, and did not come back.)
+- *Shy and fast*: a fish takes fright at a player within 6 m, or within 1.5 m of
+  one creeping (the sneak key), and darts away at 4 m/s for four seconds (game
+  choices; Luanti's swimmer makes about 2). "Place the spear point into the water and
+  slowly move it toward the fish. Then, with a sudden push, impale the fish on the
+  stream bottom" (Army Survival Handbook, ch. 8).
+- *Caught*: each punch is a try. A stick (group club: the digging stick) struck at
+  the water stuns and takes a fish at rest one time in four, a fleeing one in
+  sixteen, and wears a hundredth; the hand one in twenty at rest, never fleeing. (Until
+  2026-12-06 the digging stick counted as a spear, one in two at rest; the user: "A
+  digging stick would work to hit the water and stun a fish, but not really very well
+  for spearing one.") A miss frightens it ("You miss."). Out of water a fish dies in some twenty
+  seconds.
+- *Food*: some 180 g of flesh at about 112 kcal per 100 g (brown trout, raw, UK food
+  tables by way of sites that copy them), eaten raw for now ("Cook all freshwater
+  fish to kill parasites", ch. 8, with illness and cooking).
+Not yet: other fish and the sea's, fish traps and nets, hooks and lines, night and
+weather in their habits ("fish tend to feed heavily before a storm", ch. 8), a real
+fish model.
+- *Play-test, 2026-12-06*: the user found fish "certainly easily spooked, and
+  approximately the right amount", and creeping lets one approach; the first thrust
+  missed. To test catching apart from approach, the setting `stay_alive_calm_fish`
+  (minetest.conf, for testing) makes fish roam slowly and never take fright, a miss
+  included; then back to the shy fish.
+- *Second play-test, same day*: in the world made before the rename, each saved
+  trout became Luanti's "unknown object" cube, which keeps its last speed and passes
+  through the ground (the code had no entity of that name any more; only that test
+  world has them). In a new world fish were placed (43 saved, none dead), but the
+  nearest open water with fish was 80 m from the player, and two groups were right
+  below, in flooded caves 65-95 m down: the scan went down each column through rock.
+  Now it goes down through air and plants only, and the first thing solid or liquid
+  must be the water (open to the sky).
+- *Third play-test, same day*: catching works; the digging stick does far better
+  than the axe (which counts as the hand). From the bank the fish could not be
+  reached: the hand points at water (to drink), and with the stick most fish are
+  beyond the reach of 2.85 m from the eyes (2026-11-29), so one must stand in the
+  water. Not a bug; a fish spear would reach further. Fish back to shy and fast
+  (`stay_alive_calm_fish = false`). They are stand-ins for all small edible fish
+  (carp, perch, bass, salmon; the sea's), in any still water deep enough, the sea
+  included, whatever the biome. To come (the user): a fish spear, fish traps, pole and
+  line, perhaps nets; shellfish (clams, mussels).
+- *Numbers over time (the user, 2026-12-06)*: animals should not breed at a rate one
+  notices, but a place fished or hunted out should fill again by animals moving in;
+  perhaps a predator-prey model in the background, with animals placed near the
+  player by the carrying capacity of the land about, not always full. Built 2026-12-08
+  (the user: "Go ahead"; `mods/sa_animals/numbers.lua`), for fish, and ready for other
+  kinds: each map block (16 squares a side) keeps a number. Animals wander in at random
+  at a rate of capacity / 14 a game day, and each one there leaves at 1 / 14 a day
+  (game choice). So a place left alone varies about its capacity (some small ponds
+  have none), and one fished out gets a fourteenth of it back in a day, about two
+  thirds in two weeks. A block is worked out only when a player is near, from the time
+  since it last was, which this process allows exactly (the M/M/infinity queue); blocks
+  need no link between them, as sums of Poisson numbers are Poisson. The animals are
+  made within some 50 m of a player, but 20 m from any (except in a block not seen
+  since the game was started), and are not saved with the map: as the player goes the
+  engine drops them and the number stays. A catch takes one from it. Fish start at the
+  bank and wander from there. Not modelled: that the land around has been hunted out
+  too. Why not predator and prey, or breeding: predator-prey cycles take years,
+  beyond the game's span, and breeding animals change in number only where a player is.
+- *Spears (the user, 2026-12-08)*: "should we make a distinction between fish spear and
+  animal spear?"; the spear "should simply have a longer reach ... we may allow
+  throwing as well"; then, of one spear for both and a throwing stick, "The spear plan
+  sounds good, also the throwing stick. Go ahead". Built 2026-12-08
+  (`mods/sa_animals/weapons.lua`). The manual has one spear for both: "You can make a spear
+  to kill small game and to fish. Jab with the spear--do not throw it", a shaft of 1.2
+  to 1.5 m, pointed, or for fish split at the end into two points (Army Survival
+  Handbook, chs. 8 and 12). What it throws is the rabbit stick ("very effective against
+  small game that stops and freezes as a defense", ch. 8). The spear reaches 1.2 m
+  further than the hand, and takes a fish at rest one time in two. Its punch is only a
+  thrust, so that it cannot dig or gather from afar. Either is thrown with the place
+  key, at 18 m/s, and kills what it meets; the stick, flying sideways, sweeps 0.35 m to
+  each side, the spear only its point, so aim decides (game choices). Not yet: a split
+  point for fish; chop fishing (ch. 8: at night, with a light to draw them, fish struck
+  with the back of a blade), so that an axe would serve as a stick does.
+- *Rabbits (built 2026-12-08, for the throwing stick)*: on open ground lit by day, about
+  two to a hectare where grass grows, a third of that on conifer litter and in snow, a
+  quarter in deserts, in numbers kept as the fish's are. A rabbit freezes at a player within 28 m, bolts within 14, or
+  within 7 of one creeping, and runs at 10 m/s (game choices): some 4, 10 and 14 in the
+  480 m square of three Carpathian worlds. A stand-in hunter, creeping, with an aim up
+  to 1.7 degrees off, hit 10 of 12 at 8 m, and 3 each at 12 and 16 m. Some 600 g of
+  meat, cut up with a blade; 114 kcal per 100 g (wild, raw; USDA, by way of sites that
+  copy it). The model is our own, of boxes, without movement of its limbs. Not yet:
+  burrows, dawn and dusk, snares, skins, birds.
+- *Play-test, 2026-12-08*: rabbits do not seem to pop up from nowhere, but ran straight
+  and were too easy to follow (the user: "Perhaps straight away for a bit, then a right
+  angle turn?"). Built so, in legs of 8 to 16 m, only straight away with the hunter
+  within 8 m; at 8 m/s the turns let a runner gain, so they run at 10. On open ground a
+  stand-in running at the player's 6.4 m/s came no nearer than 12 m, and had to swing
+  through some 140 degrees in ten seconds, not 4. Two faults found with it: `mobkit.timer`
+  keeps only whole seconds, so that rabbits hardly looked about; `mobkit.turn2yaw` turns
+  the long way for some headings, so that fleeing animals at times ran at the hunter
+  (fish too). The thrown spear flew sideways and fell flat: now it turns along its flight
+  and stands in soft ground or wood, as Exile's does. To test whether the weapons work,
+  the setting `stay_alive_test_hunting` (minetest.conf) gives ten times the rabbits and
+  fish, a quarter as shy, counted apart; to be turned off again.
+- *Second play-test, 2026-12-08*: stick and spear both kill rabbits, fish can be speared
+  from the bank, and the spear looks right; the test setting is off again. The user:
+  "okay if animals flee the wrong way once in a while", with "away" much the most
+  probable; "Levy flights, in general, around a 'home base'?"; and hard things to damage
+  what is thrown more. Built: each leg of a flight is drawn about the way meant (the
+  wrapped Cauchy distribution), some one in thirty going toward the danger. A single
+  distribution about "away", in place of the right angles, did not serve: wide enough to
+  be as hard to follow, it sends one leg in six at the hunter (simulated; with the right
+  angles kept, a runner is let within 3 m in one chase in twenty). At ease, rabbits
+  and fish take legs of a Levy flight (from 1 m, their density falling as the square of
+  the length, cut at 20) drawn the more surely homeward the further off: seen in a
+  Carpathian world, half the time within 5 to 7 m of home, nine tenths within 12 to 15.
+  (That real animals take Levy flights is disputed: Edwards et al., Nature 449, 2007,
+  found no sign of it in the data first said to show it; here it only looks right.) Fish
+  no longer roam by mobkit. A throw against stone or ice wears a tenth, not a fiftieth.
+  A home is a place to set a snare by.
+
 Water sources that differ in risk (flowing, stagnant, rain) and ways to make it safe
 (boiling, in a pot or with hot stones in a bark or hide container, if the manuals
 support it). Foraging from Minetest Game's plants with properties from the manuals.
-Animals on Exile's ecosystem (populations spawn once and must breed to recover) with
+Animals whose numbers recover slowly by others moving in (built, for fish) with
 real species, catchable the ways the manuals describe: snares on runs, birds at roost,
 fish in shallow traps. Cooking.
 
@@ -990,8 +1126,8 @@ Built in part (2026-12-05, `mods/sa_food`): as the map is made, one tree in ten 
 its apples (game choice), the rest have leaves there, a tree all or none (decided by
 its trunk's place, so alike from either map chunk it reaches into); parts of worlds
 made before are thinned once, when next loaded. Picked apples no longer grow back
-(Minetest Game regrew one in 5 to 25 real minutes, a few game hours). Measured on the
-user's Carpathian seed (723), a 160 m square of deciduous forest: 36 apples left,
+(Minetest Game regrew one in 5 to 25 real minutes, a few game hours). Measured in a
+Carpathian world (seed 723), a 160 m square of deciduous forest: 36 apples left,
 some 3,400 kcal, a day and a half at rest (before, about ten times as many, growing
 back within the day); 37 brown mushrooms (some 400 kcal) and 36 red; no blueberries.
 So fruit is now a small help, not a diet. Still to come: the trunk's name ("Apple

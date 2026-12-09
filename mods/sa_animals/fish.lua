@@ -1,0 +1,153 @@
+-- Stay Alive: fish, of rivers, lakes, ponds and the sea (all water is fresh for
+-- now): stand-ins for all small edible kinds (the user, 2026-12-06), of the size of a
+-- small brown trout. "Fish represent a good source of protein and fat ... They are
+-- usually more abundant than mammal wildlife, and the ways to get them are silent ... fish will
+-- rest in places where there is an eddy, such as near rocks. Fish will also gather
+-- where there are deep pools" (The Official U.S. Army Survival Handbook, Larsen ed.,
+-- 2017, ch. 8). Model and texture: Exile's gundu (Jan Wielkiewicz, CC BY-SA 4.0), a
+-- stand-in until a better model is found.
+
+local STILL = {["default:water_source"] = true, ["default:river_water_source"] = true}
+
+-- Noticing: a fish takes fright at a player within NOTICE m, or within NOTICE_SNEAK
+-- m of one who creeps (the sneak key), and flees at its top speed for a few seconds
+-- (game choices). "Place the spear point into the water and slowly move it toward
+-- the fish. Then, with a sudden push, impale the fish on the stream bottom" (ch. 8):
+-- creeping, you can come within reach (2.85 m from the eyes, mods/sa_world) unseen.
+-- That reach is short: from the bank most fish are beyond it, and you must stand in
+-- the water, or have a spear (weapons.lua).
+sa_animals.NOTICE, sa_animals.NOTICE_SNEAK, sa_animals.FRIGHT_S = 6, 1.5, 4
+
+function sa_animals.alarmed(fish_pos, player_pos, sneaking)
+	return vector.distance(fish_pos, player_pos)
+		<= (sneaking and sa_animals.NOTICE_SNEAK or sa_animals.NOTICE) * sa_animals.shyness()
+end
+
+minetest.register_craftitem("sa_animals:fish", {
+	description = "Fish",
+	inventory_image = "sa_animals_fish_item.png",
+})
+-- Brown trout, raw, about 112 kcal per 100 g (UK food tables, by way of sites that
+-- copy them); a small one, some 180 g of flesh (game choice). Eaten raw for now;
+-- "Cook all freshwater fish to kill parasites" (ch. 8): cooking and illness to come.
+sa_food.register("sa_animals:fish", {kg = 0.18, per_100g = 112, what = "a fish, raw"})
+
+-- Swim toward `yaw`, or the nearest way to it through still water, shallow or deep.
+local function swim(self, yaw, speed)
+	local pos = self.object:get_pos()
+	local way = sa_animals.way(yaw, function(y)
+		return STILL[minetest.get_node(mobkit.pos_translate2d(pos, y, 1)).name]
+	end)
+	if way then
+		sa_animals.turn(self, way, 6)
+		mobkit.go_forward_horizontal(self, speed)
+	end
+end
+
+local function flee(self, from)
+	if not self._fleeing then
+		self._leg_ends = 0  -- it turns at once
+		minetest.sound_play("default_water_footstep", {pos = self.object:get_pos(), gain = 0.6, max_hear_distance = 10}, true)
+	end
+	self._fleeing, self._from = self.time_total + sa_animals.FRIGHT_S * sa_animals.shyness(), from
+end
+
+local function brain(self)
+	local now, pos = self.time_total, self.object:get_pos()
+	if mobkit.timer(self, 1) then
+		-- Out of water a fish dies in some twenty seconds, and lies there to be taken.
+		self._dry = self.isinliquid and 0 or (self._dry or 0) + 1
+		if self._dry >= 20 then
+			sa_animals.take(self)
+			return
+		end
+		for _, player in ipairs(minetest.get_connected_players()) do
+			if sa_animals.alarmed(pos, player:get_pos(), player:get_player_control().sneak) then
+				flee(self, player)
+				break
+			end
+		end
+	end
+	local danger = self._fleeing and now < self._fleeing and self._from:get_pos()
+	if not danger then
+		self._fleeing = nil
+	end
+	if now >= (self._leg_ends or 0) then
+		if danger then
+			self._way = sa_animals.about(minetest.dir_to_yaw(vector.direction(danger, pos)), sa_animals.FLEEING)
+			self._leg_ends = now + 1
+		else
+			local yaw, metres = sa_animals.roam(self)
+			self._way, self._leg_ends = yaw, now + metres / self.roam_speed
+		end
+	end
+	mobkit.animate(self, danger and "fast" or "def")
+	swim(self, self._way, danger and self.max_speed or self.roam_speed)
+end
+
+minetest.register_entity("sa_animals:fish", {
+	initial_properties = {
+		physical = true,
+		collide_with_objects = true,
+		collisionbox = {-0.15, -0.1, -0.15, 0.15, 0.1, 0.15},
+		visual = "mesh",
+		mesh = "sa_animals_fish.b3d",
+		textures = {"sa_animals_fish.png"},
+		visual_size = {x = 6, y = 6},
+		makes_footstep_sound = false,
+		static_save = false,  -- made from the numbers (numbers.lua)
+	},
+	_name = "fish",
+	_item = "sa_animals:fish",
+	_scare = flee,
+	max_hp = 10,
+	buoyancy = 1,
+	springiness = 0.5,
+	roam_speed = 1,  -- m/s
+	max_speed = 4,   -- a burst (game choice; Luanti's swimmer makes about 2)
+	jump_height = 1.5,
+	view_range = sa_animals.NOTICE,
+	armor_groups = {fleshy = 100},
+	animation = {
+		def = {range = {x = 1, y = 20}, speed = 20, loop = true},
+		fast = {range = {x = 1, y = 20}, speed = 40, loop = true},
+		stand = {range = {x = 20, y = 40}, speed = 20, loop = true},
+	},
+	on_step = mobkit.stepfunc,
+	on_activate = sa_animals.activate,
+	logic = brain,
+	on_punch = sa_animals.punched,
+})
+
+-- Where they are: still water (the sea's too) two squares deep or more, lit by day (not
+-- in caves), at the bank, that is beside land or shallower water (game choice: there
+-- they can be found and reached). One to some 60 squares of bank on average, a few
+-- (game choice: about as many as were placed before the numbers, 2026-12-06).
+local LIT = 8  -- of 15, at noon
+local SIDES = {vector.new(1, 0, 0), vector.new(-1, 0, 0), vector.new(0, 0, 1), vector.new(0, 0, -1)}
+
+local function deep(p)
+	return STILL[minetest.get_node(p).name] and STILL[minetest.get_node(vector.offset(p, 0, -1, 0)).name]
+end
+
+local function at_bank(p)
+	for _, d in ipairs(SIDES) do
+		local q = vector.add(p, d)
+		if minetest.get_node_or_nil(q) and not deep(q) then
+			return true
+		end
+	end
+	return false
+end
+
+function sa_animals.fish_places(minp, maxp)
+	local places = {}
+	for _, p in ipairs(minetest.find_nodes_in_area_under_air(minp, maxp, {"default:water_source", "default:river_water_source"})) do
+		if deep(p) and at_bank(p) and (minetest.get_natural_light(vector.offset(p, 0, 1, 0), 0.5) or 0) >= LIT then
+			places[#places + 1] = vector.offset(p, 0, -0.5, 0)
+		end
+	end
+	return places, #places / 60
+end
+
+sa_animals.numbers.register("sa_animals:fish", sa_animals.fish_places)

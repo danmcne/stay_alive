@@ -58,10 +58,13 @@ minetest.register_on_mods_loaded(function()
 	-- or dig there, bending). Luanti measures reach from the eyes, in every
 	-- direction alike, so the hand reaches the middle of that floor in the far
 	-- corner, 2.85 m from the eyes; on the level it reaches the ground two squares
-	-- away. An item without its own range uses the hand's; none reaches further.
+	-- away. An item without its own range uses the hand's; none reaches further,
+	-- but a spear by its length (`_length`, m: the user, 2026-12-08).
 	minetest.override_item("", {range = REACH})
 	for name, def in pairs(minetest.registered_items) do
-		if name ~= "" and def.range and def.range > REACH then
+		if def._length then
+			minetest.override_item(name, {range = REACH + def._length})
+		elseif name ~= "" and def.range and def.range > REACH then
 			minetest.override_item(name, {range = REACH})
 		end
 	end

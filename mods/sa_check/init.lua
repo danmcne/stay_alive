@@ -874,13 +874,13 @@ local function run()
 	-- minute, as climbing a block a second takes it, and floating does not; the reserve
 	-- goes faster than walking; its heat goes to the water, so in icy water the
 	-- swimmer's body is the floater's.
-	local function swim_minute(depth, activity, nodes_s, pace)
+	local function swim_minute(depth, activity, nodes_s, pace, run_m_s)
 		local b = {state = M.neutral_state(), water = 0, effort = E.fresh(), clothing = dress.partly}
 		local sit = {heat = 0, humidity = 50, y = 0, timeofday = 0.5, open_sky = true, exposure = 1,
 			activity = activity, pace = pace, clothing = dress.partly, wet = depth > 0 and 1 or 0, depth = depth}
 		local out, spent_at
 		for s = 1, 60 do
-			_, out = M.advance(b, sit, 1, game_min, 0, E.swim(nodes_s, pace))
+			_, out = M.advance(b, sit, 1, game_min, E.run(run_m_s or 0), E.swim(nodes_s, pace))
 			spent_at = spent_at or (not E.can_jump(b.effort) and s) or nil
 		end
 		return b.effort, out, spent_at
@@ -898,20 +898,21 @@ local function run()
 
 	-- Paces (the user, 2026-12-02): without the Special key you swim at half the fast
 	-- pace, which you can keep up, at about half the reserve (the user: "say 180" a
-	-- real minute fast, "something like 90" slow); with it, on land,
-	-- you run, which costs the reserve more for the distance than walking does, but
-	-- does not take your stamina.
+	-- real minute fast, "something like 90" slow); with it, on land, you run, at
+	-- Luanti's walk (4 m/s) times W.RUN, which costs the reserve more for the distance
+	-- than walking does and (the user, 2026-12-06) takes your stamina within about a
+	-- minute, as walking uphill does.
 	local e_slow, _, slow_s = swim_minute(3, "swimming", 2 * W.SLOW_SWIM, W.SLOW_SWIM)
-	local e_run = swim_minute(0, "running", 0)
+	local e_run, _, run_s = swim_minute(0, "running", 0, nil, 4 * W.RUN)
 	local function spent(e) return (E.RESERVE - e.reserve) / 4184 end
 	local per_metre = spent(e_run) / W.RUN / spent(e_walk)
 	check("the slow swim can be kept up and costs about half the fast; running costs the reserve more for "
-		.. "the distance than walking, and keeps your stamina",
+		.. "the distance than walking, and takes your stamina within about a minute",
 		slow_s == nil and spent(e_slow) < 0.6 * spent(e_swim) and spent(e_slow) > spent(e_float)
-		and per_metre > 1.3 and per_metre < 2.5 and e_run.stamina == E.W0,
+		and per_metre > 1.3 and per_metre < 2.5 and run_s ~= nil and run_s > 30,
 		("in icy water, a real minute's reserve: fast %.0f kcal, slow %.0f, floating %.0f; on land, walking "
-			.. "%.0f, running %.0f (%.1f times as much a metre)"):format(spent(e_swim), spent(e_slow),
-			spent(e_float), spent(e_walk), spent(e_run), per_metre))
+			.. "%.0f, running %.0f (%.1f times as much a metre); out of breath after %s s running"):format(
+			spent(e_swim), spent(e_slow), spent(e_float), spent(e_walk), spent(e_run), per_metre, tostring(run_s)))
 
 	-- A dry night in snow country, standing, through M.advance as in play: the
 	-- unprepared shiver their reserve away and their limbs fail by morning; the
@@ -1229,16 +1230,17 @@ local function run()
 
 	-- Reach: standing in the middle of a square, the eyes reach the floor of a hole
 	-- one deep at the middle of each of the eight squares around, not a floor two
-	-- deep, nor the ground three squares away; no item reaches further than the hand.
+	-- deep, nor the ground three squares away; no item reaches further than the hand,
+	-- but the spear, by its length.
 	local reach = minetest.registered_items[""].range
 	local eye = player_api.registered_models["character.b3d"].eye_height
 	local far = {}
 	for name, def in pairs(minetest.registered_items) do
-		if def.range and def.range > reach then far[#far + 1] = name end
+		if def.range and def.range > reach + (def._length or 0) then far[#far + 1] = name end
 	end
 	check("the hand reaches into a hole one deep in the eight squares around, not deeper or further; "
-		.. "nothing reaches further",
-		math.sqrt(1 + 1 + (eye + 1) ^ 2) <= reach + 1e-9 and math.sqrt(1 + (eye + 2) ^ 2) > reach
+		.. "nothing reaches further, but a spear by its length",
+		minetest.registered_items["sa_animals:spear"].range == reach + 1.2 and math.sqrt(1 + 1 + (eye + 1) ^ 2) <= reach + 1e-9 and math.sqrt(1 + (eye + 2) ^ 2) > reach
 		and math.sqrt(3 ^ 2 + eye ^ 2) > reach and #far == 0,
 		("reach %.2f m from the eyes; %s"):format(reach, table.concat(far, ", ")))
 
@@ -2431,14 +2433,16 @@ local function water_in_world()
 	keys = {}
 	local _, w_slow = events(vector.offset(deep, 0, 3.2, 0), vector.offset(deep, 2, 3.2, 0),
 		vector.offset(deep, 2, 4.2, 0))
+	local l_walk = events(vector.offset(shallow, 0, 1.5, 0), vector.offset(shallow, 0, 1.5, -2),
+		vector.offset(shallow, 0, 2.5, -2))
 	local function near(a, b) return math.abs(a - b) < 1 end
 	check("in water, moving costs as swimming, a quarter as much a metre at the slow pace, and rising as "
 		.. "climbing (a push up to keep your head above water costs what a jump does), as effort only; "
-		.. "on land the same moves cost the climb",
+		.. "on land the same moves cost the climb, and running the run's metres besides",
 		near(w_climb, 0) and near(w_swim, E.swim(2) + E.climb(1, 0)) and near(w_slow, E.swim(2) / 4 + E.climb(1, 0))
-		and near(l_climb, E.climb(1, 0)) and near(l_swim, 0),
-		("in water %.0f J climbing, %.0f J swimming fast, %.0f slow; on land %.0f J climbing, %.0f J swimming"):format(
-			w_climb, w_swim, w_slow, l_climb, l_swim))
+		and near(l_climb, E.climb(1, 0) + E.run(2)) and near(l_swim, 0) and near(l_walk, E.climb(1, 0)),
+		("in water %.0f J climbing, %.0f J swimming fast, %.0f slow; on land running %.0f J climbing, %.0f J "
+			.. "swimming; walking %.0f J"):format(w_climb, w_swim, w_slow, l_climb, l_swim, l_walk))
 
 	-- The pace the keys set, as in play: Luanti's walking speed, which in water is
 	-- the swimming speed.
@@ -2771,6 +2775,477 @@ local function food_in_world()
 	end
 end
 
+-- How many animals there are (mods/sa_animals/numbers.lua): left alone, a block's
+-- number varies about its capacity, as Poisson does; hunted out, it comes back as
+-- 1 - e^(-t / TURNOVER), hardly at all in a day; over a stretch of time it does not
+-- matter how often it was worked out.
+local function animal_numbers()
+	local N = sa_animals.numbers
+	local pcg = PcgRandom(11)
+	local function random() return pcg:next(0, 999999) / 1e6 end
+	local runs = 4000
+	local function mean(draw)
+		local sum, squares = 0, 0
+		for _ = 1, runs do
+			local n = draw()
+			sum, squares = sum + n, squares + n * n
+		end
+		return sum / runs, squares / runs - (sum / runs) ^ 2
+	end
+	local wild, spread = mean(function() return N.later(0, 5, math.huge, random) end)
+	local kept = mean(function() return N.later(5, 5, 60, random) end)
+	local day = mean(function() return N.later(0, 5, 1, random) end)
+	local weeks = mean(function() return N.later(0, 5, N.TURNOVER, random) end)
+	local often = mean(function()
+		local n = 0
+		for _ = 1, 10 do n = N.later(n, 5, N.TURNOVER / 10, random) end
+		return n
+	end)
+	local function near(a, b) return math.abs(a - b) < 0.2 end
+	check("animals: left alone their number varies about the capacity; hunted out, hardly any come back in a day, "
+		.. "most in weeks, however often it is worked out; in no time nothing changes",
+		near(wild, 5) and math.abs(spread - 5) < 0.6 and near(kept, 5) and day < 0.5 and day > 0.2
+		and near(weeks, 5 * (1 - math.exp(-1))) and near(often, 5 * (1 - math.exp(-1)))
+		and N.later(3, 5, 0, random) == 3 and N.later(0, 0, math.huge, random) == 0,
+		("capacity 5: wild %.2f (variance %.2f), after 60 days %.2f; hunted out, after a day %.2f, after %d days %.2f, "
+			.. "in ten steps %.2f"):format(wild, spread, kept, day, N.TURNOVER, weeks, often))
+end
+
+-- Fish (mods/sa_animals): they live at the bank of still water two deep, lit by day
+-- (not in a puddle, nor in a cave). They are made from their block's number when a
+-- player is near, out of sight; one caught is one fewer; dropped as the player goes,
+-- as many come back; fished out, they come back with time. A fish takes fright at a
+-- player near, but not at one creeping until close; a stick (the digging stick)
+-- catches a fish at rest one time in four, the hand one in twenty; a catch gives a
+-- fish item and the fish is gone; a miss frightens it; the fish is food. For testing
+-- the hunt there are ten times as many, less shy, counted apart.
+local function fish_in_world()
+	local A, N = sa_animals, sa_animals.numbers
+	minetest.settings:set_bool("stay_alive_test_hunting", false)
+	local near_walk = A.alarmed(vector.new(0, 0, 0), vector.new(4, 0, 0), false)
+	local near_creep = A.alarmed(vector.new(0, 0, 0), vector.new(2.5, 0, 0), true)
+	-- A pond three deep, within one map block; its 24 squares along the bank are places.
+	local pond_min, pond_max = vector.new(-78, 40, 20), vector.new(-72, 42, 26)
+	for x = pond_min.x - 1, pond_max.x + 1 do
+		for z = pond_min.z - 1, pond_max.z + 1 do
+			for y = pond_min.y - 1, pond_max.y + 2 do
+				local inside = x >= pond_min.x and x <= pond_max.x and z >= pond_min.z and z <= pond_max.z
+					and y >= pond_min.y and y <= pond_max.y
+				minetest.set_node(vector.new(x, y, z), {name = inside and "default:river_water_source"
+					or (y > pond_max.y and "air" or "default:stone")})
+			end
+		end
+	end
+	for x = -60, -55 do  -- a puddle one square deep, on stone
+		for z = 20, 25 do
+			minetest.set_node(vector.new(x, 43, z), {name = "default:stone"})
+			minetest.set_node(vector.new(x, 44, z), {name = "default:river_water_source"})
+			minetest.set_node(vector.new(x, 45, z), {name = "air"})
+		end
+	end
+	for x = -46, -40 do  -- a cave: a pool two deep, air over it, rock all about
+		for z = 20, 26 do
+			for y = 40, 45 do
+				local rock = x == -46 or x == -40 or z == 20 or z == 26 or y == 40 or y >= 44
+				minetest.set_node(vector.new(x, y, z), {name = rock and "default:stone"
+					or y == 43 and "air" or "default:river_water_source"})
+			end
+		end
+	end
+	-- A fish in the puddle's corner, meaning to swim out of it, or along it.
+	local function swims(way)
+		local obj = minetest.add_entity(vector.new(-60, 44, 20), "sa_animals:fish")
+		local ent = obj:get_luaentity()
+		ent.dtime, ent._way, ent._leg_ends = 0.1, way, math.huge
+		for _ = 1, 10 do
+			ent.logic(ent)
+		end
+		local to, speed = vector.round(mobkit.pos_translate2d(obj:get_pos(), obj:get_yaw(), 1)), vector.length(obj:get_velocity())
+		obj:remove()
+		return speed > 0.9 and to.x >= -60 and to.z >= 20
+	end
+	local east, west = -math.pi / 2, math.pi / 2
+	local out, along = swims(west), swims(east)
+	check("fish swim in shallow water too, and turn at its edge", out and along, ("out %s, along %s"):format(tostring(out), tostring(along)))
+	local places = A.fish_places(vector.subtract(pond_min, 2), vector.add(pond_max, 2))
+	local dry = A.fish_places(vector.new(-60, 43, 20), vector.new(-55, 45, 25))
+	local cave = A.fish_places(vector.new(-46, 40, 20), vector.new(-40, 45, 26))
+	local at_bank = #places == 24
+	for _, q in ipairs(places) do
+		at_bank = at_bank and (q.x == pond_min.x or q.x == pond_max.x or q.z == pond_min.z or q.z == pond_max.z)
+	end
+
+	-- The pond's fish, with players standing 34 m off, or 5.
+	local find, day = N.kinds["sa_animals:fish"], 100
+	local key = N.key("sa_animals:fish", vector.new(-5, 2, 1))
+	local far, close = {vector.new(-38, 43, 23)}, {vector.new(-70, 43, 23)}
+	local function fish()
+		local list = {}
+		for _, ent in pairs(minetest.luaentities) do
+			if ent._block == key and ent.object:get_pos() then list[#list + 1] = ent end
+		end
+		return list
+	end
+	local function leave()
+		for _, ent in ipairs(fish()) do ent.object:remove() end
+	end
+	N.kinds["sa_animals:fish"] = function(minp, maxp)  -- one to a place
+		local list = find(minp, maxp)
+		return list, #list
+	end
+	N.step(far, day)
+	local wild, made = N.get(key), #fish()
+	if made > 0 then
+		A.take(fish()[1])
+	end
+	local fewer = N.get(key)
+	leave()
+	N.set(key, 3, day)
+	N.step(close, day)
+	local in_sight = #fish()
+	N.step(far, day)
+	local back = #fish()
+	N.step(far, day)
+	local still_back = #fish()
+	N.set(key, 1, day)
+	N.step(close, day)
+	local over_seen = #fish()
+	N.step(far, day)
+	local over_unseen = #fish()
+	leave()
+	N.set(key, 0, day)
+	N.step(far, day)
+	local none = #fish()
+	N.step(far, day + 1000)
+	local returned = #fish()
+	leave()
+	local own = N.get(key)
+	minetest.settings:set_bool("stay_alive_test_hunting", true)
+	local apart = N.get(key) == nil
+	N.kinds["sa_animals:fish"] = function(minp, maxp)  -- four to a block
+		return find(minp, maxp), 4
+	end
+	N.step(far, day + 2000)
+	local many = N.get(key)
+	local tame = not A.alarmed(vector.zero(), vector.new(4, 0, 0), false) and A.alarmed(vector.zero(), vector.new(1, 0, 0), false)
+		and A.rabbit.mood(10, false) == "freeze" and A.rabbit.mood(3, false) == "bolt"
+	minetest.settings:set_bool("stay_alive_test_hunting", false)
+	check("testing the hunt: ten times the animals, less shy, counted apart", apart and many > 20 and tame and N.get(key) == own,
+		("apart %s, %s where 4 would be, tame %s, own %s then %s"):format(tostring(apart), tostring(many), tostring(tame),
+			tostring(own), tostring(N.get(key))))
+	leave()
+	N.kinds["sa_animals:fish"] = find
+	check("fish: they live at the bank of water two deep, not in a puddle or a cave; a block's number is made near a "
+		.. "player, out of sight, and no more; one caught is one fewer; they come back as the player does, and, "
+		.. "fished out, with time",
+		at_bank and #dry == 0 and #cave == 0 and wild ~= nil and wild > 5 and made == wild and fewer == wild - 1
+		and in_sight == 0 and back == 3 and still_back == 3 and over_seen == 3 and over_unseen == 1 and none == 0
+		and returned > 5,
+		("%d places in the pond (at its bank %s), %d in a puddle, %d in a cave; number %s, made %d, one caught %s; of 3, in "
+			.. "sight %d made, out of sight %d, then %d; of 1, left in sight %d, out of sight %d; of 0, %d, long after %d"
+			):format(#places, tostring(at_bank), #dry, #cave, tostring(wild), made, tostring(fewer), in_sight, back,
+			still_back, over_seen, over_unseen, none, returned))
+	local inv = minetest.create_detached_inventory("sa_check_fish", {})
+	inv:set_size("main", 8)
+	local wield = ItemStack("sa_craft:digging_stick")
+	local fisher = {is_player = function() return true end, get_player_name = function() return "sa_check" end,
+		get_inventory = function() return inv end, get_wielded_item = function() return ItemStack(wield) end,
+		set_wielded_item = function(_, st) wield = st end, get_pos = function() return vector.new(-75, 43, 23) end}
+	local random = math.random
+	local function thrust(roll, item)
+		wield = ItemStack(item)
+		local obj = minetest.add_entity(vector.new(-75, 41.5, 23), "sa_animals:fish")
+		local ent = obj and obj:get_luaentity()
+		if not ent then
+			return nil
+		end
+		math.random = function() return roll end
+		ent.on_punch(ent, fisher)
+		math.random = random
+		local gone = obj:get_pos() == nil
+		if not gone then
+			obj:remove()
+		end
+		return gone, ent._fleeing ~= nil
+	end
+	inv:set_list("main", {})
+	local speared = thrust(0.2, "sa_craft:digging_stick")
+	local got = inv:contains_item("main", "sa_animals:fish")
+	local worn = wield:get_wear() > 0
+	local missed, frightened = thrust(0.3, "sa_craft:digging_stick")
+	local by_spear = thrust(0.4, "sa_animals:spear")
+	local spear_miss = thrust(0.6, "sa_animals:spear")
+	local by_hand = thrust(0.04, "")
+	local hand_miss = thrust(0.06, "")
+	check("fish: frightened by a player near, not by one creeping until "
+		.. "close; a spear catches one at rest one time in two, a stick one in four, the hand one in twenty; a miss "
+		.. "frightens it; a fish is food",
+		near_walk and not near_creep and speared and got and worn and missed == false
+		and frightened and by_spear and spear_miss == false and by_hand and hand_miss == false and sa_food.FOODS["sa_animals:fish"] ~= nil,
+		("alarmed walking %s, creeping %s; speared %s, got %s, worn %s; "
+			.. "miss %s frightened %s; by hand %s, hand miss %s"):format(
+			tostring(near_walk), tostring(near_creep), tostring(speared), tostring(got), tostring(worn),
+			tostring(missed), tostring(frightened), tostring(by_hand), tostring(hand_miss)))
+	for _, ent in pairs(minetest.luaentities) do
+		if ent._scare and ent.object:get_pos() then ent.object:remove() end
+	end
+end
+
+-- Rabbits (mods/sa_animals): they freeze at a player far off and bolt from one nearer,
+-- sooner if not creeping; they live on turf lit by day. The spear's punch thrusts at
+-- animals and does nothing to the ground, however far it reaches. Thrown, a stick
+-- sweeps wide and a spear only its point; a wall or water stops them; what is hit lies
+-- there dead, with the stick; a throw that misses frightens what is near. A spear flies
+-- point first, and stands in earth, not stone, until it is pulled out or the earth is
+-- dug. A bolting rabbit runs straight away, then at a right angle. A rabbit cut up is
+-- food.
+local function hunting_in_world()
+	local R = sa_animals.rabbit
+	local moods = {R.mood(40, false) or "graze", R.mood(20, false), R.mood(10, false), R.mood(10, true), R.mood(6, true)}
+	-- A stage in the open: a floor, a wall at its end, and beside it a patch of turf and
+	-- one shut in a box of rock.
+	local base = vector.new(-78, 43, 36)
+	for x = 0, 18 do
+		for z = -1, 9 do
+			for y = 0, 3 do
+				local wall = y > 0 and x == 14 and z <= 1
+				local box = y > 0 and x <= 4 and z >= 5 and not (y <= 2 and x >= 1 and x <= 3 and z >= 6 and z <= 8)
+				local turf = y == 0 and z >= 6 and z <= 8 and (x >= 1 and x <= 3 or x >= 8 and x <= 10)
+				minetest.set_node(vector.offset(base, x, y, z), {name = (wall or box) and "default:stone"
+					or turf and "default:dirt_with_grass" or y == 0 and "default:stone" or "air"})
+			end
+		end
+	end
+	-- A plant on the turf; snow on the stage's rock, and on earth beside the turf.
+	minetest.set_node(vector.offset(base, 9, 1, 7), {name = "default:grass_1"})
+	minetest.set_node(vector.offset(base, 6, 1, 8), {name = "default:snow"})
+	minetest.set_node(vector.offset(base, 6, 0, 6), {name = "default:dirt"})
+	minetest.set_node(vector.offset(base, 6, 1, 6), {name = "default:snow"})
+	local open, capacity = R.places(vector.offset(base, 5, 0, 5), vector.offset(base, 12, 1, 9))
+	local shut = R.places(vector.offset(base, 0, 0, 5), vector.offset(base, 4, 1, 9))
+	local on_turf = #open == 10 and math.abs(capacity - 2 * (9 + 1 / 3) / 10000) < 1e-9 and #shut == 0
+
+	local hunter = {get_pos = function() return vector.offset(base, 0, 0.5, 0) end,
+		get_player_name = function() return "sa_check" end, get_look_dir = function() return vector.new(1, 0, 0) end,
+		get_properties = function() return {eye_height = 1.5} end, get_velocity = vector.zero}
+	local worn  -- of what lay about last
+	local function lying()  -- what lies about, taken up
+		local list = {}
+		for _, ent in pairs(minetest.luaentities) do
+			if ent.name == "__builtin:item" and ent.object:get_pos()
+				and vector.distance(ent.object:get_pos(), vector.offset(base, 9, 1, 0)) < 12 then
+				list[#list + 1] = ItemStack(ent.itemstring):get_name()
+				worn = ItemStack(ent.itemstring):get_wear()
+				ent.object:remove()
+			end
+		end
+		table.sort(list)
+		return table.concat(list, " ")
+	end
+	lying()
+	-- Throw `item` along the stage past a rabbit at `x` along and `z` across, its flight
+	-- taken in two steps: to x = 10, and to x = 18, past the wall.
+	local function fling(item, x, z)
+		local rabbit = minetest.add_entity(vector.offset(base, x, 0.5, z), "sa_animals:rabbit")
+		local obj = sa_animals.weapons.fly(vector.offset(base, 1, 0.7, 0), item, vector.new(18, 0, 0), hunter)
+		local ent, prey = obj:get_luaentity(), rabbit:get_luaentity()
+		ent:on_step(0.1)
+		obj:set_pos(vector.offset(base, 10, 0.7, 0))
+		ent:on_step(0.1)
+		if obj:get_pos() then
+			obj:set_pos(vector.offset(base, 18, 0.7, 0))
+			ent:on_step(0.1)
+		end
+		local result = {dead = rabbit:get_pos() == nil, scared = prey._fleeing ~= nil, flying = obj:get_pos() ~= nil, left = lying()}
+		rabbit:remove()
+		obj:remove()
+		return result
+	end
+	local STICK, SPEAR = "sa_animals:throwing_stick", "sa_animals:spear"
+	local hit, wide, past = fling(STICK, 6, 0), fling(STICK, 6, 0.45), fling(STICK, 12, 0.9)
+	local point, point_wide = fling(SPEAR, 6, 0), fling(SPEAR, 6, 0.45)
+	local walled = fling(STICK, 16, 0)
+	local stone_wear = {stick = worn, spear = fling(SPEAR, 16, 0) and worn}
+	local flight = hit.dead and hit.left == "sa_animals:rabbit " .. STICK and wide.dead and not past.dead and past.scared
+		and past.left == STICK and not past.flying and point.dead and not point_wide.dead and not walled.dead
+		and walled.left == STICK
+
+	local def = minetest.registered_items[STICK]
+	local rest = def.on_place(ItemStack(STICK), hunter, {type = "nothing"})
+	local thrown
+	for _, ent in pairs(minetest.luaentities) do
+		if ent.name == "sa_animals:thrown" and ent.object:get_pos() then
+			thrown = ent.object:get_velocity().x
+			ent.object:remove()
+		end
+	end
+	local punched = 0
+	local ref = {punch = function() punched = punched + 1 end}
+	local use = minetest.registered_items[SPEAR].on_use
+	use(ItemStack(SPEAR), hunter, {type = "node", under = base, above = base})
+	use(ItemStack(SPEAR), hunter, {type = "nothing"})
+	local idle = punched
+	use(ItemStack(SPEAR), hunter, {type = "object", ref = ref})
+	local made = {}
+	for _, recipe in ipairs(crafting.recipes.crafting_spot) do
+		made[ItemStack(recipe.output):get_name()] = true
+	end
+	check("rabbits freeze, then bolt, and live on open turf; a thrown stick sweeps wide, a spear only its point, a wall "
+		.. "stops them, and a miss frightens; the spear thrusts only at animals; they are made by hand, and rabbit is food",
+		table.concat(moods, " ") == "graze freeze bolt freeze bolt" and on_turf and flight and rest:is_empty()
+		and thrown == sa_animals.weapons.SPEED and idle == 0 and punched == 1 and made[SPEAR] and made[STICK]
+		and made["sa_animals:rabbit_meat"] and sa_food.FOODS["sa_animals:rabbit_meat"] ~= nil,
+		("%s; turf %d places (%.4f), shut in %d; stick: on the line %s (%s), 0.45 m off %s, 0.9 m off %s (scared %s, %s); "
+			.. "spear: on the line %s, 0.45 m off %s; behind a wall %s (%s); thrown %s left %s; thrusts %d, %d"):format(
+			table.concat(moods, " "), #open, capacity, #shut, tostring(hit.dead), hit.left, tostring(wide.dead),
+			tostring(past.dead), tostring(past.scared), past.left, tostring(point.dead), tostring(point_wide.dead),
+			tostring(walled.dead), walled.left, tostring(thrown), rest:to_string(), idle, punched))
+
+	local W = sa_animals.weapons
+	local straight = true
+	for _, v in ipairs({vector.new(18, 0, 0), vector.new(0, 0, -18), vector.new(-9, 6, 12), vector.new(5, -14, 3)}) do
+		local point_to = vector.rotate(vector.normalize(vector.new(1, 1, 0)), W.rotation(v))
+		straight = straight and vector.distance(point_to, vector.normalize(v)) < 1e-6
+	end
+	for y = 1, 3 do
+		minetest.set_node(vector.offset(base, 14, y, 0), {name = "default:dirt"})
+	end
+	local function at_earth(item)  -- thrown at a wall of earth
+		local obj = W.fly(vector.offset(base, 10, 1.7, 0), item, vector.new(18, 0, 0), hunter)
+		obj:get_luaentity():on_step(0.1)
+		obj:set_pos(vector.offset(base, 18, 1.7, 0))
+		obj:get_luaentity():on_step(0.1)
+		return obj
+	end
+	local stands = at_earth(SPEAR)
+	local pos = stands:get_pos()
+	local in_earth = pos ~= nil and math.abs(pos.x - (base.x + 13.5 - 0.5)) < 0.1 and vector.length(stands:get_velocity()) == 0
+		and stands:get_properties().pointable
+	local inv = minetest.create_detached_inventory("sa_check_spear", {})
+	inv:set_size("main", 1)
+	if in_earth then
+		local again = minetest.add_entity(pos, "sa_animals:thrown", stands:get_luaentity():get_staticdata())
+		in_earth = again:get_luaentity()._stuck ~= nil and again:get_properties().pointable
+		again:remove()
+		stands:get_luaentity():on_punch({is_player = function() return true end, get_inventory = function() return inv end})
+	end
+	local pulled = inv:contains_item("main", SPEAR) and stands:get_pos() == nil
+	local fallen = at_earth(SPEAR)
+	local stick_left = at_earth(STICK):get_pos() == nil and lying()
+	local earth_wear = worn
+	minetest.remove_node(vector.offset(base, 14, 2, 0))
+	if fallen:get_pos() then
+		fallen:get_luaentity():on_step(1.1)
+	end
+	local fell = fallen:get_pos() == nil and lying()
+	-- A rabbit sees the hunter at once: its brain run for half a second, with a hunter 10
+	-- m off, or 20.
+	local function seen(distance)
+		local obj = minetest.add_entity(vector.offset(base, 6, 0.5, 0), "sa_animals:rabbit")
+		local ent = obj:get_luaentity()
+		local players = minetest.get_connected_players
+		minetest.get_connected_players = function()
+			return {{get_pos = function() return vector.offset(base, 6 - distance, 0.5, 0) end,
+				get_player_control = function() return {sneak = false} end}}
+		end
+		ent.dtime = 0.1
+		for _ = 1, 5 do
+			ent.logic(ent)
+			ent.time_total = ent.time_total + 0.1
+		end
+		minetest.get_connected_players = players
+		local result = ent._fleeing and "bolts" or ent._frozen and "freezes" or "grazes"
+		obj:remove()
+		return result
+	end
+	-- Animals turn the short way, from any heading to any other.
+	local short_way = true
+	local turner = minetest.add_entity(vector.offset(base, 6, 0.5, 0), "sa_animals:rabbit")
+	for from = 0, 345, 15 do
+		for to = -345, 345, 15 do
+			local ent = turner:get_luaentity()
+			local function left()
+				return math.abs((math.rad(to) - turner:get_yaw() + math.pi) % (2 * math.pi) - math.pi)
+			end
+			turner:set_yaw(math.rad(from))
+			local before = left()
+			ent.dtime = 0.1
+			sa_animals.turn(ent, math.rad(to), 2)
+			if before < 3.1 and math.abs(math.max(before - 0.2, 0) - left()) > 1e-3 then short_way = false end
+		end
+	end
+	turner:remove()
+	local saw = seen(10) .. " " .. seen(20) .. " " .. seen(40)
+	-- The share of many headings drawn within `by` of `yaw`.
+	local function share(draw, yaw, by)
+		local n = 0
+		for _ = 1, 4000 do
+			if math.abs((draw() - yaw + math.pi) % (2 * math.pi) - math.pi) < by then n = n + 1 end
+		end
+		return n / 4000
+	end
+	local function near(x, y, by) return math.abs(x - y) < by end
+	local QUARTER = math.pi / 2
+	local away_first = true
+	for _, how in ipairs({{1, 20}, {2, 5}}) do  -- nearly always away, now and then not
+		local function draw() return R.heading(1, how[1], how[2]) end
+		away_first = away_first and near(share(draw, 1, QUARTER), 0.97, 0.02) and share(draw, 1, 0.3) > 0.7
+	end
+	local function dodge() return R.heading(1, 2, 20) end
+	local turned = near(share(dodge, 1 + QUARTER, 0.3), 0.39, 0.05) and near(share(dodge, 1 - QUARTER, 0.3), 0.39, 0.05)
+	check("a spear flies point first, and stands in earth, not stone, until pulled out or the earth is dug; a stick falls; a bolting "
+		.. "rabbit runs straight away, then at a right angle; it sees a hunter at once, and turns the short way",
+		saw == "bolts freezes grazes" and short_way and straight and in_earth and pulled and fell == SPEAR
+		and stick_left == STICK and point_wide.left == SPEAR and away_first and turned,
+		("point first %s, in earth %s, pulled out %s, earth dug: %s; stick: %s; away %s, turned %s; at 10, 20 and 40 m it %s; turns the short way %s"):format(tostring(straight),
+			tostring(in_earth), tostring(pulled), tostring(fell), tostring(stick_left), tostring(away_first), tostring(turned), saw, tostring(short_way)))
+
+	check("stone wears what is thrown at it more than earth does", near(earth_wear, 65535 / 50, 2)
+		and near(stone_wear.stick, 65535 / 10, 2) and near(stone_wear.spear, 65535 / 10, 2),
+		("earth %d, stone %d (stick), %d (spear)"):format(earth_wear, stone_wear.stick, stone_wear.spear))
+
+	-- At ease: home to the east (yaw -pi/2).
+	local function roam(distance)
+		return function()
+			return (sa_animals.roam({_home = vector.new(distance, 9, 0), object = {get_pos = vector.zero}}))
+		end
+	end
+	local homeward = {share(roam(0), 0, QUARTER), share(roam(16), -QUARTER, QUARTER), share(roam(160), -QUARTER, QUARTER)}
+	local short, long, least, most = 0, 0, 99, 0
+	for _ = 1, 4000 do
+		local _, metres = sa_animals.roam({_home = vector.zero(), object = {get_pos = vector.zero}})
+		least, most = math.min(least, metres), math.max(most, metres)
+		short, long = short + (metres < 2 and 1 or 0), long + (metres > 10 and 1 or 0)
+	end
+	local homes = true
+	for _, name in ipairs({"sa_animals:rabbit", "sa_animals:fish"}) do
+		local obj = minetest.add_entity(vector.offset(base, 6, 0.5, 0), name)
+		homes = homes and vector.distance(obj:get_luaentity()._home, vector.offset(base, 6, 0.5, 0)) < 0.01
+		obj:remove()
+	end
+	local way = sa_animals.way(1, function(yaw) return math.abs(yaw - 1) > 0.9 end)
+	local no_way = sa_animals.way(1, function() return false end)
+	check("animals roam about a home, where they were put: any way there, the more surely homeward the further off, in legs mostly "
+		.. "short and now and then long; they take the nearest clear way",
+		near(homeward[1], 0.5, 0.05) and near(homeward[2], 0.8, 0.04) and homeward[3] > 0.94 and near(short / 4000, 0.5, 0.05)
+		and near(long / 4000, 0.1, 0.03) and least >= 1 and most == 20 and homes and way == 2 and no_way == nil,
+		("homeward %.2f at home, %.2f at 16 m, %.2f at 160; legs %.2f under 2 m, %.2f over 10, from %.1f to %.1f; homes %s; way %s, %s")
+			:format(homeward[1], homeward[2], homeward[3], short / 4000, long / 4000, least, most, tostring(homes), tostring(way), tostring(no_way)))
+
+	-- A fish under water is safe from what is thrown.
+	local fish = minetest.add_entity(vector.new(-75, 41.5, 23), "sa_animals:fish")
+	local obj = W.fly(vector.new(-75, 45, 23), SPEAR, vector.new(0, -18, 0), hunter)
+	local ent = obj:get_luaentity()
+	ent:on_step(0.1)
+	obj:set_pos(vector.new(-75, 41, 23))
+	ent:on_step(0.1)
+	check("water stops what is thrown", fish:get_pos() ~= nil and obj:get_pos() == nil,
+		("fish alive %s, spear still flying %s"):format(tostring(fish:get_pos() ~= nil), tostring(obj:get_pos() ~= nil)))
+	for _, e in pairs(minetest.luaentities) do
+		if (e._scare or e.name == "__builtin:item") and e.object:get_pos() then e.object:remove() end
+	end
+end
+
 local function generated(finish)
 	local minp, maxp = vector.new(-80, -16, -80), vector.new(79, 47, 79)
 	minetest.emerge_area(minp, maxp, function(_, _, remaining)
@@ -2840,6 +3315,9 @@ local function generated(finish)
 		water_in_world()
 		felling_in_world()
 		food_in_world()
+		animal_numbers()
+		fish_in_world()
+		hunting_in_world()
 		finish()
 	end)
 end

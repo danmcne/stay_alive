@@ -248,6 +248,9 @@ minetest.register_tool("sa_craft:digging_stick", {
 		groupcaps = {crumbly = {times = {[2] = 1.2, [3] = 0.35}, uses = 60, maxlevel = 1}},
 		damage_groups = {fleshy = 2},
 	},
+	-- Struck at a fish in the water, it stuns one now and then (mods/sa_animals); it is
+	-- no fish spear (the user, 2026-12-06).
+	groups = {club = 1},
 })
 
 crafting.register_recipe({

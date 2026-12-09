@@ -69,12 +69,17 @@ local function eat(stack, user)
 end
 sa_food.eat = eat
 
-for name in pairs(FOODS) do
-	local def = minetest.registered_items[name]
+-- Make `name` a food (f: kg, per_100g, what); other mods add theirs here.
+function sa_food.register(name, f)
+	FOODS[name] = f
 	minetest.override_item(name, {
-		description = ("%s (%.0f kcal)"):format(def.description, sa_food.kcal(name)),
+		description = ("%s (%.0f kcal)"):format(minetest.registered_items[name].description, sa_food.kcal(name)),
 		on_use = eat,
 	})
+end
+
+for name, f in pairs(table.copy(FOODS)) do
+	sa_food.register(name, f)
 end
 
 -- Wild fruit is rare (the user, 2026-11-28: in Minetest Game every broadleaf tree of

@@ -189,7 +189,9 @@ In the game:
   and shivering through a cold night, use up the reserve; below a quarter you are
   tired, slower, and shiver less. Rest refills it from the body's fat, most of the way in a night, but not while you are cold (shivering,
   or hypothermic). The Special key (E), held with a direction key, runs, for more of
-  the reserve over the distance, but not when you are out of breath; the sneak key
+  the reserve over the distance, and takes your stamina as walking uphill does (out of
+  breath in some 50 seconds on the level; a slope's climb adds to it); out of breath
+  you only walk. The sneak key
   creeps, which is light work. Backward you go at 0.6 of your forward speed, sideways
   at 0.4.
 - Things fall (`mods/sa_world/falling.lua`): earth (soil, sand, clay, snow and their
@@ -225,6 +227,28 @@ In the game:
   and worms now and then where the ground is not cold. Mushrooms are not eaten. The display
   shows fat and what is digesting. Wild fruit is rare: one tree in ten bears apples, and
   picked fruit does not grow back. Not yet: hunger as a sign, cooking, other wild foods.
+- Fish (`mods/sa_animals`, on `mods/mobkit`): a few along the banks of still water two
+  or more deep, the sea's included, not in caves (some 8 to 42 in a 480 m square of
+  Carpathian land). Each place keeps a number (`numbers.lua`), which varies about what
+  it can carry; fished out, it stays poor for days and fills again over weeks of game
+  time as others move in. Fish are made from that number near a player, out of sight.
+  A fish takes fright at a player
+  within 6 m, or within 1.5 m of one creeping (the sneak key), and darts off. A
+  spear takes a fish at rest one time in two, a fleeing one in eight; a stick struck at
+  it (the digging stick) half as often; the hand one in twenty. Reach is short, so from
+  the bank most fish are out of it without a spear. A fish is some 200 kcal, eaten raw for now.
+  For testing, the setting `stay_alive_test_hunting` makes ten times as many fish and
+  rabbits, much less shy, counted apart from the game's own.
+- Rabbits (`mods/sa_animals`): on open ground, about two to a hectare of grass, fewer
+  among conifers, in snow and in deserts, in numbers kept as the fish's are. One freezes at a player within 28 m and bolts within 14, or 7 if you
+  creep, faster than you run: away, then at a right angle, and so on, and now and then the wrong
+  way. At ease, rabbits and fish keep about a home, and come back to it when chased off. Cut up at a crafting spot with a blade: four pieces of
+  meat, some 170 kcal each, eaten raw for now. The model is a simple one of our own.
+- The spear (two sticks and a blade) reaches 1.2 m further than the hand, and its punch
+  thrusts. The throwing stick (a stick and a blade) is thrown with the place key, and
+  kills what it sweeps past on its way; so is the spear, whose point alone hits, and
+  which stands in soft ground or wood until you pull it out. Aim decides. Thrown against
+  stone or ice, either wears five times as fast.
 - Light (`mods/sa_light`): a phone or a lantern lights the square at your head while
   you hold it, and a lantern set down lights the camp, until the battery runs flat
   (the phone some eight game hours, the lantern 24); the bar under the item shows
@@ -309,6 +333,12 @@ installation is needed.
   taken and what is left out).
 - **naturalslopeslib** 1.5 by Karamel (LGPL 2.1+; models CC0, rough models by DanRPI),
   unchanged, from Exile, in `mods/naturalslopeslib`.
+- **spears** by Echoes91, as shipped with Exile: its throwing and hitting sounds (CC BY
+  3.0), in `mods/sa_animals` as `sa_animals_throw.ogg` and `sa_animals_hit.ogg`; how a
+  thrown spear flies and sticks follows it (the code, LGPL 2.1, is not used).
+- **mobkit** by TheTermos (MIT), unchanged, as shipped with Exile, in `mods/mobkit`.
+  The fish's model and texture are Exile's gundu (Jan Wielkiewicz, CC BY-SA 4.0), in
+  `mods/sa_animals` as `sa_animals_fish.b3d` and `sa_animals_fish.png`, a stand-in.
 - **Exile** (GPLv3): the crafting mod by rubenwardy (LGPL 2.1+), in `mods/crafting`,
   with the change noted in its README; the grafitti API (AspireMint, adapted by Dokimi),
   in `mods/grafitti`; in `mods/sa_craft`, the crafting spot and its texture, the
@@ -321,8 +351,8 @@ installation is needed.
   spot and its texture (Dokimi, CC BY-SA 3.0); in `mods/sa_craft`, the lever and its texture (Dokimi, CC BY-SA 3.0). The fire's flame and the flint and steel use Minetest Game's
   fire textures, and the field guide its written book's. The menu icon is from Survive, Dan McNeill's
   Exile fork. Planned: the temperature field, the illness
-  framework, the shelter check and the animal ecosystem (permanent populations on
-  mobkit), credited file by file when copied.
+  framework, the shelter check and the rest of the animal ecosystem (breeding),
+  credited file by file when copied.
 
 ## Sources
 

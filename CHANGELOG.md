@@ -7,6 +7,9 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- Running takes stamina: each metre run on land costs about 1 kcal per kg per km
+  besides the run's rate, so on the level you are out of breath in some 50 seconds,
+  as walking up a slope of one in five or six; a slope's climb or descent adds to it.
 - Rest refills the reserve from the body's fat, not from nothing; work with an empty
   reserve draws on fat.
 
@@ -96,6 +99,15 @@ All notable changes to this project are recorded here. The format follows
   the stomach's litre with water and passes on at 2.5 kcal a minute, into the reserve
   first and then fat. The display shows fat and what is digesting. Eating no longer
   heals.
+- Fish: few, along the banks of deep still water, in numbers that vary about what each
+  place can carry and come back over weeks where it has been fished out; shy (they flee a player
+  who does not creep up) and fast; caught with a stick struck at them (the digging stick) or,
+  rarely, by hand; about 200 kcal each; called just "fish" in play; only in water
+  open to the sky, not in caves. A miss says so. The setting
+  `stay_alive_test_hunting` (for testing) makes ten times the fish and rabbits, less shy. mobkit (TheTermos, MIT) vendored unchanged.
+- The spear, with a longer reach, for fish and other animals; the throwing stick, thrown
+  with the place key, and worn more by stone and ice. Rabbits, which freeze and then
+  bolt; their meat. Animals keep about a home.
 - Grubs and worms: digging a rotting log, or the earth under one (or where one lay),
   finds them now and then where the ground is not cold; eaten raw.
 - Mushrooms are not eaten (they are hard to tell apart).

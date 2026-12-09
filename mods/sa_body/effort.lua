@@ -124,6 +124,21 @@ function E.swim(metres, pace)
 	return metres * E.SWIM_MET_S * (pace or 1) ^ 2 * E.MET_W
 end
 
+-- Metabolic energy of running `metres` on land, beyond the run's rate (W.MET.running,
+-- its cost to the reserve over a day), J; an event, as climbing is (the user,
+-- 2026-12-06: running on the level should take stamina about as walking uphill does,
+-- and running up or down a slope cost that and the slope's besides). Running costs
+-- about 1 kcal per kg per km on the level, whatever the speed, about twice walking at
+-- its most economical (Margaria, Cerretelli, Aghemo and Sassi, "Energy cost of
+-- running", J. Appl. Physiol. 18, 1963, as summarised; not read): what climbing a
+-- tenth of a metre costs, so a run on the level is like a walk up a slope of one in
+-- six. At the game's run, 6.4 m a second, about 2 kW: with the run's rate, out of
+-- breath in some 50 seconds, as walking up a slope of one in five.
+E.RUN_J_KG_M = 1 * KCAL / 1000
+function E.run(metres)
+	return metres * E.RUN_J_KG_M * E.MASS
+end
+
 -- Advance both stocks:
 --   work    metabolism of the activity, W (not shivering, not climbing)
 --   shiver  shivering, W
