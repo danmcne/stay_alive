@@ -915,27 +915,93 @@ local function run()
 			spent(e_swim), spent(e_slow), spent(e_float), spent(e_walk), spent(e_run), per_metre, tostring(run_s)))
 
 	-- A dry night in snow country, standing, through M.advance as in play: the
-	-- unprepared shiver their reserve away and their limbs fail by morning; the
-	-- prepared shiver a little, which costs them a fifth of it.
+	-- unprepared shiver their reserve away, then on fat, until shivering is spent and
+	-- fades (effort.lua, shivering endurance); their limbs fail before dawn, and they
+	-- black out by morning (the user, 2026-12-09: such a night "should have a pretty good
+	-- chance of dying"). The prepared shiver a little, which costs them a fifth of the
+	-- reserve.
 	local function stand_night(clothing)
 		local b = {state = M.neutral_state(), water = 0, effort = E.fresh(), clothing = clothing}
 		local sit = {heat = 0, humidity = 50, y = 0, open_sky = true, exposure = 1, activity = "still",
 			clothing = clothing, wet = 0, depth = 0}
-		local out, low = nil, 1
+		local out, low, at = nil, 1, {}
 		for t = 1, 1600 do  -- from 18:00 to 10:00
 			sit.timeofday = (18 / 24 + t * game_min / 1440) % 1
 			_, out = M.advance(b, sit, 1, game_min, 0)
 			low = math.min(low, b.effort.reserve / E.RESERVE)
-			if out.limbs_fail then break end
+			for _, k in ipairs({"limbs_fail", "blackout"}) do
+				at[k] = at[k] or out[k] and (18 + t * game_min / 60) % 24
+			end
+			if out.blackout then break end
 		end
-		return out, low
+		return out, low, at
 	end
-	local o_u, low_u = stand_night(dress.unprepared)
-	local o_p, low_p = stand_night(dress.prepared)
-	check("a dry night in snow country wears out the unprepared; the prepared keep more than half their reserve",
-		o_u.limbs_fail and low_u < 0.05 and not o_p.limbs_fail and low_p > 0.5,
-		("unprepared: limbs %.1f, lowest reserve %.0f%%; prepared: limbs %.1f, lowest reserve %.0f%%"):format(
-			o_u.t_limbs, 100 * low_u, o_p.t_limbs, 100 * low_p))
+	local _, low_u, at_u = stand_night(dress.unprepared)
+	local o_p, low_p, at_p = stand_night(dress.prepared)
+	check("a dry night in snow country kills the unprepared: the reserve gone, shivering spent, limbs failing before "
+		.. "dawn, then blackout; the prepared keep more than half their reserve",
+		low_u < 0.05 and at_u.limbs_fail and at_u.limbs_fail < 7 and at_u.blackout ~= nil
+		and not at_p.limbs_fail and low_p > 0.5,
+		("unprepared: lowest reserve %.0f%%, limbs fail at %s h, blackout at %s h; prepared: limbs %.1f, lowest "
+			.. "reserve %.0f%%"):format(100 * low_u, tostring(at_u.limbs_fail), tostring(at_u.blackout), o_p.t_limbs,
+			100 * low_p))
+	-- Shivering endurance (effort.lua): 37 h at 200 W, 3 h at 65% of the most; at the most,
+	-- spent within the hour; then it fades 17% an hour; not shivering, it comes back.
+	do
+		local s = effort_with({})
+		local hard = 0
+		while (s.shiver_spent or 0) == 0 and hard < 3600 do
+			E.shiver_step(s, E.SHIVER_MAX, 60)
+			hard = hard + 60
+		end
+		for _ = 1, 60 do E.shiver_step(s, E.SHIVER_MAX, 60) end
+		local an_hour_on = E.shiver_cap(s)
+		E.shiver_step(s, 0, 2 * 3600)
+		local rested = E.shiver_cap(s)
+		local mild = effort_with({})
+		E.shiver_step(mild, 150, 24 * 3600)
+		check("shivering endurance: long when moderate, short when hard; spent, it fades, and rest restores it",
+			math.abs(E.endurance(E.F_200) - 37) < 1e-6 and math.abs(E.endurance(0.65) - 3) < 1e-6 and hard < 1800
+			and math.abs(an_hour_on - math.exp(-0.17)) < 0.01 and rested > an_hour_on and mild.shiver_load < 1
+			and E.shiver_cap(mild) == 1,
+			("at the most spent in %d min; an hour on, %.2f left; after 2 h of rest %.2f; a day at 150 W, %.2f of "
+				.. "endurance"):format(hard / 60, an_hour_on, rested, mild.shiver_load))
+	end
+	-- Cold and tired, slow, but a block can still be climbed (a jump rising over 0.85 m: the
+	-- feet need 0.8, player.lua); not with failing limbs,
+	-- without stamina, or lying (the user's morning in a cave, 2026-12-09).
+	do
+		local spent = effort_with({reserve = 0})
+		local stiff = {t_limbs = 29.6, limbs_fail = false}
+		local speed, jump = M.movement(stiff, spent, false, false, false)
+		local _, failed = M.movement({t_limbs = 27.5, limbs_fail = true}, effort_with({}), false, false, false)
+		local _, breathless = M.movement(stiff, effort_with({stamina = 0}), false, false, false)
+		local _, abed = M.movement(stiff, effort_with({}), true, false, false)
+		check("cold and tired you move slowly but climb a block, unless your limbs fail or you are out of breath",
+			speed < 0.3 and jump == M.JUMP and 6.5 ^ 2 * jump ^ 2 / (2 * 2 * 9.81) > 0.85 and failed == 0 and breathless == 0 and abed == 0,
+			("speed %.2f, jump %s; limbs failed %s, out of breath %s, lying %s"):format(speed, jump, failed, breathless, abed))
+	end
+	-- Soaked clothes dry on game time, from the body's heat (the user, 2026-12-09):
+	-- partly dressed, under a roof in mild air, more than half dry in six game hours
+	-- (on the heat clock, a fifth of that); a fire a metre off dries them faster.
+	do
+		local function drying(irradiance)
+			local cl = dress.partly
+			local full = W.WATER_PER_CLO * cl.clo
+			local b = {state = M.neutral_state(), water = full, effort = E.fresh(), clothing = cl}
+			local sit = {heat = 50, humidity = 50, y = 0, open_sky = false, exposure = 0.5, activity = "still",
+				clothing = cl, wet = 1, depth = 0, irradiance = irradiance, timeofday = 0.5}
+			for _ = 1, math.floor(6 * 60 / game_min) do
+				sit.wet = b.water / full
+				M.advance(b, sit, 1, game_min, 0)
+			end
+			return b.water / full
+		end
+		local left, by_fire = drying(0), drying(360)
+		check("soaked clothes dry from the body's heat within hours of game time, faster by a fire",
+			left < 0.5 and by_fire < left - 0.05, ("after six game hours %.0f%% of the water left; a fire a metre off, %.0f%%"):format(
+				100 * left, 100 * by_fire))
+	end
 	-- Water through M.advance, as in play: half a warm game day standing costs the body
 	-- fluids, and digging through it more (sweat).
 	do
@@ -2177,6 +2243,42 @@ local function spread_in_world()
 		end
 	end
 
+	-- Taken up where it lay wet in rain, a stack stays wet, after rain for what is left of
+	-- the time (DRY_H, 600 s); taken up dry, dry. Beside a burning fire, a wet thing dries
+	-- six times as fast across a face, half that across an edge.
+	local now = minetest.get_gametime()
+	local open = at(20, 0, 10)
+	minetest.set_node(vector.offset(open, 0, -1, 0), {name = "default:stone"})
+	minetest.set_node(open, {name = "sa_fire:fire_stack"})
+	local function picked(weather)
+		sa_body.rain_near = function() return weather end
+		local item = ItemStack("sa_fire:fire_stack")
+		minetest.registered_nodes["sa_fire:fire_stack"].preserve_metadata(open, minetest.get_node(open), {}, {item})
+		return item:get_meta():get_int("wet_until")
+	end
+	local in_rain, after_rain, taken_dry = picked({mm_h = 4}), picked({mm_h = 0, last = now - 300}), picked(nil)
+	sa_body.rain_near = rain_near
+	minetest.remove_node(open)
+	local fire_at, face, edge = at(24, 0, 10), at(25, 0, 10), at(25, 0, 11)
+	fire_with(5, fire_at)
+	for _, p in ipairs({face, edge}) do
+		minetest.set_node(vector.offset(p, 0, -1, 0), {name = "default:stone"})
+		minetest.set_node(p, {name = "sa_fire:fire_out"})
+		minetest.get_meta(p):set_int("wet_until", now + 600)
+	end
+	sa_fire.burn(fire_at, 10)
+	local face_dried, edge_dried = now + 600 - minetest.get_meta(face):get_int("wet_until"),
+		now + 600 - minetest.get_meta(edge):get_int("wet_until")
+	check("what is taken up wet in rain stays wet, after rain for the time left; beside a fire wet things dry faster",
+		in_rain - now == 600 and after_rain - now == 300 and taken_dry == 0
+		and math.abs(face_dried - 50) <= 1 and math.abs(edge_dried - 25) <= 1,
+		("wet for %d s in rain, %d after it, %d dry; in 10 s beside a fire %d s dried across a face, %d across an edge")
+			:format(in_rain - now, after_rain - now, taken_dry, face_dried, edge_dried))
+	for _, p in ipairs({fire_at, face, edge}) do
+		minetest.remove_node(p)
+		minetest.remove_node(vector.offset(p, 0, -1, 0))
+	end
+
 	-- Wet wood: fed to a smaller fire it smothers it; a bigger fire takes it.
 	local soggy = ItemStack("sa_fire:fire_out")
 	soggy:get_meta():set_float("fuel", 3)
@@ -2907,6 +3009,15 @@ local function fish_in_world()
 	local back = #fish()
 	N.step(far, day)
 	local still_back = #fish()
+	local _, home = N.place(key)  -- the block's animals share a home, one of its places
+	local homed = home ~= nil and still_back > 0
+	for _, ent in ipairs(fish()) do
+		homed = homed and vector.equals(ent._home, home)
+	end
+	local of_places = false
+	for _, q in ipairs(places) do
+		of_places = of_places or (home and vector.equals(q, home))
+	end
 	N.set(key, 1, day)
 	N.step(close, day)
 	local over_seen = #fish()
@@ -2918,6 +3029,7 @@ local function fish_in_world()
 	local none = #fish()
 	N.step(far, day + 1000)
 	local returned = #fish()
+	local kept = home ~= nil and vector.equals(select(2, N.place(key)), home)
 	leave()
 	local own = N.get(key)
 	minetest.settings:set_bool("stay_alive_test_hunting", true)
@@ -2937,14 +3049,14 @@ local function fish_in_world()
 	N.kinds["sa_animals:fish"] = find
 	check("fish: they live at the bank of water two deep, not in a puddle or a cave; a block's number is made near a "
 		.. "player, out of sight, and no more; one caught is one fewer; they come back as the player does, and, "
-		.. "fished out, with time",
+		.. "fished out, with time; a block's fish keep one home, one of its places",
 		at_bank and #dry == 0 and #cave == 0 and wild ~= nil and wild > 5 and made == wild and fewer == wild - 1
 		and in_sight == 0 and back == 3 and still_back == 3 and over_seen == 3 and over_unseen == 1 and none == 0
-		and returned > 5,
+		and returned > 5 and homed and of_places and kept,
 		("%d places in the pond (at its bank %s), %d in a puddle, %d in a cave; number %s, made %d, one caught %s; of 3, in "
-			.. "sight %d made, out of sight %d, then %d; of 1, left in sight %d, out of sight %d; of 0, %d, long after %d"
-			):format(#places, tostring(at_bank), #dry, #cave, tostring(wild), made, tostring(fewer), in_sight, back,
-			still_back, over_seen, over_unseen, none, returned))
+			.. "sight %d made, out of sight %d, then %d; of 1, left in sight %d, out of sight %d; of 0, %d, long after %d; "
+			.. "home %s, one of the places %s, kept %s"):format(#places, tostring(at_bank), #dry, #cave, tostring(wild), made, tostring(fewer), in_sight, back,
+			still_back, over_seen, over_unseen, none, returned, tostring(homed), tostring(of_places), tostring(kept)))
 	local inv = minetest.create_detached_inventory("sa_check_fish", {})
 	inv:set_size("main", 8)
 	local wield = ItemStack("sa_craft:digging_stick")
@@ -3246,6 +3358,226 @@ local function hunting_in_world()
 	end
 end
 
+local function traps_in_world()
+	local A, N, T = sa_animals, sa_animals.numbers, sa_animals.traps
+	minetest.settings:set_bool("stay_alive_test_hunting", false)
+	local function near(x, y, by) return math.abs(x - y) <= by end
+
+	-- The visits curve against the roaming itself: an animal going at 1 m/s about a home at
+	-- the origin, its place taken every quarter metre; the share of time in rings about home.
+	local at, rings = vector.zero(), {0, 0, 0}
+	local self = {_home = vector.zero(), object = {get_pos = function() return at end}}
+	local RINGS = {{0, 3}, {7, 9}, {15, 17}}
+	local samples = 0
+	for _ = 1, 60000 do
+		local yaw, metres = A.roam(self)
+		local step = vector.multiply(minetest.yaw_to_dir(yaw), 0.25)
+		for _ = 1, math.floor(metres * 4) do
+			at = vector.add(at, step)
+			local d = math.sqrt(at.x * at.x + at.z * at.z)
+			for i, ring in ipairs(RINGS) do
+				if d >= ring[1] and d < ring[2] then rings[i] = rings[i] + 1 end
+			end
+			samples = samples + 1
+		end
+	end
+	local fits, shown = true, {}
+	for i, ring in ipairs(RINGS) do
+		local density = rings[i] / samples / (math.pi * (ring[2] ^ 2 - ring[1] ^ 2))
+		local model = A.visits((ring[1] + ring[2]) / 2, 1) * math.pi / 4
+		fits = fits and near(density / model, 1, 0.15)
+		shown[#shown + 1] = ("%.2f"):format(density / model)
+	end
+	check("the visits of a roaming animal to a square follow its roaming (within 15%)", fits,
+		"simulated over curve, at 1.5, 8 and 16 m: " .. table.concat(shown, ", "))
+
+	-- A stage: stone, a pool of still water on sand, and a snare on the stone.
+	local base = vector.new(-78, 43, 60)
+	for x = 0, 12 do
+		for z = 0, 6 do
+			for y = 0, 3 do
+				local pool = x >= 6 and x <= 10 and z >= 1 and z <= 4
+				minetest.set_node(vector.offset(base, x, y, z), {name = y == 0 and (pool and "default:sand" or "default:stone")
+					or (y == 1 and pool and "default:river_water_source") or "air"})
+			end
+		end
+	end
+	local snare_at = vector.offset(base, 2, 1, 2)
+	minetest.set_node(snare_at, {name = "sa_animals:snare"})
+	minetest.registered_nodes["sa_animals:snare"].after_place_node(snare_at)
+	local snare = T.list[minetest.hash_node_position(snare_at)]
+	local RABBIT, FISH = "sa_animals:rabbit", "sa_animals:fish"
+	local function stand_in(name)
+		return {name = name, object = {remove = function() end}}
+	end
+	-- Rabbits coming into the snare, one at a time, the snare emptied after each.
+	local function tries(rec, name, square, bait, n)
+		local got = 0
+		for _ = 1, n do
+			rec.caught, rec.bait = nil, bait
+			if T.enter(stand_in(name), square) then got = got + 1 end
+		end
+		rec.caught, rec.bait = nil, nil
+		return got / n
+	end
+	local snared = tries(snare, RABBIT, snare_at, nil, 2000)
+	local snared_baited = tries(snare, RABBIT, snare_at, "default:apple", 2000)
+	local fish_in_snare = tries(snare, FISH, snare_at, nil, 200)
+	local beside = tries(snare, RABBIT, vector.offset(snare_at, 1, 0, 0), nil, 200)
+	snare.caught = RABBIT
+	local full = T.enter(stand_in(RABBIT), snare_at)
+	snare.caught = nil
+	local eaten = true
+	for _ = 1, 20 do
+		snare.caught, snare.bait = nil, "default:apple"
+		if not T.enter(stand_in(RABBIT), snare_at) then eaten = eaten and snare.bait == nil end
+	end
+	snare.caught, snare.bait = nil, nil
+
+	-- The fish trap: set on the sand under the water, not on stone, nor on sand in the air.
+	local inv = minetest.create_detached_inventory("sa_check_traps", {})
+	inv:set_size("main", 8)
+	local said = {}
+	local player = {is_player = function() return true end, get_player_name = function() return "sa_check" end,
+		get_inventory = function() return inv end, get_pos = function() return base end,
+		get_player_control = function() return {} end}
+	local chat = minetest.chat_send_player
+	minetest.chat_send_player = function(_, text) said[#said + 1] = text end
+	local trap_item = minetest.registered_items["sa_animals:fish_trap"]
+	local function set_on(pos)
+		return trap_item.on_place(ItemStack("sa_animals:fish_trap"), player, {type = "node", under = pos, above = vector.offset(pos, 0, 1, 0)})
+	end
+	local bottom = vector.offset(base, 7, 0, 2)
+	local on_stone = set_on(vector.offset(base, 1, 0, 1)):get_count()
+	local dry_sand = vector.offset(base, 1, 0, 5)
+	minetest.set_node(dry_sand, {name = "default:sand"})
+	on_stone = on_stone + set_on(dry_sand):get_count()
+	local placed = set_on(bottom):is_empty() and minetest.get_node(bottom).name == "sa_animals:fish_trap_on_sand"
+	local basket = T.list[minetest.hash_node_position(vector.offset(bottom, 0, 1, 0))]
+	local water = vector.offset(bottom, 0, 1, 0)
+	local plain = tries(basket, FISH, vector.offset(water, 0, 1, 0), nil, 2000)
+	local baited = tries(basket, FISH, vector.offset(water, 0, 1, 0), "sa_food:worms", 2000)
+	local rabbit_in_basket = tries(basket, RABBIT, water, nil, 200)
+	check("a trap takes only what comes into it, and only by chance: a snare a rabbit in four, or with bait in two, a fish trap a fish in "
+		.. "twenty, or with bait in two; what is not caught eats the bait; a full trap takes nothing; a fish trap stands "
+		.. "on the bottom of still water",
+		near(snared, 1 / 4, 0.04) and near(snared_baited, 1 / 2, 0.04) and fish_in_snare == 0 and beside == 0 and not full and eaten and on_stone == 2
+		and placed and basket ~= nil and near(plain, 1 / 20, 0.015) and near(baited, 1 / 2, 0.04) and rabbit_in_basket == 0,
+		("snare %.3f, baited %.3f (fish %.2f, beside %.2f, full %s, bait eaten %s); fish trap on stone %d left, on sand %s, %.3f, "
+			.. "baited %.3f, rabbits %.2f"):format(snared, snared_baited, fish_in_snare, beside, tostring(full), tostring(eaten), on_stone,
+			tostring(placed), plain, baited, rabbit_in_basket))
+
+	-- Bait draws the animals whose home is near, of its kind: from 10 m, three legs in four
+	-- lead toward it (sa_animals.roam: sure 10 / 26).
+	snare.bait = "default:apple"
+	local home_near, home_far = vector.offset(snare_at, 10, 0, 0), vector.offset(snare_at, 20, 0, 0)
+	local lured = T.lure(RABBIT, home_near) and vector.equals(T.lure(RABBIT, home_near), snare_at)
+		and T.lure(RABBIT, home_far) == nil and T.lure(FISH, home_near) == nil
+	local roams = {_home = home_near, name = RABBIT, object = {get_pos = function() return home_near end}}
+	local toward = 0
+	for _ = 1, 200 do
+		local yaw = A.roam(roams)
+		if math.cos(yaw - minetest.dir_to_yaw(vector.direction(home_near, snare_at))) > 0 then toward = toward + 1 end
+	end
+	snare.caught = RABBIT
+	local not_when_full = T.lure(RABBIT, home_near) == nil
+	snare.caught, snare.bait = nil, nil
+
+	-- Away from players: a block of one rabbit, its home 4 m from the snare, over a day.
+	local block = vector.floor(vector.divide(snare_at, 16))
+	local key, fish_key = N.key(RABBIT, block), N.key(FISH, block)
+	N.set_place(key, 1, vector.offset(snare_at, 4, 0, 0))
+	N.set_place(fish_key, 5, snare_at)
+	local seconds = 86400 / tonumber(minetest.settings:get("time_speed"))
+	local function away(bait, days, n)
+		local got, ate, fewer = 0, 0, true
+		for _ = 1, n do
+			N.set(key, 1, 100)
+			N.set(fish_key, 5, 100)
+			snare.caught, snare.bait, snare.day = nil, bait, 100
+			T.away(snare, 100 + days)
+			if snare.caught then
+				got = got + 1
+				fewer = fewer and N.get(key) == 0 and snare.from == key and snare.caught == RABBIT
+			elseif bait and not snare.bait then
+				ate = ate + 1
+			end
+		end
+		snare.caught, snare.bait = nil, nil
+		return got / n, ate / n, fewer
+	end
+	local expected = 1 - math.exp(-A.visits(4, A.rabbit.PACE) * seconds / 4)
+	local plain_day, _, fewer = away(nil, 1, 2000)
+	local baited_day, ate = away("default:apple", 1, 2000)
+	local none = away(nil, 0, 200)
+	local days = T.animal_days(2, 2, 0, 10, 20) == 20 and near(T.animal_days(0, 1, 0, 0, 14), 14 * math.exp(-1), 1e-9)
+		and T.animal_days(3, 1, 5, 0, 5) == 15
+	check("bait draws animals whose home is near; away from players a trap catches as often as animals come to it, "
+		.. "and takes one from the numbers",
+		lured and toward > 130 and not_when_full and near(plain_day, expected, 0.04) and fewer and baited_day > plain_day + 0.05
+		and near(ate, 0.35, 0.1) and none == 0 and days,
+		("lured %s, toward %d of 200, full %s; a day: %.3f caught (expected %.3f), one fewer %s; baited %.3f, bait eaten %.2f; "
+			.. "no time %.2f; animal-days %s"):format(tostring(lured), toward, tostring(not_when_full), plain_day, expected,
+			tostring(fewer), baited_day, ate, none, tostring(days)))
+
+	-- The place key takes the catch, or finds that it slipped the noose (back among its own);
+	-- digging takes up the trap with its bait, and leaves the bottom as it was.
+	local click = minetest.registered_nodes["sa_animals:snare"].on_rightclick
+	N.set(key, 0, 100)
+	snare.caught, snare.from, snare.caught_day = RABBIT, key, minetest.get_day_count() + minetest.get_timeofday() - 10
+	click(snare_at, nil, player, ItemStack())
+	local slipped = inv:is_empty("main") and N.get(key) == 1 and snare.caught == nil
+	snare.caught, snare.caught_day = RABBIT, minetest.get_day_count() + minetest.get_timeofday()
+	click(snare_at, nil, player, ItemStack())
+	local taken = inv:remove_item("main", "sa_animals:rabbit"):get_count() == 1
+	local stack = click(snare_at, nil, player, ItemStack("default:apple 2"))
+	local bait_set = snare.bait == "default:apple" and stack:get_count() == 1
+	basket.bait = "sa_food:worms"
+	minetest.registered_nodes["sa_animals:fish_trap_on_sand"].on_dig(bottom, minetest.get_node(bottom), player)
+	local lifted = minetest.get_node(bottom).name == "default:sand" and inv:contains_item("main", "sa_animals:fish_trap")
+		and inv:contains_item("main", "sa_food:worms") and T.list[minetest.hash_node_position(water)] == nil
+	-- A rabbit fleeing toward the pool from its edge, facing it, goes along the edge, not in.
+	local runner = minetest.add_entity(vector.offset(base, 5, 0.5, 2), RABBIT)
+	local r_ent = runner:get_luaentity()
+	runner:set_yaw(-math.pi / 2)  -- east, into the pool
+	r_ent.dtime, r_ent._fleeing, r_ent._leg, r_ent._leg_ends, r_ent._run = 0.1, math.huge, 1, math.huge, -math.pi / 2
+	r_ent._from = {get_pos = function() return vector.offset(base, 0, 0.5, 2) end}
+	r_ent.logic(r_ent)
+	local v = runner:get_velocity()
+	runner:remove()
+	check("a rabbit fleeing toward water goes along its edge, not into it", v.x < 0.01 and math.hypot(v.x, v.z) > 9,
+		("velocity %.1f east, %.1f north"):format(v.x, v.z))
+	minetest.chat_send_player = chat
+	-- A rabbit's own step brings it into the snare (made sure to catch); jostling back into
+	-- the square it has just left is no new visit.
+	snare.caught, snare.bait = nil, nil
+	local SNARE = T.KINDS.snare.catch
+	T.KINDS.snare.catch = {1, 1}
+	local obj = minetest.add_entity(vector.offset(snare_at, 0, -0.5, 0), RABBIT)
+	local ent = obj:get_luaentity()
+	ent.dtime = 0.1
+	ent.logic(ent)
+	local stepped_in = obj:get_pos() == nil and snare.caught == RABBIT
+	obj:remove()
+	T.KINDS.snare.catch = SNARE
+	snare.caught = nil
+	local enter, entered = T.enter, 0
+	T.enter = function() entered = entered + 1 return false end
+	local walker = {}
+	for _, x in ipairs({0, 1, 0, 2, 0}) do
+		A.moved(walker, vector.offset(base, x, 1, 0))
+	end
+	T.enter = enter
+	check("a rabbit that steps into a snare is caught; stepping straight back into the square it left is no new visit",
+		stepped_in and entered == 3, ("caught %s; of five squares, three back and forth, %d visits"):format(tostring(stepped_in), entered))
+	minetest.remove_node(snare_at)
+	local gone = T.list[minetest.hash_node_position(snare_at)] == nil
+	check("the place key takes a catch or finds it slipped free, and baits; digging takes up a trap with its bait",
+		slipped and taken and bait_set and lifted and gone,
+		("slipped %s, taken %s, baited %s, lifted %s, gone %s; said: %s"):format(tostring(slipped), tostring(taken),
+			tostring(bait_set), tostring(lifted), tostring(gone), table.concat(said, " | ")))
+end
+
 local function generated(finish)
 	local minp, maxp = vector.new(-80, -16, -80), vector.new(79, 47, 79)
 	minetest.emerge_area(minp, maxp, function(_, _, remaining)
@@ -3318,6 +3650,7 @@ local function generated(finish)
 		animal_numbers()
 		fish_in_world()
 		hunting_in_world()
+		traps_in_world()
 		finish()
 	end)
 end

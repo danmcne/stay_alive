@@ -107,7 +107,15 @@ All notable changes to this project are recorded here. The format follows
   `stay_alive_test_hunting` (for testing) makes ten times the fish and rabbits, less shy. mobkit (TheTermos, MIT) vendored unchanged.
 - The spear, with a longer reach, for fish and other animals; the throwing stick, thrown
   with the place key, and worn more by stone and ice. Rabbits, which freeze and then
-  bolt; their meat. Animals keep about a home.
+  bolt; their meat. The animals of a place keep about one home.
+- With the reserve empty, the body shivers as hard, on fat (it was held to a third, so
+  a cold body with an empty reserve could neither warm nor refill); shivering has an
+  endurance instead: hours when hard, a day and more when moderate, then it fades. A
+  night standing unprepared in snow country now kills by morning.
+- Clothes dry on game time, some five times as fast; a fire stack or fire taken up wet
+  stays wet; wet things dry six times as fast beside a burning fire.
+- Snares and fish traps, which take only animals that come to them, by chance; bait
+  draws animals from near about.
 - Grubs and worms: digging a rotting log, or the earth under one (or where one lay),
   finds them now and then where the ground is not cold; eaten raw.
 - Mushrooms are not eaten (they are hard to tell apart).

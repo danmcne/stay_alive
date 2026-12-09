@@ -480,6 +480,21 @@ be able to dry each item by holding it before an open fire" (FM 21-76, p. 148). 
 dry. Still to come: things left out in rain as items, drying by a fire,
 a waterproof bag for tinder (the prepared kit?), and water poured from a container
 (Phase 4). Wet soils, as Exile's, if at all.
+Play-test (the user, 2026-12-09): clothes and wet fires "still seem to require quite a
+lot of time to dry even when quite close to a fire (and wet clothes should even
+eventually dry just from body heat)"; kindling wet in the rain "apparently drys
+immediately in inventory". Measured: soaked, standing in mild air, nine tenths dry
+after 53 real minutes (unprepared, 1.1 kg of water), 129 (partly, 2.1 kg) and 444
+(prepared, 6.5 kg, eleven game days); a fire a metre off saved a third to a half.
+Clothing water is now a stock of its own on game time, as body fluids are, not on
+the heat clock: some five times as fast, the fire's share unchanged (partly
+dressed, more than half dry in six game hours). A fire stack or a fire taken up wet
+where it lay (beside water, on wet earth, in rain or after it) keeps its wetness for
+the time left; beside a burning fire a wet thing dries six times as fast across a
+face, half that across an edge (game choice). The water clothes hold, 2 kg a clo
+soaked, is unchanged; wringing them out, and drying them off the body by a fire
+("You may even be able to dry each item by holding it before an open fire", FM 21-76,
+p. 148), wait for clothes that can be taken off.
 
 Putting fires out (the user, 2026-11-29: "I really like Exile's mechanic"): a fire is
 not dug, and a stick or almost anything else does not put it out; struck with earth it
@@ -922,6 +937,36 @@ stock, fat (`mods/sa_body/effort.lua`), and a stomach for food:
   "starving" once fat is gone. Lives begun before food start with full fat.
 Not yet: hunger as a felt sign before starvation (Phase 7's symptoms), cooking,
 spoilage, and foods worth finding (below).
+Play-test (the user, 2026-12-09): "Once reserve hits 0, it doesn't seem to refill from
+fat, even with rest." Found: below a quarter of the reserve shivering was limited, to
+0.3 of its maximum when empty (my game choice), and the reserve does not refill while
+the body is cold; so a body cold with an empty reserve could neither warm nor refill
+(simulated: lying unprepared on bedding in grassland, empty by 04:00, the core falling
+to 34.6 C and the reserve at nothing all the next day). The limit is gone: with
+glycogen spent, shivering's heat is the same, burnt from fat (Haman and others, by way
+of a Physiology News review; effort.lua). Warm (lying in the sun at noon) the reserve
+refills from empty to four fifths in six game hours, as before. Cold it still does
+not: in that grassland, unprepared, the body shivers 150 to 200 W all the next day,
+and needs a fire, shelter or clothes. A cost: shivering on fat at full is dear in the
+game's small store of fat (an eighth of a real one); the unprepared standing a night in
+snow country burnt some two fifths of it and lived, hypothermic (33 C) by morning, their
+limbs at 28 C (with the limit, their limbs failed; neither killed). The user: such a night
+"should have a pretty good chance of dying, no?" Indeed: survival models give the nude
+2.5 h at -20 C in calm air, two loose layers 15.4 h (Tikuisis, Int. J. Biometeorol. 39,
+1995, abstract), and a night here is some 3.4 body hours (heat clock 0.21). What the body
+lacked was shivering endurance: "Where a balance occurs, ST is governed by the endurance
+time for shivering" (same). Built (effort.lua, the user: "Do the shivering-endurance rule
+first"; the reports themselves were out of reach, so from abstracts and a review's
+summary): endurance 37 h at 200 W (Wissler's model) and 3 h at 65% of the most (Tikuisis
+et al., Eur. J. Appl. Physiol. 87, 2002: shivering at 61% and 69% went on 250 and 199 min,
+past their model's endurance in 18 of 24 trials), a power law between (game choice of
+form); spent, shivering fades 17% an hour (same, "after the predicted end of shivering
+endurance"); not shivering, it comes back, half in two body hours (game choice). Now the
+unprepared standing in snow country: shivering fades from about 02:00, the limbs fail at
+05:18, shivering stops below 32 C, blackout about 09:40. Shivering at 150 to 200 W (the
+grassland night) can go on for a day and more. The heat clock is unchanged; if nights
+should be deadlier still, it is the other lever (0.4 would make a night some 6.4 body
+hours, and all cold, and fires' burning, twice as fast).
 
 Grubs and worms (built 2026-12-05; the user: "simply collecting dead logs, or digging
 the earth under them (assuming the right temperature) should simply give one some
@@ -1099,6 +1144,54 @@ fish model.
   found no sign of it in the data first said to show it; here it only looks right.) Fish
   no longer roam by mobkit. A throw against stone or ice wears a tenth, not a fiftieth.
   A home is a place to set a snare by.
+- *Snares and fish traps (the user, 2026-12-09)*: not sure to catch, and not filled with
+  game that never came near ("we don't have game trails either. A way to bait traps?").
+  Built (`mods/sa_animals/traps.lua`). The manual: "Success with an unbaited trap depends
+  on its placement in a good location. A baited trap can actually draw animals to it";
+  "When catching fish, you must bait nearly all the devices" (FM 21-76, p. 79). So:
+  - The animals of a block share one home, one of its places, kept (a warren; where fish
+    gather): in place of runs, a player who watches where they go back to knows where to
+    set a trap.
+  - A trap takes only an animal that comes into its square, by chance: a snare a rabbit
+    in four, a fish trap a fish in twenty; with bait, one in two either (game choices).
+    Near a player that is a rabbit or fish there in the world. Away from players it is
+    worked out when one comes near again, from the numbers about the trap: an animal
+    roaming about a home comes into a square d m off at its mean speed times
+    (4/pi) e^-((d^2 + 5.5^2)^0.5 - 5.5)/4.9 / 320 m^2 a second (simulated and fitted,
+    within an eighth to 26 m; the check simulates it again from the roaming code). Seen
+    in a Carpathian world, after a warm-up, 25 real rabbits made 11 visits to snares
+    1 to 6 m from home in ten minutes, against 12 by the formula; but more of them near
+    home and fewer at 6 m than it says (8 against 4.5 at 1 m, 1 against 3.8 at 6 m), the
+    land hemming them in, perhaps; few visits, so not settled. A rabbit jostling at a
+    square's edge counted again and again until a step straight back was made no visit.
+  - Bait (fruit or trail food for rabbits, "something the animal knows", p. 79; worms,
+    grubs or meat for fish) draws the animals whose home is within 16 m: they roam about
+    the trap instead; one that comes and is not caught eats it. Five of eight baited
+    snares 10 m from a home were visited within some five minutes, where unbaited 0.3
+    visits were due in ten. With bait unable to raise the chance, a baited snare near a
+    home caught less than a bare one (the bait eaten); so an animal after the bait is
+    taken more often.
+  - A cord snare holds loosely ("If you use cordage, it may loosen enough to slip off
+    the animal's neck", p. 80): half the rabbits left in one slip free in a game day,
+    back among their own.
+  Not yet: wire, channelization (p. 79), signs to read (tracks, droppings), traps
+  that kill, other baits and animals.
+- *Play-test, 2026-12-09*: a rabbit seen in the water, and coming out of it. A rabbit
+  chose a clear way round water, but moved the way it faced while it turned to it: at
+  10 m/s, a turn away from a bank carried it a metre or more in. Now it goes the clear way
+  at once, turning to face it.
+- *Play-test, 2026-12-09*: a night in a cave at 1 C, unprepared, on grass bedding, no
+  fire: alive by morning, mildly hypothermic (core 34.7 C, limbs 29.6), the reserve at
+  nothing (shivering 267 W all night, so no refill), stamina full; but too slow to jump a
+  block out of the cave. The jump was scaled as the speed was (0.4 for the limbs times 0.4
+  for the empty reserve: some 3 cm). Now a jump is whole whenever it is allowed: with the
+  stamina for it, limbs not failed (28 C, the least for hand function), not too short of
+  water to walk; the walk stays slow.
+  Then (the user): "decrease the jump height, but only to the point that the character
+  can still clamber over 1 meter heights". Luanti's jump rises 1.08 m (6.5 nodes/s against
+  twice 9.81, the engine's doubled gravity), and in the air a player steps up 0.2 m, so
+  0.8 m is enough; the jump is now 0.92 of Luanti's, rising 0.91 m. Worked from the
+  engine's source (5.10), not tried in the client.
 
 Water sources that differ in risk (flowing, stagnant, rain) and ways to make it safe
 (boiling, in a pot or with hot stones in a bark or hide container, if the manuals

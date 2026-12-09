@@ -127,7 +127,7 @@ In the game:
   the biome, height and time of day, with wind in the open and water near freezing in
   snow country. On clear nights under open sky the body also radiates to a sky colder
   than the air; clouds, a roof or trees keep that off, and most nights are clear. Water up to the knees, waist or neck soaks the clothes below it, and
-  wet clothes dry in the air. Swimming fast (the Special key, E) is about half as fast
+  wet clothes dry in the air, from the body's heat, in some hours of game time, faster by a fire. Swimming fast (the Special key, E) is about half as fast
   as walking and hard work: moving in water to the waist or deeper costs about what
   walking uphill does, so it runs your stamina out in under a minute, and does not keep
   you warm. Without the key you swim at half that pace, which you can keep up. Out of your
@@ -160,8 +160,8 @@ In the game:
   water, or open to the sky while it rains and for six game hours after. Wet tinder
   cannot be lit, so in rain make fire under cover; rain costs an open fire wood and
   puts out a small one, which stays wet as long, and wet wood fed to a smaller fire
-  smothers it. What you carry stays dry, whatever your clothes; a fire put out wet
-  stays wet, carried or not. Practice makes
+  smothers it. What you carry stays dry, whatever your clothes; a fire put out wet,
+  or a stack or fire taken up wet, stays wet, carried or not, and dries six times as fast beside a burning fire. Practice makes
   friction drills easier: every try counts, until one
   try brings an ember (Plant, Primitive Technology).
   Logs split into sticks with an axe, or a sheath knife and a stick as a baton.
@@ -187,7 +187,8 @@ In the game:
   dig does nothing until you rest. Gathering leaves and grass takes none, and loose
   stones and flint come up for nothing. A day's walking,
   and shivering through a cold night, use up the reserve; below a quarter you are
-  tired, slower, and shiver less. Rest refills it from the body's fat, most of the way in a night, but not while you are cold (shivering,
+  tired and slower; the body shivers on, as hard, burning fat, until shivering itself is
+  spent (in hours when hard, a day and more when moderate) and fades. Rest refills it from the body's fat, most of the way in a night, but not while you are cold (shivering,
   or hypothermic). The Special key (E), held with a direction key, runs, for more of
   the reserve over the distance, and takes your stamina as walking uphill does (out of
   breath in some 50 seconds on the level; a slope's climb adds to it); out of breath
@@ -242,13 +243,23 @@ In the game:
 - Rabbits (`mods/sa_animals`): on open ground, about two to a hectare of grass, fewer
   among conifers, in snow and in deserts, in numbers kept as the fish's are. One freezes at a player within 28 m and bolts within 14, or 7 if you
   creep, faster than you run: away, then at a right angle, and so on, and now and then the wrong
-  way. At ease, rabbits and fish keep about a home, and come back to it when chased off. Cut up at a crafting spot with a blade: four pieces of
+  way. At ease, the rabbits or fish of a place keep about one home, and come back to it when chased off. Cut up at a crafting spot with a blade: four pieces of
   meat, some 170 kcal each, eaten raw for now. The model is a simple one of our own.
 - The spear (two sticks and a blade) reaches 1.2 m further than the hand, and its punch
   thrusts. The throwing stick (a stick and a blade) is thrown with the place key, and
   kills what it sweeps past on its way; so is the spear, whose point alone hits, and
   which stands in soft ground or wood until you pull it out. Aim decides. Thrown against
   stone or ice, either wears five times as fast.
+- Traps (`mods/sa_animals/traps.lua`): a snare (cord and a stick) set on the ground, and
+  a fish trap (six sticks and two cord) set on the bottom of still water. A trap takes
+  only an animal that comes into its square, and then by chance: a snare one rabbit in
+  four, a fish trap one fish in twenty, each one in two with bait. Near you, that is a
+  rabbit or fish there in the world; away from you, it is worked out when you come back,
+  from the animals about and how far their home is. Bait (fruit or trail food for
+  rabbits; worms, grubs or meat for fish) draws the animals whose home is within 16 m,
+  and is eaten by one that comes and is not caught. A rabbit left in a cord snare may
+  slip free (half within a game day). The place key takes the catch or baits the trap;
+  digging takes it up.
 - Light (`mods/sa_light`): a phone or a lantern lights the square at your head while
   you hold it, and a lantern set down lights the camp, until the battery runs flat
   (the phone some eight game hours, the lantern 24); the bar under the item shows

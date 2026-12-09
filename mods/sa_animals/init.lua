@@ -49,11 +49,33 @@ end
 -- back. Returns a leg's heading and length. Game choices.
 sa_animals.LEG, sa_animals.HOME = {1, 20}, 16
 function sa_animals.roam(self)
-	local home = vector.subtract(self._home, self.object:get_pos())
+	local home = vector.subtract(sa_animals.traps.lure(self.name, self._home) or self._home, self.object:get_pos())
 	home.y = 0
 	local distance = vector.length(home)
 	return sa_animals.about(minetest.dir_to_yaw(home), distance / (distance + sa_animals.HOME)),
 		math.min(sa_animals.LEG[1] / (1 - math.random()), sa_animals.LEG[2])
+end
+
+-- How often such an animal, going at `pace` m/s on average, comes into a given square
+-- `d` m from its home: visits a second. Found by simulating the roaming (each leg a
+-- straight run; the square's perimeter, 4 m, over pi, by the Cauchy-Crofton formula, times
+-- the density of where it is), fitted within an eighth out to 26 m. It holds while the
+-- roaming above is unchanged: mods/sa_check simulates it again.
+function sa_animals.visits(d, pace)
+	return pace * 4 / math.pi * math.exp(-(math.sqrt(d * d + 5.5 ^ 2) - 5.5) / 4.9) / 320
+end
+
+-- An animal has moved: if into a new square, a trap there may take it (traps.lua).
+-- Stepping back into the square it has just left, as it jostles at an edge, is no new
+-- visit. Returns whether it was caught.
+function sa_animals.moved(self, pos)
+	local square = vector.round(vector.offset(pos, 0, 0.1, 0))
+	if self._square and vector.equals(square, self._square) then
+		return false
+	end
+	local back = self._left and vector.equals(square, self._left)
+	self._left, self._square = self._square, square
+	return not back and sa_animals.traps.enter(self, square)
 end
 
 -- An animal's on_activate.
@@ -126,3 +148,4 @@ end
 dofile(path .. "/fish.lua")
 dofile(path .. "/rabbit.lua")
 dofile(path .. "/weapons.lua")
+dofile(path .. "/traps.lua")

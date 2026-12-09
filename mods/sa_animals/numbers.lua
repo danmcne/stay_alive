@@ -14,6 +14,10 @@
 -- TURNOVER. This is exact over any stretch of time, so a block is worked out only when
 -- a player is near, from the time since it last was. Blocks need no link between
 -- them: the sum of their numbers behaves as one larger block's would.
+--
+-- The animals of a block share a home, one of its places chosen when it is first worked
+-- out and kept (a warren; where fish gather), about which they roam (sa_animals.roam).
+-- So a player who watches where they go back to knows where to set a trap (traps.lua).
 
 local N = {}
 
@@ -72,6 +76,19 @@ function N.set(key, n, day)
 	storage:set_string(slot(key), ("%d %.4f"):format(n, day))
 end
 
+-- A block's capacity (as in the game, not testing) and its animals' home; nil if it
+-- has none yet.
+function N.place(key)
+	local cap, x, y, z = storage:get_string("place " .. key):match("^(%S+) (%S+) (%S+) (%S+)$")
+	if cap then
+		return tonumber(cap), vector.new(tonumber(x), tonumber(y), tonumber(z))
+	end
+end
+
+function N.set_place(key, cap, home)
+	storage:set_string("place " .. key, ("%.6g %.1f %.1f %.1f"):format(cap, home.x, home.y, home.z))
+end
+
 -- An animal is caught or has died: its block has one fewer. (One made by hand, with
 -- /spawnentity, belongs to no block.)
 function N.lose(ent)
@@ -83,13 +100,31 @@ end
 
 local function look(key, find, minp, day)
 	local places, capacity = find(minp, vector.add(minp, BLOCK - 1))
+	local _, home = N.place(key)
 	if #places > 0 then
+		home = home or places[math.random(#places)]
+		N.set_place(key, capacity, home)
 		local n, since = N.get(key)
 		capacity = capacity * (sa_animals.testing() and 10 or 1)
 		N.set(key, N.later(n or 0, capacity, n and math.max(day - since, 0) or math.huge,
 			math.random), day)
 	end
-	return {at = day, places = places}
+	return {at = day, places = places, home = home}
+end
+
+-- Whether animals are made about `pos` (are live there) for players at `players`.
+local function block_of(p)
+	return vector.floor(vector.divide(vector.round(p), BLOCK))
+end
+function N.live(pos, players)
+	local b = block_of(pos)
+	for _, q in ipairs(players) do
+		local d = vector.subtract(b, block_of(q))
+		if d.x * d.x + d.y * d.y + d.z * d.z <= RANGE * RANGE then
+			return true
+		end
+	end
+	return false
 end
 
 -- Make the animals near the players match the numbers: out of their sight, except
@@ -132,7 +167,8 @@ function N.step(players, day)
 			local p = cell.places[math.random(#cell.places)]
 			local obj = (new or unseen(p)) and minetest.add_entity(p, name)
 			if obj then
-				obj:get_luaentity()._block = key
+				local ent = obj:get_luaentity()
+				ent._block, ent._home = key, cell.home
 			end
 		end
 		local over = #here - n
@@ -145,7 +181,7 @@ function N.step(players, day)
 	end
 	local done = {}
 	for _, q in ipairs(players) do
-		local c = vector.floor(vector.divide(vector.round(q), BLOCK))
+		local c = block_of(q)
 		for x = -RANGE, RANGE do
 			for y = -RANGE, RANGE do
 				for z = -RANGE, RANGE do

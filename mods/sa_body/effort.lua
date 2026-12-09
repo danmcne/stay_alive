@@ -49,11 +49,37 @@ E.SHIVERING = 20  -- W
 E.REFILL_TAU = 8 * 3600 / math.log(10)  -- body seconds, lying down
 E.UPRIGHT_REFILL = 0.25
 -- Tired below a quarter of the reserve: slower, down to 0.4 of full speed when
--- it is empty, and shivering limited, down to 0.3 of its maximum (game choices;
--- "hunger and exhaustion can further compound the danger", BSA Fieldbook,
--- 4th ed., 2004, p. 84).
+-- it is empty (game choices; "hunger and exhaustion can further compound the
+-- danger", BSA Fieldbook, 4th ed., 2004, p. 84). Shivering is not limited: with
+-- glycogen spent, the body shivers as hard on fat ("heat production is not affected
+-- by depleting CHO reserves", lipid and protein oxidation making up for it; F.
+-- Haman, "The fire within: fuel selection in shivering muscles", Physiology News, on
+-- his studies with Weber and others; known from a search summary, not read). Until
+-- 2026-12-09 it was limited to 0.3 of its maximum, my game choice: so a body cold
+-- with an empty reserve could not warm, nor, being cold, refill (the user: the
+-- reserve "doesn't seem to refill from fat, even with rest").
 E.TIRED = 0.25
-E.SPEED_EMPTY, E.SHIVER_EMPTY = 0.4, 0.3
+E.SPEED_EMPTY = 0.4
+-- Shivering endurance (the user, 2026-12-09: a night unprepared in snow country "should
+-- have a pretty good chance of dying"; it did not, as the body could shiver at full for
+-- ever). "Where a balance occurs, ST [survival time] is governed by the endurance time for
+-- shivering" (Tikuisis, "Predicting survival time for cold exposure", Int. J.
+-- Biometeorol. 39, 1995, abstract). How long shivering lasts falls steeply with how hard
+-- it is, as a share f of the most (E.SHIVER_MAX): some 37 h at 200 W (Wissler's model,
+-- 33 to 42 h, as a review cites it; known from a search summary, not read) and some 3 h
+-- at 65% of the most (Tikuisis, Eyolfson, Xu and Giesbrecht, "Shivering endurance and
+-- fatigue during cold water immersion in humans", Eur. J. Appl. Physiol. 87, 2002,
+-- abstract: at 61% and 69%, immersions of 250 and 199 min on average, shivering going
+-- on past their model's predicted endurance in 18 of 24 trials). A power law through
+-- the two: 37 h (f / f at 200 W)^-7.3, some ten minutes at the most (game choice of
+-- form). Spent shivering adds up as shares of that time; once the whole is spent,
+-- shivering fades, "a significant downward trend of approximately 17% x h(-1) in the
+-- normalized shivering intensity ... after the predicted end of shivering endurance"
+-- (same abstract), taken as a share of what is left. Not shivering, both come back,
+-- half in ENDURE_REST body hours (game choice: a night's rest restores it).
+E.ENDURE_200, E.ENDURE_65 = 37, 3  -- hours
+E.FADE = 0.17                       -- per hour
+E.ENDURE_REST = 2                   -- hours
 -- Fat. "Although you can live several weeks without food ... Without food your
 -- mental and physical capabilities will deteriorate rapidly" (The Official U.S.
 -- Army Survival Handbook, Larsen ed., 2017, ch. 4, "Food"): the time plan's three
@@ -80,6 +106,10 @@ function E.setup(P)
 	E.MASS = P.weight
 	E.BLOCK = E.MASS * G / E.ETA_UP                -- climbing one block, J
 	E.FAT = E.FAST_DAYS * 86400 * E.REST - E.RESERVE
+	-- Peak shivering 4.9 times resting metabolism, above a resting 1 met (model.lua).
+	E.SHIVER_MAX = (4.9 - 1) * E.MET_W
+	E.F_200 = 200 / E.SHIVER_MAX
+	E.ENDURE_K = math.log(E.ENDURE_200 / E.ENDURE_65) / math.log(0.65 / E.F_200)
 	return E
 end
 
@@ -182,14 +212,35 @@ function E.step(s, work, shiver, climb, real_s, body_s, lying, hypothermic)
 	return s
 end
 
--- Effects, each 0-1: speed when tired, the share of shivering available, and
--- whether there is stamina enough to climb a block (jump).
-local function tiredness(s, empty)
-	local r = s.reserve / (E.TIRED * E.RESERVE)
-	return math.min(empty + (1 - empty) * r, 1)
+-- How long shivering at share f of the most can go on, body hours.
+function E.endurance(f)
+	return E.ENDURE_200 * (f / E.F_200) ^ -E.ENDURE_K
 end
-function E.speed(s) return tiredness(s, E.SPEED_EMPTY) end
-function E.shiver_cap(s) return tiredness(s, E.SHIVER_EMPTY) end
+
+-- Shivering at `shiver` W for `body_s` seconds of body time (the heat clock).
+function E.shiver_step(s, shiver, body_s)
+	local h = body_s / 3600
+	if shiver > E.SHIVERING then
+		s.shiver_load = (s.shiver_load or 0) + h / E.endurance(shiver / E.SHIVER_MAX)
+		if s.shiver_load >= 1 then
+			s.shiver_spent = (s.shiver_spent or 0) + h
+		end
+	else
+		local keep = 0.5 ^ (h / E.ENDURE_REST)
+		s.shiver_load, s.shiver_spent = (s.shiver_load or 0) * keep, (s.shiver_spent or 0) * keep
+	end
+end
+
+-- The share of the most shivering still possible, 0-1.
+function E.shiver_cap(s)
+	return math.exp(-E.FADE * (s.shiver_spent or 0))
+end
+
+-- Effects: speed when tired (0-1), and whether there is stamina enough to climb a
+-- block (jump).
+function E.speed(s)
+	return math.min(E.SPEED_EMPTY + (1 - E.SPEED_EMPTY) * s.reserve / (E.TIRED * E.RESERVE), 1)
+end
 function E.can_jump(s) return s.stamina >= E.BLOCK end
 function E.tired(s) return s.reserve < E.TIRED * E.RESERVE end
 

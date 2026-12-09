@@ -341,7 +341,7 @@ end
 --   t_water                          water temperature, C
 --   ground_core, ground_limbs        fraction of each segment's skin on the ground
 --   t_ground, r_bed                  ground temperature, C; bedding, m2 K/W
---   shiver_cap                       share of the shivering limit available (default 1)
+--   shiver_cap                       share of the shivering limit left, 0-1 (default 1)
 -- Returns the state (updated in place) and the last substep's results.
 function M.step(s, env, dt)
   dt = dt or 1

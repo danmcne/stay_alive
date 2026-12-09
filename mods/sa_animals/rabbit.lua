@@ -28,6 +28,11 @@ function R.heading(away, leg, distance)
 	return sa_animals.about(way, sa_animals.FLEEING)
 end
 
+-- At ease it rests 4 to 10 s between legs (game choice): so on average it goes at PACE m/s.
+R.REST = {4, 10}
+local leg = sa_animals.LEG[1] * (1 + math.log(sa_animals.LEG[2] / sa_animals.LEG[1]))  -- mean, m
+R.PACE = leg / (leg / R.WALK + (R.REST[1] + R.REST[2]) / 2)
+
 minetest.register_craftitem("sa_animals:rabbit", {
 	description = "Rabbit",
 	inventory_image = "sa_animals_rabbit_item.png",
@@ -59,7 +64,9 @@ local function halt(self)
 	self.object:set_velocity(vector.new(0, self.object:get_velocity().y, 0))
 end
 
--- Hop on toward `yaw`, or the nearest clear way to it.
+-- Hop on toward `yaw`, or the nearest clear way to it: that way at once, turning to face
+-- it (moving the way it faced while it turned, a rabbit fleeing along a bank ran into the
+-- water; the user, 2026-12-09).
 local function hop(self, yaw, speed)
 	local pos = self.object:get_pos()
 	local way = sa_animals.way(yaw, function(y) return self.isinliquid or clear(pos, y) end)
@@ -68,7 +75,7 @@ local function hop(self, yaw, speed)
 		return
 	end
 	sa_animals.turn(self, way, 12)
-	local v = vector.multiply(minetest.yaw_to_dir(self.object:get_yaw()), speed)
+	local v = vector.multiply(minetest.yaw_to_dir(way), speed)
 	v.y = self.isonground and 2 or self.object:get_velocity().y
 	self.object:set_velocity(v)
 end
@@ -79,6 +86,9 @@ end
 
 local function brain(self)
 	local now, pos = self.time_total, self.object:get_pos()
+	if sa_animals.moved(self, pos) then
+		return
+	end
 	self._unlooked = (self._unlooked or 0) + self.dtime  -- (mobkit.timer keeps only whole seconds)
 	if self._unlooked >= 0.3 then
 		self._unlooked, self._frozen = 0, nil
@@ -107,10 +117,10 @@ local function brain(self)
 		halt(self)
 		return
 	end
-	-- Otherwise it grazes, hopping a leg about its home now and then.
+	-- Otherwise it grazes, hopping a leg about its home now and then (REST s between).
 	if now > (self._until or 0) then
 		if self._way then
-			self._way, self._until = nil, now + 4 + 6 * math.random()
+			self._way, self._until = nil, now + R.REST[1] + (R.REST[2] - R.REST[1]) * math.random()
 		else
 			local yaw, metres = sa_animals.roam(self)
 			self._way, self._until = yaw, now + metres / R.WALK
@@ -139,6 +149,7 @@ minetest.register_entity("sa_animals:rabbit", {
 	_name = "rabbit",
 	_item = "sa_animals:rabbit",
 	_scare = bolt,
+	_pace = R.PACE,
 	buoyancy = 0.9,
 	on_step = mobkit.stepfunc,
 	on_activate = sa_animals.activate,

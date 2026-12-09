@@ -549,16 +549,38 @@ local function hud_text(sit, env, out, b, e)
 	return table.concat(lines, "\n")
 end
 
--- Cold limbs and tiredness slow you, and so does water to the neck; without
--- stamina you cannot jump. Out of your depth the jump key keeps your head up, and
--- without stamina or with failing limbs it cannot (the user, 2026-12-01): you sink,
--- and Luanti's breath and drowning do the rest. Returns whether you sink.
-local function apply_effects(player, out, e, lying, wading, deep, fluids)
+-- Cold limbs and tiredness slow you, and so does water to the neck. You can climb
+-- (jump) a block with the stamina for it, unless your limbs have failed or you are too
+-- short of water to walk; slowed or not, a jump is a whole one (the user, 2026-12-09:
+-- cold, tired, in a cave, "I can't clamber/jump over a 1 meter block to get out": the
+-- jump was scaled as the speed was, and so rose a few centimetres). Out of your depth
+-- the jump key keeps your head up, and without stamina or with failing limbs it cannot
+-- (the user, 2026-12-01): you sink, and Luanti's breath and drowning do the rest.
+-- A jump is lower than Luanti's, only as high as clambering onto a block needs (the
+-- user, 2026-12-09: "decrease the jump height, but only to the point that the
+-- character can still clamber over 1 meter heights"). Luanti 5.10 lifts a jump at
+-- movement_speed_jump (6.5 nodes/s) times the factor, against twice movement_gravity
+-- (9.81: "HACK the factor 2 for gravity is arbitrary", src/client/clientenvironment.cpp),
+-- so its jump rises 6.5^2 / 39.24 = 1.08 m, times the factor squared; and a player in
+-- the air steps up 0.2 m (src/client/localplayer.cpp), so the feet need reach only 0.8
+-- m to get onto a block. At JUMP = 0.92 a jump rises 0.91 m (game choice: a margin of a
+-- tenth of a metre).
+M.JUMP = 0.92
+
+-- Returns the speed and jump factors, and whether you sink.
+function M.movement(out, e, lying, wading, deep, fluids)
 	fluids = fluids or F.fresh()
 	local sinking = deep and (out.limbs_fail or not E.can_jump(e))
 	local f = (lying or sinking) and 0
 		or limb_factor(out.t_limbs) * E.speed(e) * F.speed(fluids) * (wading and W.SWIM_SPEED or 1)
-	player:set_physics_override({speed = f, jump = (E.can_jump(e) and F.can_jump(fluids)) and f or 0})
+	local climb = f > 0 and not out.limbs_fail and E.can_jump(e) and F.can_jump(fluids)
+	return f, climb and M.JUMP or 0, sinking
+end
+
+local function apply_effects(player, out, e, lying, wading, deep, fluids)
+	local f, jump, sinking = M.movement(out, e, lying, wading, deep, fluids)
+	fluids = fluids or F.fresh()
+	player:set_physics_override({speed = f, jump = jump})
 	if out.blackout and player:get_hp() > 0 then
 		minetest.chat_send_player(player:get_player_name(),
 			"You lost consciousness from the cold.")
@@ -589,9 +611,13 @@ function M.advance(b, sit, real_seconds, game_minutes, climb, swim)
 	end
 	env.shiver_cap = E.shiver_cap(b.effort)
 	local _, out = M.step(b.state, env, body_minutes)
+	E.shiver_step(b.effort, out.shivering, body_minutes * 60)
 	E.step(b.effort, work, out.shivering, climb + (swim or 0), real_seconds, game_minutes * energy_clock() * 60,
 		sit.activity == "lying", out.stage > 0)
-	b.water = W.cloth_water(b.water, sit, out, body_minutes, P.area_core, P.area_limbs, HEAD_SHARE)
+	-- Clothing water is a stock of its own, on game time (the user, 2026-12-09: clothes
+	-- took long to dry, even by a fire, and should dry in time from body heat alone); on
+	-- the heat clock it took some five times as long.
+	b.water = W.cloth_water(b.water, sit, out, game_minutes, P.area_core, P.area_limbs, HEAD_SHARE)
 	if b.fluids then  -- on the reserve's clock
 		F.step(b.fluids, out.water_loss, game_minutes * energy_clock() / 60)
 	end

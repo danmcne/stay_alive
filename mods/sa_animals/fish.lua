@@ -8,6 +8,7 @@
 -- stand-in until a better model is found.
 
 local STILL = {["default:water_source"] = true, ["default:river_water_source"] = true}
+sa_animals.STILL = STILL
 
 -- Noticing: a fish takes fright at a player within NOTICE m, or within NOTICE_SNEAK
 -- m of one who creeps (the sneak key), and flees at its top speed for a few seconds
@@ -54,6 +55,9 @@ end
 
 local function brain(self)
 	local now, pos = self.time_total, self.object:get_pos()
+	if sa_animals.moved(self, pos) then
+		return
+	end
 	if mobkit.timer(self, 1) then
 		-- Out of water a fish dies in some twenty seconds, and lies there to be taken.
 		self._dry = self.isinliquid and 0 or (self._dry or 0) + 1
@@ -78,11 +82,11 @@ local function brain(self)
 			self._leg_ends = now + 1
 		else
 			local yaw, metres = sa_animals.roam(self)
-			self._way, self._leg_ends = yaw, now + metres / self.roam_speed
+			self._way, self._leg_ends = yaw, now + metres / self._pace
 		end
 	end
 	mobkit.animate(self, danger and "fast" or "def")
-	swim(self, self._way, danger and self.max_speed or self.roam_speed)
+	swim(self, self._way, danger and self.max_speed or self._pace)
 end
 
 minetest.register_entity("sa_animals:fish", {
@@ -100,10 +104,10 @@ minetest.register_entity("sa_animals:fish", {
 	_name = "fish",
 	_item = "sa_animals:fish",
 	_scare = flee,
+	_pace = 1,  -- m/s, at ease
 	max_hp = 10,
 	buoyancy = 1,
 	springiness = 0.5,
-	roam_speed = 1,  -- m/s
 	max_speed = 4,   -- a burst (game choice; Luanti's swimmer makes about 2)
 	jump_height = 1.5,
 	view_range = sa_animals.NOTICE,

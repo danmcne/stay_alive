@@ -93,6 +93,18 @@ end
 local function wet_when_placed(itemstack)
 	return itemstack:get_meta():get_int("wet_until")
 end
+-- But what is taken up wet where it lies stays wet for as long as it would have there
+-- (the user, 2026-12-09: kindling wet in the rain dried at once in the inventory):
+-- beside water or on wet earth, or in rain, DRY_H from now; after rain, from its end.
+local function wet_until_at(pos)
+	if not wet(pos) then
+		return 0
+	end
+	local w = open_sky(pos) and sa_body.rain_near(pos)
+	local raining = not w or w.mm_h > 0 or not w.last
+	local by_water = minetest.find_node_near(pos, 1, {"group:water"}) or sa_world.wet_earth(vector.offset(pos, 0, -1, 0))
+	return (by_water or raining) and minetest.get_gametime() + dry_s() or w.last + dry_s()
+end
 
 -- The fire: a small campfire releasing 15 kW, 30% of it as radiation (game
 -- choices, within the range of small wood fires), from wood at 16 MJ/kg (air-dry
@@ -239,7 +251,7 @@ minetest.register_node("sa_fire:fire_stack", {
 	groups = {dig_immediate = 3, attached_node = 1, flammable = 1},
 	sounds = default.node_sound_wood_defaults(),
 	preserve_metadata = function(pos, oldnode, oldmeta, drops)
-		local wet_until = tonumber(oldmeta.wet_until) or 0
+		local wet_until = math.max(tonumber(oldmeta.wet_until) or 0, wet_until_at(pos))
 		for _, item in ipairs(drops) do
 			item:get_meta():set_int("wet_until", wet_until)
 			if wet_until > minetest.get_gametime() then
@@ -275,7 +287,7 @@ minetest.register_node("sa_fire:fire_out", {
 	sounds = default.node_sound_dirt_defaults(),
 	preserve_metadata = function(pos, oldnode, oldmeta, drops)
 		local fuel = tonumber(oldmeta.fuel) or 0
-		local wet_until = tonumber(oldmeta.wet_until) or 0
+		local wet_until = math.max(tonumber(oldmeta.wet_until) or 0, wet_until_at(pos))
 		for _, item in ipairs(drops) do
 			item:get_meta():set_float("fuel", fuel)
 			item:get_meta():set_int("wet_until", wet_until)
@@ -456,12 +468,25 @@ for name in pairs(MELT) do
 	NEAR[#NEAR + 1] = name
 end
 
+-- Beside a burning fire, a wet thing (one put out or taken up wet) dries BY_FIRE times
+-- as fast across a face, less across an edge or a corner, as catching goes (the user,
+-- 2026-12-09: wet things took long to dry even close to a fire; game choice: in an
+-- hour of game time, not six).
+local BY_FIRE = 6
+
 -- Let the fire at pos act on what touches it for `real_seconds`. Returns false if
 -- it was put out.
 function spread(pos, real_seconds)
 	local r = vector.new(1, 1, 1)
+	local now = minetest.get_gametime()
 	for _, p in ipairs(minetest.find_nodes_in_area(vector.subtract(pos, r), vector.add(pos, r), NEAR)) do
 		local node = minetest.get_node(p)
+		local meta = minetest.get_meta(p)
+		local wet_until = meta:get_int("wet_until")
+		if wet_until > now and not vector.equals(p, pos) then
+			local touch = TOUCH[math.abs(p.x - pos.x) + math.abs(p.y - pos.y) + math.abs(p.z - pos.z)]
+			meta:set_int("wet_until", math.floor(wet_until - real_seconds * (BY_FIRE - 1) * touch))
+		end
 		local f = flammability(p, node)
 		if f ~= 0 then
 			local touch = TOUCH[math.abs(p.x - pos.x) + math.abs(p.y - pos.y) + math.abs(p.z - pos.z)]
