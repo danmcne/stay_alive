@@ -486,7 +486,7 @@ local function run()
 		local p2, columns = {}, {}
 		local C = {air = id("air"), grass = id("default:dirt_with_grass"), stone = id("default:stone"),
 			water = id("default:river_water_source"), top = id("sa_food:cattail"), lily = id("flowers:waterlily_waving"),
-			foot = id("sa_food:cattail_on_dirt")}
+			foot = id("sa_food:cattail_on_dirt"), lily_foot = id("sa_food:water_lily_on_dirt")}
 		local function depth_at(x) return x < 100 and 1 or x < 150 and 2 or 3 end
 		for x = 0, 199 do
 			for z = 0, 199 do
@@ -516,6 +516,8 @@ local function run()
 					end
 				elseif above == C.lily then
 					lilies[d] = lilies[d] + 1
+					local foot = area:index(x, 2 - d, z)
+					wrong = wrong + ((data[foot] == C.lily_foot and p2[foot] == 16 * d) and 0 or 1)
 				end
 			end
 		end
@@ -2964,6 +2966,56 @@ local function food_in_world()
 			and inv:contains_item("main", "sa_food:cattail_fluff") and minetest.get_node(foot).name == "default:dirt"
 			and minetest.get_node(vector.offset(foot, 0, 2, 0)).name == "air"
 		minetest.set_node(vector.offset(foot, 0, 1, 0), {name = "air"})
+		-- A water lily, rooted in the bottom with its pad on the water, is dug only by one
+		-- standing in the water, as earth is, by its pad or its foot: the rhizome, the
+		-- bottom bare.
+		local pond, shore = vector.offset(base, -10, -1, -10), vector.offset(base, -12, 0, -10)
+		local bed, lily = vector.offset(pond, 0, -1, 0), vector.offset(pond, 0, 1, 0)
+		local function plant_lily()
+			minetest.set_node(bed, {name = "sa_food:water_lily_on_dirt", param2 = 16})
+			minetest.set_node(pond, {name = "default:river_water_source"})
+			minetest.set_node(lily, {name = "flowers:waterlily_waving"})
+		end
+		minetest.set_node(shore, {name = "air"})
+		local said, chat, exert = nil, minetest.chat_send_player, sa_body.exert
+		minetest.chat_send_player = function(_, text) said = text end
+		sa_body.exert = function() return true end
+		local lily_inv = minetest.create_detached_inventory("sa_check_lily", {})
+		lily_inv:set_size("main", 4)
+		local function wader(at) return {is_player = function() return true end, get_player_name = function() return "sa_check" end,
+			get_pos = function() return at end, get_wielded_item = function() return ItemStack("") end,
+			get_inventory = function() return lily_inv end} end
+		local in_pond, on_shore = wader(vector.offset(pond, 0, -0.4, 0)), wader(vector.offset(shore, 0, -0.5, 0))
+		local function dug_by(at, who)
+			lily_inv:set_list("main", {})
+			local name = minetest.get_node(at).name
+			if name ~= "flowers:waterlily_waving" and name ~= "sa_food:water_lily_on_dirt" then
+				return false  -- nothing of the lily there to dig
+			end
+			local ok = minetest.registered_nodes[name].on_dig(at, minetest.get_node(at), who or in_pond)
+			return ok and lily_inv:contains_item("main", "sa_food:water_lily_root") and minetest.get_node(bed).name == "default:dirt"
+				and minetest.get_node(lily).name == "air"
+		end
+		-- From the bank the pad is torn off, nothing more; the stalk is then dug from the water.
+		plant_lily()
+		local from_bank = dug_by(lily, on_shore)
+		local torn = not from_bank and minetest.get_node(lily).name == "air"
+			and minetest.get_node(bed).name == "sa_food:water_lily_on_dirt" and said ~= nil and lily_inv:is_empty("main")
+		local stalk = dug_by(bed)
+		plant_lily()
+		local by_pad = dug_by(lily)
+		plant_lily()
+		local by_foot = dug_by(bed)
+		minetest.chat_send_player, sa_body.exert = chat, exert
+		minetest.remove_node(pond)
+		local as_earth = minetest.get_item_group("flowers:waterlily_waving", "crumbly") == 2
+			and minetest.get_item_group("flowers:waterlily_waving", "snappy") == 0
+			and minetest.get_item_group("sa_food:water_lily_on_dirt", "crumbly") == 2
+		check("a water lily, rooted in the bottom, is dug only from in the water, as earth is, by its pad or its foot; "
+			.. "from the bank its pad is torn off, and its stalk stays to be dug",
+			torn and stalk and by_pad and by_foot and as_earth,
+			("from the bank pad torn off, stalk left %s, then dug from the water %s; in the water by the pad %s, by the foot %s; "
+				.. "dug as earth %s"):format(tostring(torn), tostring(stalk), tostring(by_pad), tostring(by_foot), tostring(as_earth)))
 		local decos = {}
 		for _, d in pairs(minetest.registered_decorations) do
 			if d.name and d.name:find("^sa_food:") and d.noise_params then
@@ -2987,7 +3039,8 @@ local function food_in_world()
 		check("a water lily dug gives its rhizome, a cattail its rhizome, leaves and fluff, leaving the bottom bare; both are "
 			.. "placed as the map is made; eaten: a dandelion some 20 kcal, a water lily rhizome 240, a cattail's 60, kelp 86",
 			drops[1] == "sa_food:water_lily_root" and drops[2] == "sa_food:water_lily_root" and pulled and right
-			and table.concat(decos, " ") == "sa_food:cattail_dirt sa_food:cattail_sand sa_food:water_lily_1 sa_food:water_lily_2",
+			and table.concat(decos, " ") == "sa_food:cattail_dirt_1 sa_food:cattail_sand_1 sa_food:lily_dirt_1 sa_food:lily_dirt_2 "
+				.. "sa_food:lily_sand_1 sa_food:lily_sand_2",
 			("drops %s, %s; pulled %s; decorations %s; eaten %s kcal"):format(drops[1], drops[2], tostring(pulled),
 				table.concat(decos, " "), table.concat(got, ", ")))
 	end
@@ -3860,9 +3913,14 @@ local function generated(finish)
 		for _, c in ipairs(minetest.find_nodes_in_area(vector.new(minp.x, sea - 1, minp.z), maxp,
 				{"sa_food:cattail", "flowers:waterlily_waving"})) do
 			local under = minetest.get_node(vector.offset(c, 0, -1, 0)).name
+			local rooted = false  -- its foot a square or two down, as high as the water
+			for d = 1, 2 do
+				local f = minetest.get_node(vector.offset(c, 0, -d - 1, 0))
+				rooted = rooted or (f.name:find(minetest.get_node(c).name == "sa_food:cattail" and "^sa_food:cattail_on_"
+					or "^sa_food:water_lily_on_") ~= nil and f.param2 == 16 * d)
+			end
 			local ok = minetest.get_item_group(under, "water") > 0 and minetest.get_node(vector.offset(c, 0, 1, 0)).name == "air"
-				and (minetest.get_node(c).name ~= "sa_food:cattail"
-					or minetest.get_node(vector.offset(c, 0, -2, 0)).name:find("^sa_food:cattail_on_") ~= nil)
+				and rooted
 			if not ok then
 				astray = astray + 1
 			elseif c.y > sea + 2 then
@@ -3871,12 +3929,17 @@ local function generated(finish)
 				at_sea = at_sea + 1
 			end
 		end
-		-- every cattail's foot under a square of water and its top;
-		for _, f in ipairs(minetest.find_nodes_in_area(minp, maxp, {"sa_food:cattail_on_dirt", "sa_food:cattail_on_sand"})) do
-			if not (minetest.get_item_group(minetest.get_node(vector.offset(f, 0, 1, 0)).name, "water") > 0
-					and minetest.get_node(vector.offset(f, 0, 2, 0)).name == "sa_food:cattail") then
-				astray = astray + 1
+		-- every foot under water as deep as it is high, and its top over that;
+		for _, f in ipairs(minetest.find_nodes_in_area(minp, maxp, {"sa_food:cattail_on_dirt", "sa_food:cattail_on_sand",
+				"sa_food:water_lily_on_dirt", "sa_food:water_lily_on_sand"})) do
+			local node = minetest.get_node(f)
+			local depth = math.floor(node.param2 / 16)
+			local fine = depth >= 1 and minetest.get_node(vector.offset(f, 0, depth + 1, 0)).name
+				== (node.name:find("^sa_food:cattail_on_") and "sa_food:cattail" or "flowers:waterlily_waving")
+			for d = 1, depth do
+				fine = fine and minetest.get_item_group(minetest.get_node(vector.offset(f, 0, d, 0)).name, "water") > 0
 			end
+			astray = astray + (fine and 0 or 1)
 		end
 		-- and no grass, litter, snow or moss under standing water (flowing water's thin edge
 		-- runs over land).

@@ -7,6 +7,11 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- Water lilies are rooted in the bottom, their stems rising through the water to the
+  pad, as cattails are. The rhizome is dug, by the pad or the foot, standing in the
+  water (wading or swimming), and digs as earth does: some 3 s by hand, 1.2 with a
+  digging stick, and hard work. From the bank you only tear off the pad; the stalk
+  stays, to be dug from the water.
 - Soil under standing water is bare as the map is made (no grass, litter or snow on a
   pond's or the sea's floor), and so is the floor of the springs' water.
 - Food items no longer show their calories, nor cattail leaves and fluff their uses:

@@ -231,7 +231,8 @@ In the game:
   or the earth under one, finds grubs and worms now and then where the ground is not cold.
   Cattails stand in water a square deep and water lilies float on water a square or two
   deep, each in patches (a pond ringed with them, the next bare); a cattail dug gives its
-  rhizome, leaves (fibre) and fluff (tinder). Mushrooms are not eaten. The display shows
+  rhizome, leaves (fibre) and fluff (tinder); a lily's rhizome is dug standing in the
+  water, as earth is (hard work, quicker with a digging stick). Mushrooms are not eaten. The display shows
   fat and what is digesting. Wild fruit is rare: one tree in ten bears apples, and picked
   fruit does not grow back. Not yet: hunger as a sign, cooking.
 - Fish (`mods/sa_animals`, on `mods/mobkit`): a few along the banks of still water two

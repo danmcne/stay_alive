@@ -78,11 +78,8 @@ minetest.register_craftitem("sa_food:cattail_root", {
 	description = "Cattail Rhizome",
 	inventory_image = "sa_food_cattail_root.png",
 })
-dofile(minetest.get_modpath("sa_food") .. "/water_plants.lua")
--- A water lily, dug, gives its rhizome (out of the mud it grows in), and is gone.
-for _, name in ipairs({"flowers:waterlily", "flowers:waterlily_waving"}) do
-	minetest.override_item(name, {drop = "sa_food:water_lily_root"})
-end
+dofile(minetest.get_modpath("sa_food") .. "/water_plants.lua")  -- cattails, water lilies
+
 
 function sa_food.kcal(name)
 	local f = FOODS[name]

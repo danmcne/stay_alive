@@ -1233,6 +1233,29 @@ fish model.
   rabbit now swims slowly (1 m/s) for land within 8 m, else home: before, anything was
   clear to it in water, so a rabbit out in a lake could swim on anywhere. The user:
   "rabbits can actually swim a little bit".
+- *Food census, 2026-12-10* (toward the gate; a diagnostic world mod, not kept): food
+  within 200 m of the origin in new Carpathian worlds. Seed 5: some 1,150 water lilies
+  (276,000 kcal), 400 cattails (24,000), apples, dandelions and logs some 15,000 to
+  18,000, 7 fish and 4 rabbits likely (1,450 and 2,700): over 130 days at 2,250 a day.
+  Seed 1: some 1,000 lilies. Seed 723 (mountains): 3 fish, a few hours' food. A lily
+  from the bank at a click for 240 kcal made food trivial wherever lilies grow, against
+  the gate's "one who doesn't, can't". Now the rhizome is dug standing in the water,
+  as earth is (hard work, wet, cold). Then the user: the lilies "have neither stem nor
+  root". Now a lily is built as a cattail is, a foot rooted in the bottom (its stem a
+  square or two high, as deep as the water) under the pad, and digging either takes the
+  plant; in a new world of seed 5, all 1,199 pads within 200 m have their foot (562 a
+  square deep, 637 two). A pad whose foot a dungeon cut away later (seen in the check
+  world) is taken away as the map is made. The user's play: from the shore the pad
+  "falls down and disappears ..., which is fine. The stalk and rhizome remain and must
+  be dug from the water -- requiring effort and getting wet (later we will be able to
+  take off our clothes to avoid getting our clothes wet)". That was the client's guess
+  at a refused dig; now it is the rule: from the bank the pad is torn off, nothing
+  more. The user: "It's okay if some maps are basically
+  unwinnable (especially for the unprepared)". Also seen: in some runs a seed's world
+  came out with fewer trees and plants than in others (seed 1: 2,697 or 1,406 upright
+  trunks; lilies 93 or about 1,000), seed 5 alike each time; cause not looked for. The
+  user: "I'm not too concerned with the trees and plants being perfectly
+  deterministic".
 - *Play-test, 2026-12-10, evening*: fish change depth smoothly; the cattail stems look
   right. The user: soil a square under water "shouldn't have had any kind of grassy top
   anyway, that was probably the bug, not the waterlily or its placement". Yes: the engine

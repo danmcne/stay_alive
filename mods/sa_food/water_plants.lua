@@ -51,11 +51,20 @@ local function biomes(kind)
 	return list
 end
 
--- A cattail is two nodes: its foot, rooted in the bottom and rising through the water
--- (plantlike_rooted, as Minetest Game's kelp, a square high), and its top, standing in
--- the air above the water. Digging either takes the plant: the rhizome, the leaves
--- (fibre: "The dried leaves are an excellent source of weaving material") and the fluff
--- ("The fluff makes excellent tinder", p. 390); the bottom is left bare.
+-- Each plant is two nodes: its foot, rooted in the bottom and rising through the water
+-- to the surface (plantlike_rooted, as Minetest Game's kelp; its height, param2, is
+-- the water's depth), and its top above the water. Digging either takes the plant,
+-- and leaves the bottom bare.
+-- A cattail: its top stands in the air; dug, it gives the rhizome, the leaves (fibre:
+-- "The dried leaves are an excellent source of weaving material") and the fluff ("The
+-- fluff makes excellent tinder", p. 390).
+-- A water lily: its top is the pad on the surface (Minetest Game's water lily); dug, it
+-- gives the rhizome, which lies in the mud: "Dig it out of the mud, peel off the
+-- outside" (yellow water lily, p. 446). So it is dug standing in the water, wading or
+-- swimming, not from the bank, and it is a dig of earth: some 3 s by hand, 1.2 with a
+-- digging stick, and hard work (sa_body). The user, 2026-12-10: a lily from the bank
+-- at a click made food trivial wherever lilies grow; then, "they have neither stem nor
+-- root": now they have both. Game choices.
 minetest.register_craftitem("sa_food:cattail_leaves", {
 	description = "Cattail Leaves",
 	inventory_image = "sa_food_cattail_leaves.png",
@@ -66,58 +75,134 @@ minetest.register_craftitem("sa_food:cattail_fluff", {
 	inventory_image = "sa_food_cattail_fluff.png",
 	groups = {tinder = 1, flammable = 1},
 })
-W.GIVES = {"sa_food:cattail_root", "sa_food:cattail_leaves", "sa_food:cattail_fluff"}
 
--- The bottoms a cattail roots in, and the foot it makes of each.
-W.FOOT = {}
-local FOOT_OF = {sand = "default:sand", dirt = "default:dirt"}
+W.KINDS = {
+	cattail = {tops = {"sa_food:cattail"}, foot = "sa_food:cattail_on_", stem = "sa_food_cattail_stem.png", depths = {1},
+		image = "sa_food_cattail.png",
+		gives = {"sa_food:cattail_root", "sa_food:cattail_leaves", "sa_food:cattail_fluff"},
+		groups = {snappy = 3}},
+	lily = {tops = {"flowers:waterlily_waving", "flowers:waterlily"}, foot = "sa_food:water_lily_on_",
+		stem = "sa_food_water_lily_stem.png", depths = {1, 2}, gives = {"sa_food:water_lily_root"}, image = "flowers_waterlily.png",
+		groups = {crumbly = 2}, wading = true},
+}
+
+-- The bottoms a plant roots in, and what each is called in the foot's name; the bottom
+-- a foot leaves when dug.
+local BOTTOM = {}
 for _, name in ipairs({"default:dirt", "default:dirt_with_grass", "default:dirt_with_dry_grass", "default:dry_dirt",
 		"default:dry_dirt_with_dry_grass", "default:dirt_with_coniferous_litter", "default:dirt_with_rainforest_litter"}) do
-	W.FOOT[name] = "sa_food:cattail_on_dirt"
+	BOTTOM[name] = "dirt"
 end
-W.FOOT["default:sand"] = "sa_food:cattail_on_sand"
+BOTTOM["default:sand"] = "sand"
+local BARE = {dirt = "default:dirt", sand = "default:sand"}
 
--- Pull the cattail whose foot is at `foot`: the bottom bare, the top gone, the plant to
--- `digger`.
-local function pull(foot, digger)
-	local node = minetest.get_node(foot)
-	local bottom = FOOT_OF[(node.name:match("^sa_food:cattail_on_(.*)$"))]
-	if bottom then
-		minetest.set_node(foot, {name = bottom})
+-- The kind and the bare bottom of a foot's node name, if it is one.
+local FOOT = {}
+for kind, k in pairs(W.KINDS) do
+	for bottom, bare in pairs(BARE) do
+		FOOT[k.foot .. bottom] = {kind = kind, bare = bare}
 	end
-	local top = vector.offset(foot, 0, 2, 0)
-	if minetest.get_node(top).name == "sa_food:cattail" then
+end
+local TOP = {}
+for kind, k in pairs(W.KINDS) do
+	for _, top in ipairs(k.tops) do
+		TOP[top] = kind
+	end
+end
+
+-- The foot a plant of `kind` makes of the bottom `name`, if it roots there.
+function W.foot(kind, name)
+	return BOTTOM[name] and W.KINDS[kind].foot .. BOTTOM[name]
+end
+
+-- Whether `player` stands in water (wading or swimming).
+function W.in_water(player)
+	local feet = vector.round(vector.offset(player:get_pos(), 0, 0.1, 0))
+	return minetest.get_item_group(minetest.get_node(feet).name, "water") > 0
+end
+
+-- Pull the plant whose foot (or, with no foot, whose top) is at `pos`, of `kind`: the
+-- bottom bare, the top gone, the plant to `digger`.
+local function pull(kind, foot, top, digger)
+	if foot then
+		minetest.set_node(foot, {name = FOOT[minetest.get_node(foot).name].bare})
+	end
+	if top and TOP[minetest.get_node(top).name] == kind then
 		minetest.remove_node(top)
 	end
 	local inv = digger and digger.get_inventory and digger:get_inventory()
-	for _, item in ipairs(W.GIVES) do
+	for _, item in ipairs(W.KINDS[kind].gives) do
 		local left = inv and inv:add_item("main", item) or ItemStack(item)
 		if not left:is_empty() then
-			minetest.add_item(vector.offset(foot, 0, 2, 0), left)
+			minetest.add_item(top or foot, left)
 		end
 	end
 end
-W.pull = pull
 
-for kind, bottom in pairs(FOOT_OF) do
-	minetest.register_node("sa_food:cattail_on_" .. kind, {
-		description = "Cattail",
-		drawtype = "plantlike_rooted",
-		waving = 1,
-		tiles = {minetest.registered_nodes[bottom].tiles[1]},
-		special_tiles = {{name = "sa_food_cattail_stem.png", tileable_vertical = true}},
-		inventory_image = "sa_food_cattail.png",
-		paramtype = "light",
-		paramtype2 = "leveled",
-		groups = {snappy = 3, not_in_creative_inventory = 1},
-		selection_box = {type = "fixed", fixed = {{-0.5, -0.5, -0.5, 0.5, 0.5, 0.5}, {-3 / 16, 0.5, -3 / 16, 3 / 16, 1.5, 3 / 16}}},
-		node_dig_prediction = bottom,
-		sounds = default.node_sound_dirt_defaults(),
-		on_dig = function(pos, _, digger)
-			pull(pos, digger)
-			return true
-		end,
-	})
+-- The top over a foot, and the foot under a top (through at most two squares of water).
+local function top_of(foot)
+	return vector.offset(foot, 0, math.floor(minetest.get_node(foot).param2 / 16) + 1, 0)
+end
+local function foot_of(top, kind)
+	for d = 1, 2 do
+		local p = vector.offset(top, 0, -d - 1, 0)
+		local f = FOOT[minetest.get_node(p).name]
+		if f and f.kind == kind and vector.equals(top_of(p), top) then
+			return p
+		end
+	end
+end
+
+-- Dig a plant at `pos` (its foot or top), hard work as its groups make it (sa_body).
+-- A lily from the bank: its pad is torn off, nothing more; its stalk and rhizome stay,
+-- to be dug from the water (the user, 2026-12-10: "The pad falls down and disappears
+-- when I try to dig it from the shore, which is fine").
+local function dig(kind, pos, node, digger)
+	local k = W.KINDS[kind]
+	if digger and digger:is_player() then
+		if k.wading and not W.in_water(digger) then
+			minetest.chat_send_player(digger:get_player_name(),
+				"The rhizome is deep in the mud: get into the water to dig it out.")
+			if TOP[node.name] then
+				minetest.remove_node(pos)
+				return true
+			end
+			return false
+		end
+		local joules = sa_body.dig_work(node, digger)
+		if joules > 0 and not sa_body.exert(digger, joules) then
+			minetest.chat_send_player(digger:get_player_name(), "You are too out of breath. Rest a moment.")
+			return false
+		end
+	end
+	if FOOT[node.name] then
+		pull(kind, pos, top_of(pos), digger)
+	else
+		pull(kind, foot_of(pos, kind), pos, digger)
+	end
+	return true
+end
+W.dig = dig
+
+for kind, k in pairs(W.KINDS) do
+	for bottom, bare in pairs(BARE) do
+		minetest.register_node(k.foot .. bottom, {
+			description = kind == "lily" and "Water Lily" or "Cattail",
+			drawtype = "plantlike_rooted",
+			waving = 1,
+			tiles = {minetest.registered_nodes[bare].tiles[1]},
+			special_tiles = {{name = k.stem, tileable_vertical = true}},
+			inventory_image = k.image,
+			paramtype = "light",
+			paramtype2 = "leveled",
+			groups = table.copy(k.groups),
+			selection_box = {type = "fixed", fixed = {{-0.5, -0.5, -0.5, 0.5, 0.5, 0.5}, {-3 / 16, 0.5, -3 / 16, 3 / 16, 1.5, 3 / 16}}},
+			node_dig_prediction = k.wading and "" or bare,  -- (refused from the bank: no guess)
+			sounds = default.node_sound_dirt_defaults(),
+			drop = "",
+			on_dig = function(pos, node, digger) return dig(kind, pos, node, digger) end,
+		})
+	end
 end
 
 minetest.register_node("sa_food:cattail", {
@@ -133,69 +218,108 @@ minetest.register_node("sa_food:cattail", {
 	groups = {snappy = 3, flammable = 1, not_in_creative_inventory = 1},
 	sounds = default.node_sound_leaves_defaults(),
 	selection_box = {type = "fixed", fixed = {-4 / 16, -0.5, -4 / 16, 4 / 16, 0.5, 4 / 16}},
-	on_dig = function(pos, _, digger)
-		local foot = vector.offset(pos, 0, -2, 0)
-		if minetest.get_node(foot).name:find("^sa_food:cattail_on_") then
-			pull(foot, digger)
-		else
-			minetest.remove_node(pos)
-			pull(foot, digger)  -- no foot: the top alone, as if it had one
-		end
-		return true
-	end,
+	on_dig = function(pos, node, digger) return dig("cattail", pos, node, digger) end,
 })
-
--- Placed as the map is made: a cattail where the bottom is a square under the sea's
--- surface (the foot in the bottom, the water left, the top above it); a water lily on
--- the surface over a bottom one or two squares down.
-local sea = tonumber(minetest.get_mapgen_setting("water_level")) or 1
-for kind, foot in pairs({sand = "sa_food:cattail_on_sand", dirt = "sa_food:cattail_on_dirt"}) do
-	local place_on = {}
-	for name, f in pairs(W.FOOT) do
-		if f == foot then
-			place_on[#place_on + 1] = name
-		end
-	end
-	minetest.register_decoration({
-		name = "sa_food:cattail_" .. kind,
-		deco_type = "schematic",
-		place_on = place_on,
-		sidelen = 16,
-		noise_params = W.NOISE.cattail,
-		biomes = biomes("cattail"),
-		y_min = sea - 1,
-		y_max = sea - 1,
-		place_offset_y = 0,  -- a schematic's base is the place_on node itself (seen 2026-12-10)
-		schematic = {size = {x = 1, y = 3, z = 1}, data = {
-			{name = foot, param2 = 16, force_place = true},
-			{name = "air", prob = 0},
-			{name = "sa_food:cattail"},  -- into air only: not through a tree's roots (the user, 2026-12-10)
-		}},
+for _, name in ipairs(W.KINDS.lily.tops) do
+	local groups = table.copy(minetest.registered_nodes[name].groups)
+	groups.snappy, groups.crumbly = nil, 2
+	minetest.override_item(name, {
+		groups = groups,
+		drop = "sa_food:water_lily_root",  -- (a pad with no foot, as one placed, still has its rhizome)
+		on_dig = function(pos, node, digger) return dig("lily", pos, node, digger) end,
 	})
 end
 
--- A foot whose top could not be put (a tree's roots there) or that has no water over
--- it is bare bottom again, as the map is made.
+-- Placed as the map is made, in the sea's shallows: the foot in the bottom, the water
+-- left as it is, the top above it, only into air (not through a tree's roots: the
+-- user, 2026-12-10); a cattail where the water is a square deep, a lily one or two.
+local sea = tonumber(minetest.get_mapgen_setting("water_level")) or 1
+for kind, k in pairs(W.KINDS) do
+	for bottom in pairs(BARE) do
+		local place_on = {}
+		for name, b in pairs(BOTTOM) do
+			if b == bottom then
+				place_on[#place_on + 1] = name
+			end
+		end
+		for _, depth in ipairs(k.depths) do
+			local data = {{name = k.foot .. bottom, param2 = 16 * depth, force_place = true}}
+			for _ = 1, depth do
+				data[#data + 1] = {name = "air", prob = 0}
+			end
+			data[#data + 1] = {name = k.tops[1]}
+			minetest.register_decoration({
+				name = ("sa_food:%s_%s_%d"):format(kind, bottom, depth),
+				deco_type = "schematic",
+				place_on = place_on,
+				sidelen = 16,
+				noise_params = W.NOISE[kind],
+				biomes = biomes(kind),
+				y_min = sea - depth,
+				y_max = sea - depth,
+				place_offset_y = 0,  -- a schematic's base is the place_on node itself (seen 2026-12-10)
+				rotation = "random",
+				schematic = {size = {x = 1, y = depth + 2, z = 1}, data = data},
+			})
+		end
+	end
+end
+
+-- As the map is made: a foot whose top could not be put (something there already), or
+-- without water up to it, is bare bottom again; a top whose foot is gone (a dungeon cut
+-- through it, seen 2026-12-10) is taken away. Over the whole area the generator holds,
+-- the strip of the chunks about included: a dungeon of this chunk may reach into it.
 minetest.register_on_generated(function(minp, maxp)
-	if minp.y > sea - 1 or maxp.y < sea + 1 then
+	if minp.y > sea - 2 or maxp.y < sea + 1 then
 		return
 	end
 	local vm, emin, emax = minetest.get_mapgen_object("voxelmanip")
-	local data, area = vm:get_data(), VoxelArea:new({MinEdge = emin, MaxEdge = emax})
-	local c = {top = minetest.get_content_id("sa_food:cattail")}
-	local bare, water = {}, {}
-	for kind, bottom in pairs(FOOT_OF) do
-		bare[minetest.get_content_id("sa_food:cattail_on_" .. kind)] = minetest.get_content_id(bottom)
+	local data, param2, area = vm:get_data(), vm:get_param2_data(), VoxelArea:new({MinEdge = emin, MaxEdge = emax})
+	local foot, top, water = {}, {}, {}
+	for name, f in pairs(FOOT) do
+		foot[minetest.get_content_id(name)] = {kind = f.kind, bare = minetest.get_content_id(f.bare)}
+	end
+	for name, kind in pairs(TOP) do
+		top[minetest.get_content_id(name)] = kind
 	end
 	for _, name in ipairs({"default:water_source", "default:river_water_source"}) do
 		water[minetest.get_content_id(name)] = true
 	end
+	local function whole(x, y, z, kind, depth)  -- a foot at y, of `kind`, with its water and top
+		local i = area:index(x, y, z)
+		local f = foot[data[i]]
+		local ok = f and f.kind == kind and math.floor(param2[i] / 16) == depth
+			and top[data[area:index(x, y + depth + 1, z)]] == kind
+		for d = 1, depth do
+			ok = ok and water[data[area:index(x, y + d, z)]]
+		end
+		return ok
+	end
 	local changed = false
-	for z = minp.z, maxp.z do
-		for x = minp.x, maxp.x do
-			local i = area:index(x, sea - 1, z)
-			if bare[data[i]] and not (water[data[area:index(x, sea, z)]] and data[area:index(x, sea + 1, z)] == c.top) then
-				data[i], changed = bare[data[i]], true
+	for z = emin.z, emax.z do
+		for x = emin.x, emax.x do
+			local i = area:index(x, sea + 1, z)
+			local kind = top[data[i]]
+			if kind and not (whole(x, sea - 1, z, kind, 1) or whole(x, sea - 2, z, kind, 2)) then
+				data[i], changed = minetest.CONTENT_AIR, true
+			end
+		end
+	end
+	for z = emin.z, emax.z do
+		for y = sea - 2, sea - 1 do
+			for x = emin.x, emax.x do
+				local i = area:index(x, y, z)
+				local f = foot[data[i]]
+				if f then
+					local depth = math.floor(param2[i] / 16)
+					local ok = depth >= 1 and top[data[area:index(x, y + depth + 1, z)]] == f.kind
+					for d = 1, depth do
+						ok = ok and water[data[area:index(x, y + d, z)]]
+					end
+					if not ok then
+						data[i], changed = f.bare, true
+					end
+				end
 			end
 		end
 	end
@@ -204,26 +328,6 @@ minetest.register_on_generated(function(minp, maxp)
 		vm:write_to_map()
 	end
 end)
-local bottoms = {}
-for name in pairs(W.FOOT) do
-	bottoms[#bottoms + 1] = name
-end
-for depth = 1, 2 do
-	minetest.register_decoration({
-		name = "sa_food:water_lily_" .. depth,
-		deco_type = "simple",
-		place_on = bottoms,
-		sidelen = 16,
-		noise_params = W.NOISE.lily,
-		biomes = biomes("lily"),
-		y_min = sea - depth,
-		y_max = sea - depth,
-		place_offset_y = depth,
-		decoration = "flowers:waterlily_waving",
-		param2 = 0,
-		param2_max = 3,
-	})
-end
 
 -- In water laid later (mods/sa_water's springs), by the same rule. `ctx`: data, param2
 -- (from the voxel manipulator), area, minp, maxp; `columns`: {x, z, y0, y1}, the
@@ -232,13 +336,14 @@ end
 local C = {}
 function W.place(ctx, columns)
 	if not C.air then
-		C.air, C.top, C.lily = minetest.CONTENT_AIR, minetest.get_content_id("sa_food:cattail"),
-			minetest.get_content_id("flowers:waterlily_waving")
-		C.foot = {}
-		for name, foot in pairs(W.FOOT) do
-			C.foot[minetest.get_content_id(name)] = minetest.get_content_id(foot)
+		C.air, C.top, C.foot, C.noise = minetest.CONTENT_AIR, {}, {}, {}
+		for kind, k in pairs(W.KINDS) do
+			C.top[kind], C.foot[kind] = minetest.get_content_id(k.tops[1]), {}
+			for name in pairs(BOTTOM) do
+				C.foot[kind][minetest.get_content_id(name)] = minetest.get_content_id(W.foot(kind, name))
+			end
+			C.noise[kind] = minetest.get_perlin(W.NOISE[kind])
 		end
-		C.noise = {cattail = minetest.get_perlin(W.NOISE.cattail), lily = minetest.get_perlin(W.NOISE.lily)}
 	end
 	local data, param2, area = ctx.data, ctx.param2, ctx.area
 	for _, w in ipairs(columns) do
@@ -249,14 +354,15 @@ function W.place(ctx, columns)
 			local rand = PcgRandom(minetest.hash_node_position(top))
 			local biome = minetest.get_biome_data(top)
 			biome = biome and minetest.get_biome_name(biome.biome)
-			local foot = C.foot[data[area:indexp(bottom)]]
-			if depth == 1 and foot and W.grows("cattail", biome)
-					and rand:next(0, 9999) < C.noise.cattail:get_2d({x = w.x, y = w.z}) * 10000 then
-				data[area:indexp(bottom)], param2[area:indexp(bottom)] = foot, 16
-				data[area:indexp(top)] = C.top
-			elseif depth <= 2 and W.grows("lily", biome)
-					and rand:next(0, 9999) < C.noise.lily:get_2d({x = w.x, y = w.z}) * 10000 then
-				data[area:indexp(top)], param2[area:indexp(top)] = C.lily, rand:next(0, 3)
+			local b = area:indexp(bottom)
+			for _, kind in ipairs({"cattail", "lily"}) do
+				local k = W.KINDS[kind]
+				if C.foot[kind][data[b]] and depth <= k.depths[#k.depths] and W.grows(kind, biome)
+						and rand:next(0, 9999) < C.noise[kind]:get_2d({x = w.x, y = w.z}) * 10000 then
+					data[b], param2[b] = C.foot[kind][data[b]], 16 * depth
+					data[area:indexp(top)], param2[area:indexp(top)] = C.top[kind], rand:next(0, 3)
+					break
+				end
 			end
 		end
 	end
