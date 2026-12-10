@@ -7,6 +7,21 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- Soil under standing water is bare as the map is made (no grass, litter or snow on a
+  pond's or the sea's floor), and so is the floor of the springs' water.
+- Food items no longer show their calories, nor cattail leaves and fluff their uses:
+  the guide and the README give them (eating still says what it was worth). Bottles
+  show how much water is in them, to a tenth of a litre, on their picture too.
+- Fish swim at a depth chosen each leg (fleeing, the bottom), rising where the water
+  ahead is shallower, so they go into water one deep too (they are still put where it
+  is two deep).
+- An animal caught in a baited trap has mostly eaten the bait: nine times in ten in a
+  fish trap, one in two at a snare.
+- A rabbit stuck in water for 20 s is taken away and made again elsewhere, out of
+  sight (its place's number unchanged).
+- Rabbits at water: of two ways round it they try first the side they already face (they
+  ran up and down banks); cornered, a fleeing rabbit swims, slowly, and in water any
+  rabbit swims for land within 8 m, else home.
 - Running takes stamina: each metre run on land costs about 1 kcal per kg per km
   besides the run's rate, so on the level you are out of breath in some 50 seconds,
   as walking up a slope of one in five or six; a slope's climb or descent adds to it.
@@ -92,6 +107,14 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Wild plants as food: a water lily, dug, gives its rhizome (some 240 kcal, eaten
+  raw, peeled); a dandelion is eaten whole (some 22 kcal); kelp, 86 kcal. Cattails, a
+  new plant, stand in water a square deep, rooted in the bottom, and give a rhizome (60
+  kcal, chewed raw), leaves (fibre for cord) and fluff (tinder). Cattails and water
+  lilies grow in patches, in the sea's shallows and the springs' water alike; water
+  lilies, which Minetest Game's own placing never put in these worlds, now grow on
+  water a square or two deep in the broadleaf forest, savanna and rainforest. The guide
+  has them.
 - Food and fat: the body has some 10,000 kcal of fat, burnt for metabolism up to
   resting and refilling the reserve; fasting at rest, fat and reserve last 5.4 game
   days, and with both gone you die of hunger. The use key eats apples, blueberries,

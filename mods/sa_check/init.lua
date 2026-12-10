@@ -467,6 +467,73 @@ local function run()
 				.. "bank %d left, water up to %d; on in the next chunk %d squares; map read %s, %s, %s, %s"):format(
 				#list, tostring(pond), tostring(held), tostring(spilt), tostring(edge), #gone, top, #on, col(0), col(1),
 				col(2), col(3)))
+		-- Water plants in laid water (sa_food.water_plants.place): a made-up lake 200
+		-- squares a side, a square deep (x 0-99), two (x 100-149), three (x 150-199),
+		-- on grass, but on stone at x 0-9. Cattails stand only a square deep, rooted in
+		-- soil, their top over the water; lilies a square or two deep; both in patches
+		-- (of 20-square cells a square deep, some bare, some thick).
+		-- Water laid over grass (a pond's) leaves it bare dirt (mods/sa_world).
+		area = VoxelArea:new({MinEdge = vector.new(0, 0, 0), MaxEdge = vector.new(0, 3, 0)})
+		data = {id("default:dirt"), id("default:dirt_with_grass"), id("air"), id("air")}
+		ctx = {data = data, area = area, minp = area.MinEdge, maxp = area.MaxEdge}
+		Sp.lay(ctx, {{x = 0, z = 0, y0 = 2, y1 = 2}})
+		check("water laid over grass leaves it bare", data[area:index(0, 1, 0)] == id("default:dirt")
+			and data[area:index(0, 2, 0)] == id("default:river_water_source"),
+			("under the water %s"):format(minetest.get_name_from_content_id(data[area:index(0, 1, 0)])))
+		local W = sa_food.water_plants
+		area = VoxelArea:new({MinEdge = vector.new(0, -2, 0), MaxEdge = vector.new(199, 6, 199)})
+		data = {}
+		local p2, columns = {}, {}
+		local C = {air = id("air"), grass = id("default:dirt_with_grass"), stone = id("default:stone"),
+			water = id("default:river_water_source"), top = id("sa_food:cattail"), lily = id("flowers:waterlily_waving"),
+			foot = id("sa_food:cattail_on_dirt")}
+		local function depth_at(x) return x < 100 and 1 or x < 150 and 2 or 3 end
+		for x = 0, 199 do
+			for z = 0, 199 do
+				local d = depth_at(x)
+				for y = -2, 6 do
+					local i = area:index(x, y, z)
+					data[i], p2[i] = y > 2 and C.air or y > 2 - d and C.water or (x < 10 and C.stone or C.grass), 0
+				end
+				columns[#columns + 1] = {x = x, z = z, y0 = 3 - d, y1 = 2}
+			end
+		end
+		local grows = W.grows
+		W.grows = function() return true end
+		W.place({data = data, param2 = p2, area = area, minp = area.MinEdge, maxp = area.MaxEdge}, columns)
+		W.grows = grows
+		local tops, lilies, wrong, cells = {0, 0, 0}, {0, 0, 0}, 0, {}
+		for x = 0, 199 do
+			for z = 0, 199 do
+				local d, above = depth_at(x), data[area:index(x, 3, z)]
+				if above == C.top then
+					tops[d] = tops[d] + 1
+					local foot = area:index(x, 1, z)
+					wrong = wrong + ((data[foot] == C.foot and p2[foot] == 16 and x >= 10) and 0 or 1)
+					if x >= 10 then
+						local c = math.floor(x / 20) * 10 + math.floor(z / 20)
+						cells[c] = (cells[c] or 0) + 1
+					end
+				elseif above == C.lily then
+					lilies[d] = lilies[d] + 1
+				end
+			end
+		end
+		local bare, thick = 0, 0
+		for cx = 0, 4 do
+			for cz = 0, 9 do
+				local n = cells[cx * 10 + cz] or 0
+				bare, thick = bare + (n == 0 and 1 or 0), thick + (n >= 80 and 1 or 0)
+			end
+		end
+		local where = W.grows("lily", "deciduous_forest") and not W.grows("lily", "grassland")
+			and W.grows("cattail", "taiga") and not W.grows("cattail", "tundra") and not W.grows("cattail", "icesheet_ocean")
+		check("in water laid, cattails stand a square deep, rooted in soil, lilies a square or two deep; both in patches; "
+			.. "cattails but in the cold, lilies in the broadleaf forest, savanna and rainforest",
+			tops[1] > 0 and tops[2] == 0 and tops[3] == 0 and wrong == 0 and lilies[1] + lilies[2] > 0 and lilies[3] == 0
+			and bare >= 5 and thick >= 5 and where,
+			("cattails by depth %d, %d, %d (%d wrong); lilies %d, %d, %d; 20-square cells bare %d, a fifth or more %d; biomes %s")
+				:format(tops[1], tops[2], tops[3], wrong, lilies[1], lilies[2], lilies[3], bare, thick, tostring(where)))
 	end
 
 	-- Hard work (sa_body.dig_work): chopping wood, digging earth (by hand, if the
@@ -1495,6 +1562,7 @@ local function fire_in_world()
 		bottle = bottle_def.on_place(bottle, drinker, at(river)) or bottle
 		local refilled = sa_water.contents(bottle)
 		bottle = bottle_def.on_use(bottle, drinker) or bottle
+		local shows = bottle:get_description():find("(0.8 L of water)", 1, true) ~= nil and bottle:get_meta():get_string("count_meta") == "0.8"
 		local at_sea = sa_water.contents(bottle_def.on_place(ItemStack(bottle), drinker, at(sea)))
 		local placed = bottle_def.on_place(ItemStack(bottle), drinker, at(vector.offset(river, 0, -1, 0)))
 		sa_body.drink = drink
@@ -1502,12 +1570,12 @@ local function fire_in_world()
 		minetest.remove_node(sea)
 		local got = table.concat(drunk, ", ")
 		check("you drink by hand at a river and the sea; a bottle starts full and says so, gives a sip at a time "
-			.. "until empty, fills at any water; it is not placed",
-			hand.liquids_pointable and full == 1 and says:find("1.00 L", 1, true) ~= nil and emptied == 0
+			.. "until empty, fills at any water, shows about how much is in it; it is not placed",
+			hand.liquids_pointable and full == 1 and says:find("(1.0 L of water)", 1, true) ~= nil and emptied == 0 and shows
 			and refilled == 1 and at_sea == 1 and placed == nil
 			and got == "0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25",
-			("drunk: %s; bottle %.2f (%s), emptied %.2f, refilled %.2f, at sea %.2f, placed %s"):format(got, full, says,
-				emptied, refilled, at_sea, tostring(placed)))
+			("drunk: %s; bottle %.2f (%s), emptied %.2f, refilled %.2f, at sea %.2f, placed %s; a sip from full shows %s")
+				:format(got, full, says, emptied, refilled, at_sea, tostring(placed), tostring(shows)))
 	end
 	do  -- What falls when what holds it up goes (mods/sa_world, falling.lua): a fire on
 		-- earth, earth, a log placed or felled; not a standing trunk nor leaves a player
@@ -2875,6 +2943,54 @@ local function food_in_world()
 				):format(tostring(rotten), tostring(green), tostring(placed), tostring(under), tostring(lay),
 				tostring(cold), tostring(eaten), tostring(mushroom_eaten)))
 	end
+	do  -- Wild plants (mods/sa_food): a water lily dug gives its rhizome; a cattail,
+		-- dug at its top, its rhizome, leaves and fluff, and its foot is bare bottom again;
+		-- the map's generator places both; dandelions, kelp and the rhizomes are eaten,
+		-- raw, for what they are worth.
+		local drops = {}
+		for _, name in ipairs({"flowers:waterlily", "flowers:waterlily_waving"}) do
+			drops[#drops + 1] = table.concat(minetest.get_node_drops(name, ""), " ")
+		end
+		local inv = minetest.create_detached_inventory("sa_check_plants", {})
+		inv:set_size("main", 8)
+		local digger = {is_player = function() return true end, get_player_name = function() return "sa_check" end,
+			get_inventory = function() return inv end}
+		local foot = vector.offset(base, -8, -1, -8)
+		minetest.set_node(foot, {name = "sa_food:cattail_on_dirt", param2 = 16})
+		minetest.set_node(vector.offset(foot, 0, 1, 0), {name = "default:river_water_source"})
+		minetest.set_node(vector.offset(foot, 0, 2, 0), {name = "sa_food:cattail"})
+		minetest.registered_nodes["sa_food:cattail"].on_dig(vector.offset(foot, 0, 2, 0), minetest.get_node(vector.offset(foot, 0, 2, 0)), digger)
+		local pulled = inv:contains_item("main", "sa_food:cattail_root") and inv:contains_item("main", "sa_food:cattail_leaves")
+			and inv:contains_item("main", "sa_food:cattail_fluff") and minetest.get_node(foot).name == "default:dirt"
+			and minetest.get_node(vector.offset(foot, 0, 2, 0)).name == "air"
+		minetest.set_node(vector.offset(foot, 0, 1, 0), {name = "air"})
+		local decos = {}
+		for _, d in pairs(minetest.registered_decorations) do
+			if d.name and d.name:find("^sa_food:") and d.noise_params then
+				decos[#decos + 1] = d.name
+			end
+		end
+		table.sort(decos)
+		local eat, got = sa_body.eat, {}
+		sa_body.eat = function(_, kcal) got[#got + 1] = kcal return true end
+		local who = {is_player = function() return true end, get_player_name = function() return "sa_check" end}
+		for _, name in ipairs({"flowers:dandelion_yellow", "flowers:dandelion_white", "sa_food:water_lily_root",
+				"sa_food:cattail_root", "default:sand_with_kelp"}) do
+			minetest.registered_items[name].on_use(ItemStack(name), who)
+		end
+		sa_body.eat = eat
+		local kcal = {22.5, 22.5, 240, 60, 86}
+		local right = #got == #kcal
+		for k, v in ipairs(kcal) do
+			right = right and math.abs((got[k] or 0) - v) < 0.01
+		end
+		check("a water lily dug gives its rhizome, a cattail its rhizome, leaves and fluff, leaving the bottom bare; both are "
+			.. "placed as the map is made; eaten: a dandelion some 20 kcal, a water lily rhizome 240, a cattail's 60, kelp 86",
+			drops[1] == "sa_food:water_lily_root" and drops[2] == "sa_food:water_lily_root" and pulled and right
+			and table.concat(decos, " ") == "sa_food:cattail_dirt sa_food:cattail_sand sa_food:water_lily_1 sa_food:water_lily_2",
+			("drops %s, %s; pulled %s; decorations %s; eaten %s kcal"):format(drops[1], drops[2], tostring(pulled),
+				table.concat(decos, " "), table.concat(got, ", ")))
+	end
 end
 
 -- How many animals there are (mods/sa_animals/numbers.lua): left alone, a block's
@@ -2969,12 +3085,36 @@ local function fish_in_world()
 	local east, west = -math.pi / 2, math.pi / 2
 	local out, along = swims(west), swims(east)
 	check("fish swim in shallow water too, and turn at its edge", out and along, ("out %s, along %s"):format(tostring(out), tostring(along)))
+	-- Depth, in the pond (three deep, y 40-42): fleeing, the bottom; at ease, any square;
+	-- at the bottom, heading east over a shelf a square deep (x -72), a fish rises.
+	local fled, least, most = 40, math.huge, -math.huge
+	for _ = 1, 20 do
+		local d = A.fish_depth(vector.new(-75, 41, 23), true)
+		fled = d ~= 40 and d or fled
+	end
+	for _ = 1, 60 do
+		local d = A.fish_depth(vector.new(-75, 41, 23), false)
+		least, most = math.min(least, d), math.max(most, d)
+	end
+	local shelf = {vector.new(-72, 40, 23), vector.new(-72, 41, 23)}
+	minetest.bulk_set_node(shelf, {name = "default:stone"})
+	local obj = minetest.add_entity(vector.new(-73, 40, 23), "sa_animals:fish")
+	local ent = obj:get_luaentity()
+	ent.dtime, ent._way, ent._leg_ends, ent._depth = 0.1, east, math.huge, 40
+	ent.logic(ent)
+	local rising = obj:get_velocity()
+	obj:remove()
+	minetest.bulk_set_node(shelf, {name = "default:river_water_source"})
+	check("fish swim at a depth: fleeing, the bottom; at ease, any; over a shelf, they rise to it",
+		fled == 40 and least == 40 and most == 42 and rising.y > 0.5 and rising.x > 0.5,
+		("fleeing %d, at ease %d to %d; at the shelf rising %.1f, east %.1f"):format(fled, least, most, rising.y, rising.x))
 	local places = A.fish_places(vector.subtract(pond_min, 2), vector.add(pond_max, 2))
 	local dry = A.fish_places(vector.new(-60, 43, 20), vector.new(-55, 45, 25))
 	local cave = A.fish_places(vector.new(-46, 40, 20), vector.new(-40, 45, 26))
 	local at_bank = #places == 24
 	for _, q in ipairs(places) do
 		at_bank = at_bank and (q.x == pond_min.x or q.x == pond_max.x or q.z == pond_min.z or q.z == pond_max.z)
+			and q.y == math.floor(q.y) and minetest.get_node(vector.offset(q, 0, 1, 0)).name == "air"  -- in the top square's middle
 	end
 
 	-- The pond's fish, with players standing 34 m off, or 5.
@@ -3047,7 +3187,7 @@ local function fish_in_world()
 			tostring(own), tostring(N.get(key))))
 	leave()
 	N.kinds["sa_animals:fish"] = find
-	check("fish: they live at the bank of water two deep, not in a puddle or a cave; a block's number is made near a "
+	check("fish: they live at the bank of water two deep, in the middle of the top square, not in a puddle or a cave; a block's number is made near a "
 		.. "player, out of sight, and no more; one caught is one fewer; they come back as the player does, and, "
 		.. "fished out, with time; a block's fish keep one home, one of its places",
 		at_bank and #dry == 0 and #cave == 0 and wild ~= nil and wild > 5 and made == wild and fewer == wild - 1
@@ -3337,12 +3477,14 @@ local function hunting_in_world()
 	end
 	local way = sa_animals.way(1, function(yaw) return math.abs(yaw - 1) > 0.9 end)
 	local no_way = sa_animals.way(1, function() return false end)
+	local other_side = sa_animals.way(1, function(yaw) return math.abs(yaw - 1) > 0.9 end, -1)
 	check("animals roam about a home, where they were put: any way there, the more surely homeward the further off, in legs mostly "
 		.. "short and now and then long; they take the nearest clear way",
 		near(homeward[1], 0.5, 0.05) and near(homeward[2], 0.8, 0.04) and homeward[3] > 0.94 and near(short / 4000, 0.5, 0.05)
-		and near(long / 4000, 0.1, 0.03) and least >= 1 and most == 20 and homes and way == 2 and no_way == nil,
-		("homeward %.2f at home, %.2f at 16 m, %.2f at 160; legs %.2f under 2 m, %.2f over 10, from %.1f to %.1f; homes %s; way %s, %s")
-			:format(homeward[1], homeward[2], homeward[3], short / 4000, long / 4000, least, most, tostring(homes), tostring(way), tostring(no_way)))
+		and near(long / 4000, 0.1, 0.03) and least >= 1 and most == 20 and homes and way == 2 and no_way == nil and other_side == 0,
+		("homeward %.2f at home, %.2f at 16 m, %.2f at 160; legs %.2f under 2 m, %.2f over 10, from %.1f to %.1f; homes %s; way %s, %s, %s")
+			:format(homeward[1], homeward[2], homeward[3], short / 4000, long / 4000, least, most, tostring(homes), tostring(way), tostring(no_way),
+			tostring(other_side)))
 
 	-- A fish under water is safe from what is thrown.
 	local fish = minetest.add_entity(vector.new(-75, 41.5, 23), "sa_animals:fish")
@@ -3411,17 +3553,19 @@ local function traps_in_world()
 		return {name = name, object = {remove = function() end}}
 	end
 	-- Rabbits coming into the snare, one at a time, the snare emptied after each.
-	local function tries(rec, name, square, bait, n)
-		local got = 0
+	local function tries(rec, name, square, bait, n)  -- the share caught; of those, the share that ate the bait
+		local got, ate = 0, 0
 		for _ = 1, n do
 			rec.caught, rec.bait = nil, bait
-			if T.enter(stand_in(name), square) then got = got + 1 end
+			if T.enter(stand_in(name), square) then
+				got, ate = got + 1, ate + (rec.bait and 0 or 1)
+			end
 		end
 		rec.caught, rec.bait = nil, nil
-		return got / n
+		return got / n, ate / math.max(got, 1)
 	end
 	local snared = tries(snare, RABBIT, snare_at, nil, 2000)
-	local snared_baited = tries(snare, RABBIT, snare_at, "default:apple", 2000)
+	local snared_baited, snare_ate = tries(snare, RABBIT, snare_at, "default:apple", 2000)
 	local fish_in_snare = tries(snare, FISH, snare_at, nil, 200)
 	local beside = tries(snare, RABBIT, vector.offset(snare_at, 1, 0, 0), nil, 200)
 	snare.caught = RABBIT
@@ -3456,16 +3600,18 @@ local function traps_in_world()
 	local basket = T.list[minetest.hash_node_position(vector.offset(bottom, 0, 1, 0))]
 	local water = vector.offset(bottom, 0, 1, 0)
 	local plain = tries(basket, FISH, vector.offset(water, 0, 1, 0), nil, 2000)
-	local baited = tries(basket, FISH, vector.offset(water, 0, 1, 0), "sa_food:worms", 2000)
+	local baited, basket_ate = tries(basket, FISH, vector.offset(water, 0, 1, 0), "sa_food:worms", 2000)
 	local rabbit_in_basket = tries(basket, RABBIT, water, nil, 200)
 	check("a trap takes only what comes into it, and only by chance: a snare a rabbit in four, or with bait in two, a fish trap a fish in "
-		.. "twenty, or with bait in two; what is not caught eats the bait; a full trap takes nothing; a fish trap stands "
-		.. "on the bottom of still water",
+		.. "twenty, or with bait in two; what is not caught eats the bait, and what is caught, a rabbit as likely not, a fish "
+		.. "mostly; a full trap takes nothing; a fish trap stands on the bottom of still water",
 		near(snared, 1 / 4, 0.04) and near(snared_baited, 1 / 2, 0.04) and fish_in_snare == 0 and beside == 0 and not full and eaten and on_stone == 2
-		and placed and basket ~= nil and near(plain, 1 / 20, 0.015) and near(baited, 1 / 2, 0.04) and rabbit_in_basket == 0,
+		and placed and basket ~= nil and near(plain, 1 / 20, 0.015) and near(baited, 1 / 2, 0.04) and rabbit_in_basket == 0
+		and near(snare_ate, 1 / 2, 0.06) and near(basket_ate, 9 / 10, 0.04),
 		("snare %.3f, baited %.3f (fish %.2f, beside %.2f, full %s, bait eaten %s); fish trap on stone %d left, on sand %s, %.3f, "
-			.. "baited %.3f, rabbits %.2f"):format(snared, snared_baited, fish_in_snare, beside, tostring(full), tostring(eaten), on_stone,
-			tostring(placed), plain, baited, rabbit_in_basket))
+			.. "baited %.3f, rabbits %.2f; bait eaten by the caught: snare %.2f, fish trap %.2f"):format(snared, snared_baited,
+			fish_in_snare, beside, tostring(full), tostring(eaten), on_stone, tostring(placed), plain, baited, rabbit_in_basket,
+			snare_ate, basket_ate))
 
 	-- Bait draws the animals whose home is near, of its kind: from 10 m, three legs in four
 	-- lead toward it (sa_animals.roam: sure 10 / 26).
@@ -3536,17 +3682,62 @@ local function traps_in_world()
 	minetest.registered_nodes["sa_animals:fish_trap_on_sand"].on_dig(bottom, minetest.get_node(bottom), player)
 	local lifted = minetest.get_node(bottom).name == "default:sand" and inv:contains_item("main", "sa_animals:fish_trap")
 		and inv:contains_item("main", "sa_food:worms") and T.list[minetest.hash_node_position(water)] == nil
-	-- A rabbit fleeing toward the pool from its edge, facing it, goes along the edge, not in.
-	local runner = minetest.add_entity(vector.offset(base, 5, 0.5, 2), RABBIT)
-	local r_ent = runner:get_luaentity()
-	runner:set_yaw(-math.pi / 2)  -- east, into the pool
-	r_ent.dtime, r_ent._fleeing, r_ent._leg, r_ent._leg_ends, r_ent._run = 0.1, math.huge, 1, math.huge, -math.pi / 2
-	r_ent._from = {get_pos = function() return vector.offset(base, 0, 0.5, 2) end}
-	r_ent.logic(r_ent)
-	local v = runner:get_velocity()
-	runner:remove()
-	check("a rabbit fleeing toward water goes along its edge, not into it", v.x < 0.01 and math.hypot(v.x, v.z) > 9,
-		("velocity %.1f east, %.1f north"):format(v.x, v.z))
+	-- A rabbit fleeing east toward the pool from its edge goes along the edge, not in, to
+	-- the side it faces; walled in north and south, it swims; in water it swims for land,
+	-- or, with none in reach, home.
+	local function flee_east(at, facing, liquid)
+		local runner = minetest.add_entity(vector.offset(base, at.x, at.y, at.z), RABBIT)
+		local r_ent = runner:get_luaentity()
+		runner:set_yaw(facing)
+		r_ent.dtime, r_ent._fleeing, r_ent._leg, r_ent._leg_ends, r_ent._run = 0.1, math.huge, 1, math.huge, -math.pi / 2
+		r_ent._from = {get_pos = function() return vector.offset(base, 0, 0.5, at.z) end}
+		r_ent._home, r_ent.isinliquid = vector.offset(base, 2, 0.5, at.z), liquid
+		r_ent.logic(r_ent)
+		local v = runner:get_velocity()
+		runner:remove()
+		return v
+	end
+	local R = sa_animals.rabbit
+	local left = flee_east(vector.new(5, 0.5, 2), -math.pi / 2 + 0.3)
+	local right = flee_east(vector.new(5, 0.5, 2), -math.pi / 2 - 0.3)
+	local walls = {}
+	for _, z in ipairs({1, 3}) do
+		for y = 1, 2 do
+			walls[#walls + 1] = vector.offset(base, 5, y, z)
+		end
+	end
+	minetest.bulk_set_node(walls, {name = "default:stone"})
+	local cornered = flee_east(vector.new(5, 0.5, 2), -math.pi / 2)
+	minetest.bulk_set_node(walls, {name = "air"})
+	local swimming = flee_east(vector.new(8, 1.2, 2.5), -math.pi / 2, "default:river_water_source")
+	local REACH = R.REACH
+	R.REACH = 1
+	local lost = flee_east(vector.new(8, 1.2, 2.5), -math.pi / 2, "default:river_water_source")
+	R.REACH = REACH
+	check("a rabbit fleeing toward water goes along its edge, to the side it faces; cornered, it swims; in water, slowly, "
+		.. "for land, else home",
+		left.x < 0.01 and left.z > 9 and right.x < 0.01 and right.z < -9
+		and near(cornered.x, R.RUN, 0.01) and near(swimming.x, R.SWIM, 0.01) and near(lost.x, -R.SWIM, 0.01),
+		("velocity east, north: facing left %.1f, %.1f; right %.1f, %.1f; cornered %.1f, %.1f; swimming %.1f, %.1f; "
+			.. "no land in reach %.1f, %.1f"):format(left.x, left.z, right.x, right.z, cornered.x, cornered.z, swimming.x,
+			swimming.z, lost.x, lost.z))
+	-- One in water longer than R.WET_S is taken away, its block's number unchanged (so it
+	-- is made again elsewhere); one as long out of water is not.
+	local wet_key = N.key(RABBIT, vector.new(-50, 50, -50))
+	N.set(wet_key, 3, 100)
+	local function soaked(liquid)
+		local obj = minetest.add_entity(vector.offset(base, 8, 1.2, 2.5), RABBIT)
+		local ent = obj:get_luaentity()
+		ent.dtime, ent.isinliquid, ent._wet, ent._block = 0.5, liquid, R.WET_S, wet_key
+		ent.logic(ent)
+		local gone = obj:get_pos() == nil
+		obj:remove()
+		return gone
+	end
+	local stuck, ashore = soaked("default:river_water_source"), soaked(nil)
+	check("a rabbit stuck in water is taken away and made again elsewhere; not one on land",
+		stuck and not ashore and N.get(wet_key) == 3,
+		("in water gone %s, on land gone %s, number %s"):format(tostring(stuck), tostring(ashore), tostring(N.get(wet_key))))
 	minetest.chat_send_player = chat
 	-- A rabbit's own step brings it into the snare (made sure to catch); jostling back into
 	-- the square it has just left is no new visit.
@@ -3639,8 +3830,50 @@ local function generated(finish)
 				hanging = hanging + 1
 			end
 		end
-		check("springs run in generated land, their water on ground or water", #spring_water > 0 and hanging == 0,
-			("%d squares of spring water, %d over a hole"):format(#spring_water, hanging))
+		-- Water plants, in the springs' water (above the sea) and the sea's: cattails rooted
+		-- under a square of water, their top in the air over it; lilies on the water.
+		local planted, at_sea, astray = 0, 0, 0
+		for _, c in ipairs(minetest.find_nodes_in_area(vector.new(minp.x, sea - 1, minp.z), maxp,
+				{"sa_food:cattail", "flowers:waterlily_waving"})) do
+			local under = minetest.get_node(vector.offset(c, 0, -1, 0)).name
+			local ok = minetest.get_item_group(under, "water") > 0 and minetest.get_node(vector.offset(c, 0, 1, 0)).name == "air"
+				and (minetest.get_node(c).name ~= "sa_food:cattail"
+					or minetest.get_node(vector.offset(c, 0, -2, 0)).name:find("^sa_food:cattail_on_") ~= nil)
+			if not ok then
+				astray = astray + 1
+			elseif c.y > sea + 2 then
+				planted = planted + 1
+			else
+				at_sea = at_sea + 1
+			end
+		end
+		-- every cattail's foot under a square of water and its top;
+		for _, f in ipairs(minetest.find_nodes_in_area(minp, maxp, {"sa_food:cattail_on_dirt", "sa_food:cattail_on_sand"})) do
+			if not (minetest.get_item_group(minetest.get_node(vector.offset(f, 0, 1, 0)).name, "water") > 0
+					and minetest.get_node(vector.offset(f, 0, 2, 0)).name == "sa_food:cattail") then
+				astray = astray + 1
+			end
+		end
+		-- and no grass, litter, snow or moss under standing water (flowing water's thin edge
+		-- runs over land).
+		local tops, grassy = {}, 0
+		for id in pairs(sa_world.BARE) do
+			tops[#tops + 1] = minetest.get_name_from_content_id(id)
+		end
+		for y0 = minp.y, maxp.y, 16 do
+			for _, p in ipairs(minetest.find_nodes_in_area(vector.new(minp.x, y0, minp.z),
+					vector.new(maxp.x, math.min(y0 + 15, maxp.y), maxp.z), tops)) do
+				local over = minetest.registered_nodes[minetest.get_node(vector.offset(p, 0, 1, 0)).name]
+				if over and (over.groups.water or 0) > 0 and over.liquidtype == "source" then
+					grassy = grassy + 1
+				end
+			end
+		end
+		check("springs run in generated land, their water on ground or water; cattails and lilies in it and in the sea; "
+			.. "soil under water is bare",
+			#spring_water > 0 and hanging == 0 and planted > 0 and at_sea > 0 and astray == 0 and grassy == 0,
+			("%d squares of spring water, %d over a hole; water plants: %d in it, %d at sea, %d astray; %d tops under water")
+				:format(#spring_water, hanging, planted, at_sea, astray, grassy))
 		fire_in_world()
 		spread_in_world()
 		shelter_in_world()

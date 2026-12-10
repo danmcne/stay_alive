@@ -114,7 +114,7 @@ In the game:
   tip over. A block of soft ground as it is dug (dirt, dry dirt, permafrost, sand,
   gravel, snow) can be shaped into a slope, to walk up a step without jumping; the
   lever and slopes come last in the crafting list. Only the steel axe breaks rock,
-  slowly, and it is nicked doing it. Grasses are
+  slowly, and it is nicked doing it. Grasses and cattail leaves are
   fibre.
 - At a crafting spot: grass cord (4 grasses), a flint blade (flint, struck with a rock,
   which you keep), a hand axe (grey rock or flint knapped with a rock; it cuts bush
@@ -138,7 +138,7 @@ In the game:
   temperatures, your core, limb and skin temperatures, and the heat lost by cause
   against the heat made. Limbs below 32 °C slow you down; at 28 °C they fail; a core
   below 30 °C is a blackout, and alone in the cold that kills you.
-- Fire (`mods/sa_fire`): tinder (dead grass, shavings carved from a stick, banknotes,
+- Fire (`mods/sa_fire`): tinder (dead grass, cattail fluff, shavings carved from a stick, banknotes,
   which a fire stack takes only when the rest has run out),
   a fire stack of tinder and kindling, lit only by flint and steel, a lighter (which
   will not light while your clothes are wet) or a hand or bow drill (hard work, which
@@ -211,7 +211,8 @@ In the game:
   to drink, some five game days at rest. Drink by hand (the place key at water, a
   quarter litre a sip, thirsty or not, a litre at a time, as the stomach passes it on
   at a litre an hour) or from a bottle (the kit's, a litre, full at the start: the use
-  key drinks, the place key at water fills it); each sip says how much. All water is fresh for now. Not yet:
+  key drinks, the place key at water fills it); each sip says how much, and the bottle shows
+  about how much is left, to a tenth of a litre. All water is fresh for now. Not yet:
   salt seas, illness from untreated water, boiling, rain and snow. Springs
   (`mods/sa_water/springs.lua`) rise on soil slopes above the sea as the map is made:
   each one's stream runs down the steepest way, fills hollows into ponds up to the
@@ -223,11 +224,16 @@ In the game:
   above it on the reserve, which rest refills from fat. Fasting at rest, fat and reserve
   last 5.4 game days; with both gone you die of hunger. The use key eats: food shares
   the stomach's litre with water and passes on at 2.5 kcal a minute, filling the reserve
-  first, then fat. Apples (95 kcal), blueberries (57 a handful) and the kit's trail food
-  (500) carry their real energy. Digging a rotting log, or the earth under one, finds grubs
-  and worms now and then where the ground is not cold. Mushrooms are not eaten. The display
-  shows fat and what is digesting. Wild fruit is rare: one tree in ten bears apples, and
-  picked fruit does not grow back. Not yet: hunger as a sign, cooking, other wild foods.
+  first, then fat. Foods carry their real energy, which the guide and this file give, not
+  the items: an apple 95 kcal, a handful of blueberries 57, a packet of the kit's trail
+  food 500; a handful of grubs 37, of worms 13; a water lily's rhizome, peeled, 240, a
+  cattail's, chewed, 60; a dandelion, leaves and root, 22; kelp 86. Digging a rotting log,
+  or the earth under one, finds grubs and worms now and then where the ground is not cold.
+  Cattails stand in water a square deep and water lilies float on water a square or two
+  deep, each in patches (a pond ringed with them, the next bare); a cattail dug gives its
+  rhizome, leaves (fibre) and fluff (tinder). Mushrooms are not eaten. The display shows
+  fat and what is digesting. Wild fruit is rare: one tree in ten bears apples, and picked
+  fruit does not grow back. Not yet: hunger as a sign, cooking.
 - Fish (`mods/sa_animals`, on `mods/mobkit`): a few along the banks of still water two
   or more deep, the sea's included, not in caves (some 8 to 42 in a 480 m square of
   Carpathian land). Each place keeps a number (`numbers.lua`), which varies about what

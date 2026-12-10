@@ -52,8 +52,13 @@ end)
 local BOTTLES = {["vessels:steel_bottle"] = "Steel Water Bottle", ["sa_start:plastic_bottle"] = "Plastic Water Bottle"}
 local CAPACITY = 1.0
 
+-- What is in it, to about a tenth of a litre, in its name and on its picture (the
+-- user, 2026-12-10: a bottle "should show about how much is in them").
+local function amount(litres)
+	return ("%.1f"):format(math.max(litres, 0))
+end
 local function label(name, litres)
-	return litres <= 0 and BOTTLES[name] .. " (empty)" or ("%s (%.2f L of water)"):format(BOTTLES[name], litres)
+	return litres <= 0 and BOTTLES[name] .. " (empty)" or ("%s (%s L of water)"):format(BOTTLES[name], amount(litres))
 end
 
 function sa_water.contents(stack)
@@ -64,6 +69,7 @@ end
 local function set_contents(stack, litres)
 	stack:get_meta():set_float("litres", litres)
 	stack:get_meta():set_string("description", label(stack:get_name(), litres))
+	stack:get_meta():set_string("count_meta", amount(litres))
 	return stack
 end
 

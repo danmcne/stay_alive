@@ -994,6 +994,48 @@ track"):
   in the biomes they belong to, with the preparation they need (acorns, for one, are
   leached of tannin before eating, in the manuals). The user (2026-12-05): acorns,
   needing washing or even lye, may not be very useful; to be decided.
+  Built 2026-12-10, from plants Minetest Game already has, each as the manuals' food
+  plant it looks like (FM 21-76, 1992, app. B): a water lily dug gives its rhizome,
+  some 200 g peeled, about 240 kcal, "edible raw or cooked. To prepare rhizomes for
+  eating, peel off the corky rind" (p. 461; about 120 kcal per 100 g from an FAO table's
+  Nymphaea lotus root and Purdue's Famine Foods on N. candida, both from search
+  summaries); a dandelion is eaten whole, "All parts are edible" (p. 400), some 50 g at
+  45 kcal per 100 g (raw greens, USDA, from memory), about 22 kcal. Water lilies grow
+  in patches only at shores at sea level (deciduous forest, savanna, rainforest swamp);
+  dandelions in grassland and deciduous forest. Not yet, and why:
+  - pine seeds: "The seeds of all species are edible" (p. 429), but only nut pines
+    (pinyon, stone pine) have seeds worth gathering; a Scots pine's cone holds well
+    under a gram. Inner bark of young twigs, "rich in sugar": no figure found.
+  - acorns: Minetest Game has no oaks (its broadleaf tree is the apple); a new tree,
+    and leaching ("Soak red oak acorns in water for 1 to 2 days", p. 423). The user
+    doubted their use (2026-12-05).
+  - cattail: built the same day (the user: "Cattail sounds like a good addition"), then
+    moved into the water (the user, 2026-12-10: "they tend to grow not so much on the
+    shore, but in shallow water", and in stands, "a whole pond will have its shore
+    covered by them, another will have none"). A cattail stands in water a square deep:
+    a foot rooted in the bottom (plantlike_rooted, as kelp, a leafy stem a square high:
+    a rooted plant's texture repeats once a square, so the head could not be drawn on
+    it) and a top in the air over the water. Dug, either gives the rhizome (some 100 g,
+    chewed raw, the fibre spat out: its starch, 15.4%, Purdue's Famine Foods taken as
+    fresh weight, 60 kcal), the leaves (fibre: four make a cord; "The dried leaves are an
+    excellent source of weaving material") and the fluff (tinder; "The fluff makes
+    excellent tinder", p. 390); the bottom is left bare. In patches by a noise of its own
+    (sa_food.water_plants.NOISE: the chance of a plant at each square), the same for the
+    map's generator (in the sea) and the springs (in the water they lay); anywhere but
+    the ice, tundra and cold desert. Pounding into flour, shoots, pollen: not yet.
+  - water lilies, found missing (the user, 2026-12-10, could find none): Minetest Game's
+    decoration wants bare dirt a square under the sea's surface, but the sea floor that
+    shallow carries the top of the land biome above it (grass, dry grass, litter): in a
+    Carpathian world of seed 1, no bare dirt under some 20,000 squares of such water in
+    an 800 m square, and no lilies. Now placed as cattails are, by a noise of their own,
+    on water a square or two deep over any of those bottoms, in the broadleaf forest,
+    savanna and rainforest (where Minetest Game meant them). The same seed's world, made
+    again: some 1,000 lilies and 600 cattails within 200 m of spawn, the nearest lily
+    16 m off. Land already made keeps none: new land has them.
+  - kelp: food, some 200 g a plant at 43 kcal per 100 g (raw kelp, USDA, from memory),
+    86 kcal; "One plant you should never overlook is seaweed" (Larsen, ch. 9). It grows
+    in the sea, fresh for now.
+  - wild rose: hips need seasons (deferred).
 - *Mushrooms* (the user, 2026-12-05, a thought: "Maybe we should allow eating
   mushrooms, with the red ones always causing illness (even death), and the brown
   ones having some probability?"). Not eaten for now. The manuals: "avoid--All
@@ -1180,6 +1222,49 @@ fish model.
   chose a clear way round water, but moved the way it faced while it turned to it: at
   10 m/s, a turn away from a bank carried it a metre or more in. Now it goes the clear way
   at once, turning to face it.
+- *Play-test, 2026-12-10*: rabbits "very jumpy" near water. Of two ways round water as
+  near, the search took the same side first whatever the rabbit was doing, so at a bank
+  each new leg could send it the other way: up and down the bank. A sketch (scratch, not
+  kept; 300 chases each, a player walking a rabbit down to a straight bank or a pond of
+  10 m): 20 reversals a chase at the bank against 8 on open ground; trying first the side
+  it already faces, 10. Swimming whenever fleeing put every chased rabbit at a bank in
+  the water; swimming only when cornered (no way on land short of a turn back toward the
+  danger), none at a straight bank, a fifth at a pond's curve, for 2 s at most. In water a
+  rabbit now swims slowly (1 m/s) for land within 8 m, else home: before, anything was
+  clear to it in water, so a rabbit out in a lake could swim on anywhere. The user:
+  "rabbits can actually swim a little bit".
+- *Play-test, 2026-12-10, evening*: fish change depth smoothly; the cattail stems look
+  right. The user: soil a square under water "shouldn't have had any kind of grassy top
+  anyway, that was probably the bug, not the waterlily or its placement". Yes: the engine
+  gives a column the biome of its water's surface. Now, as the map is made, a top under
+  water is made its bare soil (sa_world.BARE, slopes too), and the springs do the same
+  for the floor of water they lay. Our lily placing stays: it puts lilies in patches,
+  and Minetest Game's own wanted its shore biomes, which such columns never get. A
+  cattail grew up through a jungle tree's root: its top had been forced in over what
+  was there. Now the top goes only into air, and a foot left without its water and top
+  is bare bottom again (not seen in the check world's land, which has no sea cattails).
+  What an item is worth or is for (calories, fibre, tinder) is no longer in its name:
+  it goes in the guide and the README (the user); the message on eating keeps the
+  calories ("this gives the player some indication of how much they've eaten"), and
+  the kit's banknotes and shoelaces keep their uses. The bottles show how much is in
+  them, to a tenth of a litre, in the name and on the picture. A rabbit in water over
+  20 s (its swim for land takes some 8 at most) is taken away, its place's number
+  unchanged, so another is made elsewhere out of sight (the user: "kill and disappear
+  any rabbits that are in the water too long and replace them somewhere else").
+- *Play-test, 2026-12-10, later*: "fish always stay at the same depth?" Each leg a fish
+  now takes a depth in the water where it is: fleeing, the bottom; at ease, any square
+  (game choices); where the water ahead is shallower it rises to it. Not tried in the
+  engine. The user, for later: the unprepared carry only what the 8 hotbar slots hold;
+  a backpack gives the whole inventory, and one can make a basket backpack (cattail
+  leaves, for one, are weaving material).
+- *Play-test, 2026-12-10*: fish would not swim into water one deep, so the player waded
+  for them in two (soaking the clothes). A fish was put at the foot of the top square of
+  water, its body below the floor of water one deep. Now it is put in the middle of the
+  top square; places are still where the water is two deep. Not tried in the engine.
+  And a fish taken from a trap baited with grubs came with the grubs: an animal caught
+  now has eaten the bait nine times in ten in a fish trap (shut in with it), one in two
+  at a snare (the noose takes it on its way). Game choices. The user: when there is
+  cooking, offal (of fish, rabbit, birds) may be bait too.
 - *Play-test, 2026-12-09*: a night in a cave at 1 C, unprepared, on grass bedding, no
   fire: alive by morning, mildly hypothermic (core 34.7 C, limbs 29.6), the reserve at
   nothing (shivering 267 W all night, so no refill), stamina full; but too slow to jump a

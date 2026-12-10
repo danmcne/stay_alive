@@ -33,16 +33,55 @@ minetest.register_craftitem("sa_animals:fish", {
 -- "Cook all freshwater fish to kill parasites" (ch. 8): cooking and illness to come.
 sa_food.register("sa_animals:fish", {kg = 0.18, per_100g = 112, what = "a fish, raw"})
 
--- Swim toward `yaw`, or the nearest way to it through still water, shallow or deep.
+local function still(p)
+	return STILL[minetest.get_node(p).name]
+end
+
+-- The squares of water at `pos`, the lowest and the highest (of at most 8 down and up).
+local function column(pos)
+	local p = vector.round(pos)
+	local low, high = p.y, p.y
+	while low > p.y - 8 and still(vector.new(p.x, low - 1, p.z)) do
+		low = low - 1
+	end
+	while high < p.y + 8 and still(vector.new(p.x, high + 1, p.z)) do
+		high = high + 1
+	end
+	return low, high
+end
+
+-- A depth for a leg (the height of a square of water there): the bottom, fleeing (as
+-- fish make for deep water); at ease, any (game choices; the user, 2026-12-10: "fish
+-- always stay at the same depth?").
+function sa_animals.fish_depth(pos, fleeing)
+	local low, high = column(pos)
+	return fleeing and low or math.random(low, high)
+end
+
+-- Swim toward `yaw`, or the nearest way to it through still water, at its depth
+-- (self._depth) as the water allows: where the water ahead is shallower, it rises.
 local function swim(self, yaw, speed)
 	local pos = self.object:get_pos()
-	local way = sa_animals.way(yaw, function(y)
-		return STILL[minetest.get_node(mobkit.pos_translate2d(pos, y, 1)).name]
-	end)
-	if way then
-		sa_animals.turn(self, way, 6)
-		mobkit.go_forward_horizontal(self, speed)
+	local level = math.floor(pos.y + 0.5)
+	local low, high = column(pos)
+	local function floor_ahead(y)  -- the lowest water ahead from its level up to the surface here
+		local ahead = vector.round(mobkit.pos_translate2d(pos, y, 1))
+		for h = level, high do
+			if still(vector.new(ahead.x, h, ahead.z)) then
+				return h
+			end
+		end
 	end
+	local way = sa_animals.way(yaw, function(y) return floor_ahead(y) ~= nil end)
+	if not way then
+		return
+	end
+	sa_animals.turn(self, way, 6)
+	mobkit.go_forward_horizontal(self, speed)
+	local depth = math.max(math.max(low, math.min(high, self._depth or level)), floor_ahead(way))
+	local v = self.object:get_velocity()
+	v.y = math.max(-1, math.min(1, 2 * (depth - pos.y)))
+	self.object:set_velocity(v)
 end
 
 local function flee(self, from)
@@ -84,6 +123,7 @@ local function brain(self)
 			local yaw, metres = sa_animals.roam(self)
 			self._way, self._leg_ends = yaw, now + metres / self._pace
 		end
+		self._depth = sa_animals.fish_depth(pos, danger)
 	end
 	mobkit.animate(self, danger and "fast" or "def")
 	swim(self, self._way, danger and self.max_speed or self._pace)
@@ -126,7 +166,10 @@ minetest.register_entity("sa_animals:fish", {
 -- Where they are: still water (the sea's too) two squares deep or more, lit by day (not
 -- in caves), at the bank, that is beside land or shallower water (game choice: there
 -- they can be found and reached). One to some 60 squares of bank on average, a few
--- (game choice: about as many as were placed before the numbers, 2026-12-06).
+-- (game choice: about as many as were placed before the numbers, 2026-12-06). A fish
+-- is put in the middle of the top square of water, where it swims: lower, at that
+-- square's foot, it struck the bottom of water one deep and could not swim into it
+-- (the user, 2026-12-10: wading for fish soaked the clothes).
 local LIT = 8  -- of 15, at noon
 local SIDES = {vector.new(1, 0, 0), vector.new(-1, 0, 0), vector.new(0, 0, 1), vector.new(0, 0, -1)}
 
@@ -148,7 +191,7 @@ function sa_animals.fish_places(minp, maxp)
 	local places = {}
 	for _, p in ipairs(minetest.find_nodes_in_area_under_air(minp, maxp, {"default:water_source", "default:river_water_source"})) do
 		if deep(p) and at_bank(p) and (minetest.get_natural_light(vector.offset(p, 0, 1, 0), 0.5) or 0) >= LIT then
-			places[#places + 1] = vector.offset(p, 0, -0.5, 0)
+			places[#places + 1] = p
 		end
 	end
 	return places, #places / 60

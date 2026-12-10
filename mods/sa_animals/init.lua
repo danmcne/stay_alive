@@ -84,12 +84,14 @@ function sa_animals.activate(self, ...)
 	self._home = self.object:get_pos()
 end
 
--- The nearest way to `yaw` that is clear, by `clear(yaw)`, if any.
+-- The nearest way to `yaw` that is clear, by `clear(yaw)`, if any; of two as near, first
+-- the one turning to the side `side` (1, the default, or -1).
 local TURNS = {0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4, math.pi}
-function sa_animals.way(yaw, clear)
+function sa_animals.way(yaw, clear, side)
+	side = side or 1
 	for _, turn in ipairs(TURNS) do
-		if clear(yaw + turn) then
-			return yaw + turn
+		if clear(yaw + side * turn) then
+			return yaw + side * turn
 		end
 	end
 end

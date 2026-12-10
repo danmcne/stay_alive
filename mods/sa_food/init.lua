@@ -27,6 +27,33 @@ local FOODS = {
 	-- purging, and illness from not doing it, wait for Phase 5).
 	["sa_food:grubs"] = {kg = 0.02, per_100g = 185, what = "a handful of grubs"},
 	["sa_food:worms"] = {kg = 0.02, per_100g = 65, what = "a handful of worms"},
+	-- Wild plants that Minetest Game has, as the manuals' food plants they look like.
+	-- Dandelion: "All parts are edible. Eat the leaves raw or cooked. Boil the roots as
+	-- a vegetable" (FM 21-76, 1992, app. B, p. 400): a plant, leaves and root, some 50 g
+	-- (game choice), at 45 kcal per 100 g (raw dandelion greens, USDA, from memory).
+	["flowers:dandelion_yellow"] = {kg = 0.05, per_100g = 45, what = "a dandelion, leaves and root"},
+	["flowers:dandelion_white"] = {kg = 0.05, per_100g = 45, what = "a dandelion, leaves and root"},
+	-- Water lily: "The flowers, seeds, and rhizomes are edible raw or cooked. To prepare
+	-- rhizomes for eating, peel off the corky rind" (FM 21-76, app. B, p. 461). A plant's
+	-- rhizome, peeled, some 200 g (game choice); about 120 kcal per 100 g: Nymphaea lotus
+	-- root, 64% water, 29.5% carbohydrate (an FAO food table), N. candida 23% carbohydrate,
+	-- 5% protein, 1% fat (Purdue's Famine Foods), both known from search summaries.
+	-- "To avoid parasites, always cook aquatic plants" (p. 462): with illness, Phase 5.
+	["sa_food:water_lily_root"] = {kg = 0.2, per_100g = 120, what = "a water lily rhizome, peeled"},
+	-- Cattail: "The rhizome is often very tough but is a rich source of starch. Pound the
+	-- rhizome to remove the starch and use as a flour" (FM 21-76, app. B, p. 390). A
+	-- plant's rhizome, some 100 g (game choice), chewed raw and the fibre spat out: its
+	-- starch, 15.4% (Purdue's Famine Foods: root 17.5% carbohydrate, 15.4% starch, 6%
+	-- protein, 0.3% fat, taken as fresh weight; known from a search summary), 60 kcal
+	-- per 100 g. Pounding it into flour, with cooking, is to come.
+	["sa_food:cattail_root"] = {kg = 0.1, per_100g = 60, what = "a cattail rhizome, chewed, the fibre spat out"},
+	-- Kelp: "One plant you should never overlook is seaweed"; kelp is among those named
+	-- (The Official U.S. Army Survival Handbook, Larsen ed., 2017, ch. 9). A plant's
+	-- fronds, some 200 g (game choice), at 43 kcal per 100 g (raw kelp, USDA, from
+	-- memory). "Large quantities of seaweed in an unaccustomed stomach can produce a
+	-- severe laxative effect" (same): with illness, Phase 5. It grows in the sea, which
+	-- is fresh for now.
+	["default:sand_with_kelp"] = {kg = 0.2, per_100g = 43, what = "kelp"},
 	-- A packet of the kit's food, 500 kcal of trail mix.
 	["sa_start:trail_food"] = {kg = 0.5 / 4.62, per_100g = 462, what = "a packet of trail food"},
 	-- A loaf (game choice; white bread, about 265 kcal per 100 g, from memory, not
@@ -43,6 +70,19 @@ minetest.register_craftitem("sa_food:worms", {
 	description = "Worms",
 	inventory_image = "sa_food_worms.png",
 })
+minetest.register_craftitem("sa_food:water_lily_root", {
+	description = "Water Lily Rhizome",
+	inventory_image = "sa_food_water_lily_root.png",
+})
+minetest.register_craftitem("sa_food:cattail_root", {
+	description = "Cattail Rhizome",
+	inventory_image = "sa_food_cattail_root.png",
+})
+dofile(minetest.get_modpath("sa_food") .. "/water_plants.lua")
+-- A water lily, dug, gives its rhizome (out of the mud it grows in), and is gone.
+for _, name in ipairs({"flowers:waterlily", "flowers:waterlily_waving"}) do
+	minetest.override_item(name, {drop = "sa_food:water_lily_root"})
+end
 
 function sa_food.kcal(name)
 	local f = FOODS[name]
@@ -69,13 +109,11 @@ local function eat(stack, user)
 end
 sa_food.eat = eat
 
--- Make `name` a food (f: kg, per_100g, what); other mods add theirs here.
+-- Make `name` a food (f: kg, per_100g, what); other mods add theirs here. What a food
+-- is worth goes in the guide and README, not on the item (the user, 2026-12-10).
 function sa_food.register(name, f)
 	FOODS[name] = f
-	minetest.override_item(name, {
-		description = ("%s (%.0f kcal)"):format(minetest.registered_items[name].description, sa_food.kcal(name)),
-		on_use = eat,
-	})
+	minetest.override_item(name, {on_use = eat})
 end
 
 for name, f in pairs(table.copy(FOODS)) do

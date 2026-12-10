@@ -18,8 +18,11 @@ sa_animals.traps = T
 
 -- What each kind of trap takes; the chance that an animal coming into it is caught, the
 -- trap unbaited and baited (an animal after the bait goes into it: so bait helps even
--- where animals come anyway, though one not caught eats it); what baits it; and for a snare of cord, the time in game
--- days by which half the animals held have slipped free.
+-- where animals come anyway, though one not caught eats it); what baits it; the chance
+-- that one caught has eaten the bait (a fish shut in with it, most likely; a rabbit the
+-- noose took on its way to it, as likely not; game choices: the user, 2026-12-10, took a
+-- fish from a trap baited with grubs, and the grubs too); and for a snare of cord, the
+-- time in game days by which half the animals held have slipped free.
 -- A snare: "a noose placed over a trail or den hole and attached to a firmly planted
 -- stake ... If you use cordage, it may loosen enough to slip off the animal's neck"
 -- (FM 21-76, p. 80). Rabbits are baited with what they know and do not find all about
@@ -31,9 +34,9 @@ sa_animals.traps = T
 -- "guided into the pen through the slit at the apex are, in enough cases, unable to find
 -- their way out" (Angier, How to Stay Alive in the Woods, 1956).
 T.KINDS = {
-	snare = {takes = "sa_animals:rabbit", catch = {1 / 4, 1 / 2}, slips = 1, what = "snare",
+	snare = {takes = "sa_animals:rabbit", catch = {1 / 4, 1 / 2}, eats = 1 / 2, slips = 1, what = "snare",
 		bait = {["default:apple"] = true, ["default:blueberries"] = true, ["sa_start:trail_food"] = true}},
-	fish_trap = {takes = "sa_animals:fish", catch = {1 / 20, 1 / 2}, what = "fish trap",
+	fish_trap = {takes = "sa_animals:fish", catch = {1 / 20, 1 / 2}, eats = 9 / 10, what = "fish trap",
 		bait = {["sa_food:worms"] = true, ["sa_food:grubs"] = true, ["sa_animals:fish"] = true,
 			["sa_animals:rabbit_meat"] = true}},
 }
@@ -98,8 +101,11 @@ function T.remove(pos)
 	storage:set_string("trap " .. minetest.pos_to_string(pos), "")
 end
 
-local function caught(rec, name, from, when)
+local function caught(rec, name, from, when, random)
 	rec.caught, rec.from, rec.caught_day = name, from, when
+	if rec.bait and (random or math.random)() < T.KINDS[rec.kind].eats then
+		rec.bait = nil
+	end
 end
 
 -- An animal has come into `square` (sa_animals.moved): a trap there, or under it, may
@@ -197,7 +203,7 @@ function T.away(rec, now, random)
 	local function take(b, at)
 		local n, since = N.get(b.key)
 		N.set(b.key, math.max(n - 1, 0), since)
-		caught(rec, name, b.key, rec.day + at * (now - rec.day))
+		caught(rec, name, b.key, rec.day + at * (now - rec.day), random)
 	end
 	local left = 1  -- of the stretch
 	if rec.bait then

@@ -325,15 +325,30 @@ S.column = column  -- for mods/sa_check
 -- Lay the water of one course in the chunk.
 local function lay(ctx, list)
 	local data, area = ctx.data, ctx.area
+	ctx.laid = ctx.laid or {}
 	for _, w in ipairs(list) do
+		ctx.laid[#ctx.laid + 1] = w
 		for y = w.y0, w.y1 do
 			data[area:index(w.x, y, w.z)] = C_WATER
 		end
+		local floor = area:index(w.x, w.y0 - 1, w.z)  -- soil under water is bare (mods/sa_world)
+		data[floor] = sa_world.BARE[data[floor]] or data[floor]
 		local i = area:index(w.x, w.y1 + 1, w.z)
 		if w.y1 < ctx.maxp.y and class(data[i]) == "cover" then
 			data[i] = C_AIR
 		end
 	end
+end
+
+-- Cattails and water lilies in the water laid in the chunk (ctx.laid), as the map's
+-- generator places them in its own (mods/sa_food, water_plants.lua).
+S.lay = lay  -- for mods/sa_check
+
+local function plant(ctx, vm)
+	ctx.param2 = vm:get_param2_data()
+	sa_food.water_plants.place(ctx, ctx.laid or {})
+	vm:set_param2_data(ctx.param2)
+	ctx.laid = nil
 end
 
 local later
@@ -378,6 +393,7 @@ function later(c, e)
 	local ctx = {data = vm:get_data(), area = VoxelArea:new({MinEdge = emin, MaxEdge = emax}),
 		minp = c, maxp = vector.add(c, SIZE - 1)}
 	if course(ctx, e.x, e.z, e.level, e.budget, random, e.head, e.came) then
+		plant(ctx, vm)
 		vm:set_data(ctx.data)
 		vm:write_to_map(true)
 		vm:update_liquids()
@@ -431,6 +447,7 @@ minetest.register_on_generated(function(minp, maxp, seed)
 		end
 	end
 	if changed then
+		plant(ctx, vm)
 		vm:set_data(ctx.data)
 		vm:calc_lighting()
 		vm:write_to_map()

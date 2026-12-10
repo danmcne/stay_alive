@@ -166,3 +166,67 @@ dofile(minetest.get_modpath("sa_world") .. "/felling.lua")
 dofile(minetest.get_modpath("sa_world") .. "/falling.lua")
 dofile(minetest.get_modpath("sa_world") .. "/wet.lua")
 dofile(minetest.get_modpath("sa_world") .. "/stacks.lua")
+
+-- Soil under water is bare (the user, 2026-12-10: "soil 1 meter below the water
+-- shouldn't have had any kind of grassy top anyway"). The engine gives a column the
+-- biome of its water's surface, so the floor of shallow water came out with the land
+-- above's top: grass, dry grass, litter, snow, moss. As the map is made, a top with
+-- water over it is made its bare soil, slopes too; Minetest Game's water lilies, put
+-- on bare dirt there, had never grown (mods/sa_food, water_plants.lua). Where water is
+-- laid later (mods/sa_water's springs), it does the same by sa_world.BARE.
+sa_world.BARE = {}  -- content id of a top -> content id of its bare soil
+minetest.register_on_mods_loaded(function()
+	local bare_of = {dirt_with_grass = "dirt", dirt_with_dry_grass = "dirt", dirt_with_snow = "dirt",
+		dirt_with_rainforest_litter = "dirt", dirt_with_coniferous_litter = "dirt",
+		dry_dirt_with_dry_grass = "dry_dirt", permafrost_with_stones = "permafrost", permafrost_with_moss = "permafrost"}
+	for top, bare in pairs(bare_of) do
+		local shapes, bares = naturalslopeslib.get_all_shapes("default:" .. top),
+			naturalslopeslib.get_all_shapes("default:" .. bare)
+		for i, shape in ipairs(shapes) do
+			if bares[i] and minetest.registered_nodes[bares[i]] then
+				sa_world.BARE[minetest.get_content_id(shape)] = minetest.get_content_id(bares[i])
+			end
+		end
+	end
+end)
+
+local WATER = {}
+minetest.register_on_mods_loaded(function()
+	for name, def in pairs(minetest.registered_nodes) do
+		if (def.groups.water or 0) > 0 then
+			WATER[minetest.get_content_id(name)] = true
+		end
+	end
+end)
+
+-- Bare the tops under water in the area of `data` (a voxel manipulator's) between minp
+-- and maxp, column by column from `top(x, z)`, the height of the ground there.
+function sa_world.bare_under_water(data, area, minp, maxp, top)
+	for z = minp.z, maxp.z do
+		for x = minp.x, maxp.x do
+			local y = top(x, z)
+			if y and y >= minp.y and y < maxp.y then
+				local i = area:index(x, y, z)
+				local bare = sa_world.BARE[data[i]]
+				if bare and WATER[data[area:index(x, y + 1, z)]] then
+					data[i] = bare
+				end
+			end
+		end
+	end
+end
+
+minetest.register_on_generated(function(minp, maxp)
+	local heightmap = minetest.get_mapgen_object("heightmap")
+	if not heightmap then
+		return
+	end
+	local vm, emin, emax = minetest.get_mapgen_object("voxelmanip")
+	local data, area = vm:get_data(), VoxelArea:new({MinEdge = emin, MaxEdge = emax})
+	local side = maxp.x - minp.x + 1
+	sa_world.bare_under_water(data, area, minp, maxp, function(x, z)
+		return heightmap[(z - minp.z) * side + (x - minp.x) + 1]
+	end)
+	vm:set_data(data)
+	vm:write_to_map()
+end)

@@ -8,6 +8,13 @@
 -- BOLT_SNEAK m of one who creeps (the sneak key). It runs at RUN m/s, faster than a
 -- player (6.4), for FRIGHT_S seconds after it last took fright. Game choices.
 local R = {FREEZE = 28, BOLT = 14, BOLT_SNEAK = 7, FRIGHT_S = 6, RUN = 10, WALK = 1.2}
+-- Cornered, it swims (as rabbits can, a little), at SWIM m/s, for land within REACH m.
+-- Game choices.
+R.SWIM, R.REACH = 1, 8
+-- One in water longer than WET_S s (stuck: its swim for land takes some 8 at most) is
+-- taken away, its block's number unchanged, so that another is made at one of the
+-- block's places, out of sight (numbers.lua; the user, 2026-12-10). Game choice.
+R.WET_S = 20
 sa_animals.rabbit = R
 
 function R.mood(distance, sneaking)
@@ -53,11 +60,21 @@ crafting.register_recipe({
 })
 sa_food.register("sa_animals:rabbit_meat", {kg = 0.15, per_100g = 114, what = "a piece of rabbit, raw"})
 
--- Whether a rabbit can go on a step that way: ground, not water, at most a square up
--- or three down.
-local function clear(pos, yaw)
-	local height, wet = mobkit.get_terrain_height(mobkit.get_node_pos(mobkit.pos_translate2d(pos, yaw, 1.2)), 4)
-	return height ~= nil and not wet and height - pos.y <= 1.1 and pos.y - height <= 3
+-- Whether a rabbit can go on a step that way (or reach ground `metres` off): ground at
+-- most a square up or three down, and not water unless it may `swim`.
+local function clear(pos, yaw, swim, metres)
+	local height, wet = mobkit.get_terrain_height(mobkit.get_node_pos(mobkit.pos_translate2d(pos, yaw, metres or 1.2)), 4)
+	return height ~= nil and (swim or not wet) and height - pos.y <= 1.1 and pos.y - height <= 3
+end
+
+-- Whether, swimming, it finds land within R.REACH m that way.
+local function landing(pos, yaw)
+	for metres = 1, R.REACH do
+		if clear(pos, yaw, false, metres) then
+			return true
+		end
+	end
+	return false
 end
 
 local function halt(self)
@@ -66,10 +83,25 @@ end
 
 -- Hop on toward `yaw`, or the nearest clear way to it: that way at once, turning to face
 -- it (moving the way it faced while it turned, a rabbit fleeing along a bank ran into the
--- water; the user, 2026-12-09).
-local function hop(self, yaw, speed)
+-- water; the user, 2026-12-09). Of two ways as near, first the one to the side it already
+-- faces: taking now one side, now the other, it ran up and down a bank (the user,
+-- 2026-12-10). It keeps out of water, unless `fleeing` with no way on land short of a
+-- turn back toward the danger (over 2 rad): then it swims. In water it swims for land,
+-- the nearest way to `yaw` with land within reach, else home.
+local function hop(self, yaw, speed, fleeing)
 	local pos = self.object:get_pos()
-	local way = sa_animals.way(yaw, function(y) return self.isinliquid or clear(pos, y) end)
+	local side = math.sin(self.object:get_yaw() - yaw) < 0 and -1 or 1
+	local way
+	if self.isinliquid then
+		speed = R.SWIM
+		way = sa_animals.way(yaw, function(y) return landing(pos, y) end, side)
+			or minetest.dir_to_yaw(vector.direction(pos, self._home))
+	else
+		way = sa_animals.way(yaw, function(y) return clear(pos, y) end, side)
+		if fleeing and not (way and math.abs(way - yaw) < 2) then
+			way = sa_animals.way(yaw, function(y) return clear(pos, y, true) end, side)
+		end
+	end
 	if not way then
 		halt(self)
 		return
@@ -86,6 +118,11 @@ end
 
 local function brain(self)
 	local now, pos = self.time_total, self.object:get_pos()
+	self._wet = self.isinliquid and (self._wet or 0) + self.dtime or 0
+	if self._wet > R.WET_S then
+		self.object:remove()
+		return
+	end
 	if sa_animals.moved(self, pos) then
 		return
 	end
@@ -109,7 +146,7 @@ local function brain(self)
 			self._run = R.heading(minetest.dir_to_yaw(vector.direction(danger, pos)), self._leg, distance)
 			self._leg_ends = now + R.LEG_S[1] + math.random() * (R.LEG_S[2] - R.LEG_S[1])
 		end
-		hop(self, self._run, R.RUN)
+		hop(self, self._run, R.RUN, true)
 		return
 	end
 	self._fleeing, self._leg = nil, nil
