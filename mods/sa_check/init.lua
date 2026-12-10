@@ -3182,7 +3182,9 @@ local function fish_in_world()
 	local tame = not A.alarmed(vector.zero(), vector.new(4, 0, 0), false) and A.alarmed(vector.zero(), vector.new(1, 0, 0), false)
 		and A.rabbit.mood(10, false) == "freeze" and A.rabbit.mood(3, false) == "bolt"
 	minetest.settings:set_bool("stay_alive_test_hunting", false)
-	check("testing the hunt: ten times the animals, less shy, counted apart", apart and many > 20 and tame and N.get(key) == own,
+	-- Some 40 (Poisson): over 10 fails by chance once in some 60 million runs (over 20,
+	-- once in 2,700, did once, 2026-12-10); unscaled (some 4) it would pass in 0.3%.
+	check("testing the hunt: ten times the animals, less shy, counted apart", apart and many > 10 and tame and N.get(key) == own,
 		("apart %s, %s where 4 would be, tame %s, own %s then %s"):format(tostring(apart), tostring(many), tostring(tame),
 			tostring(own), tostring(N.get(key))))
 	leave()
@@ -3630,8 +3632,26 @@ local function traps_in_world()
 	snare.caught, snare.bait = nil, nil
 
 	-- Away from players: a block of one rabbit, its home 4 m from the snare, over a day.
+	-- The blocks about it are emptied for these trials (and restored after): earlier
+	-- checks leave rabbits' numbers there from the land, and now and then one drew a
+	-- rabbit, which a trial caught (2026-12-10).
 	local block = vector.floor(vector.divide(snare_at, 16))
 	local key, fish_key = N.key(RABBIT, block), N.key(FISH, block)
+	local emptied = {}
+	for x = -2, 2 do
+		for y = -1, 1 do
+			for z = -2, 2 do
+				local k = N.key(RABBIT, vector.offset(block, x, y, z))
+				local cap, home = N.place(k)
+				local n, since = N.get(k)
+				if home and n and k ~= key then  -- (a block without both is not counted)
+					emptied[#emptied + 1] = {k, cap, home, n, since}
+					N.set_place(k, 0, home)
+					N.set(k, 0, since)
+				end
+			end
+		end
+	end
 	N.set_place(key, 1, vector.offset(snare_at, 4, 0, 0))
 	N.set_place(fish_key, 5, snare_at)
 	local seconds = 86400 / tonumber(minetest.settings:get("time_speed"))
@@ -3656,6 +3676,10 @@ local function traps_in_world()
 	local plain_day, _, fewer = away(nil, 1, 2000)
 	local baited_day, ate = away("default:apple", 1, 2000)
 	local none = away(nil, 0, 200)
+	for _, e in ipairs(emptied) do
+		N.set_place(e[1], e[2], e[3])
+		N.set(e[1], e[4], e[5])
+	end
 	local days = T.animal_days(2, 2, 0, 10, 20) == 20 and near(T.animal_days(0, 1, 0, 0, 14), 14 * math.exp(-1), 1e-9)
 		and T.animal_days(3, 1, 5, 0, 5) == 15
 	check("bait draws animals whose home is near; away from players a trap catches as often as animals come to it, "
