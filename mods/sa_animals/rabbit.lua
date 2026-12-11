@@ -154,6 +154,18 @@ local function brain(self)
 		halt(self)
 		return
 	end
+	-- In heavy rain, home to its warren, and still there.
+	if sa_animals.sheltering(pos) and not self.isinliquid then
+		local home = vector.subtract(self._home, pos)
+		home.y = 0
+		self._way = nil
+		if vector.length(home) > 1 then
+			hop(self, minetest.dir_to_yaw(home), R.WALK)
+		else
+			halt(self)
+		end
+		return
+	end
 	-- Otherwise it grazes, hopping a leg about its home now and then (REST s between).
 	if now > (self._until or 0) then
 		if self._way then

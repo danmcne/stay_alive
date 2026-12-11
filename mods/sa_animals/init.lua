@@ -65,6 +65,15 @@ function sa_animals.visits(d, pace)
 	return pace * 4 / math.pi * math.exp(-(math.sqrt(d * d + 5.5 ^ 2) - 5.5) / 4.9) / 320
 end
 
+-- Whether an animal at `pos` keeps out of heavy rain (or snow), by the rain's class
+-- (sa_body): those that do go home and keep still there (the user, 2026-12-11: "at
+-- least in heavy rain, they should roost or stay home ... ducks and fish basically
+-- unaffected").
+function sa_animals.sheltering(pos)
+	local w = sa_body.rain_near(pos)
+	return w ~= nil and sa_body.situation.rain_class(w.mm_h or 0) == "heavy"
+end
+
 -- An animal has moved: if into a new square, a trap there may take it (traps.lua).
 -- Stepping back into the square it has just left, as it jostles at an edge, is no new
 -- visit. Returns whether it was caught.
@@ -99,11 +108,14 @@ end
 -- Catching, a try at each punch, by the group of what is in the hand: a spear; a stick
 -- (club: the digging stick, the throwing stick), which stuns a fish rather than spears
 -- it (the user, 2026-12-06); or anything else, as the hand. At rest or fleeing; game
--- choices. A miss frightens it. A blow wears the weapon a hundredth (game choice).
+-- choices. A bird at its roost by night is taken by hand as readily as by weapon: "You
+-- can take pigeons ... from their roost at night by hand" (FM 21-76, p. 115), one try
+-- in two (game choice); one in the air is fleeing. A miss frightens it. A blow wears
+-- the weapon a hundredth (game choice).
 sa_animals.CATCH = {
-	spear = {calm = 1 / 2, fleeing = 1 / 8},
-	club = {calm = 1 / 4, fleeing = 1 / 16},
-	hand = {calm = 1 / 20, fleeing = 0},
+	spear = {calm = 1 / 2, fleeing = 1 / 8, roost = 1 / 2},
+	club = {calm = 1 / 4, fleeing = 1 / 16, roost = 1 / 2},
+	hand = {calm = 1 / 20, fleeing = 0, roost = 1 / 2},
 }
 
 -- The animal is dead: one fewer in its place. It goes to `player`, if given, or lies
@@ -137,7 +149,8 @@ function sa_animals.punched(self, puncher)
 		stack:add_wear(math.ceil(65535 / 100))
 		puncher:set_wielded_item(stack)
 	end
-	if math.random() < sa_animals.CATCH[weapon][self._fleeing and "fleeing" or "calm"] then
+	local state = self._roosting and "roost" or ((self._fleeing or self._flight) and "fleeing" or "calm")
+	if math.random() < sa_animals.CATCH[weapon][state] then
 		minetest.chat_send_player(name, ("You catch a %s."):format(self._name))
 		sa_animals.take(self, puncher)
 	else
@@ -149,5 +162,6 @@ end
 
 dofile(path .. "/fish.lua")
 dofile(path .. "/rabbit.lua")
+dofile(path .. "/bird.lua")
 dofile(path .. "/weapons.lua")
 dofile(path .. "/traps.lua")

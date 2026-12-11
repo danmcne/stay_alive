@@ -7,6 +7,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- Cattails no longer grow at the shores of the deserts, hot or cold, only at their
+  springs; in the cold desert they now grow at springs.
 - Water lilies are rooted in the bottom, their stems rising through the water to the
   pad, as cattails are. The rhizome is dug, by the pad or the foot, standing in the
   water (wading or swimming), and digs as earth does: some 3 s by hand, 1.2 with a
@@ -112,6 +114,13 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Birds, of three kinds: pigeons in woodland, which fly up into the trees when you come
+  near; quail in open grass, which sit tight and fly low a short way; ducks on still
+  water, the warier, off over the water. At night they roost, and one who creeps up may
+  take a bird by hand. One, two or three pieces of meat. They go in pairs and flocks,
+  and a flock goes up together. Ducks are held afloat.
+- In heavy rain rabbits go home and keep still, and pigeons and quail roost; ducks and
+  fish carry on.
 - Wild plants as food: a water lily, dug, gives its rhizome (some 240 kcal, eaten
   raw, peeled); a dandelion is eaten whole (some 22 kcal); kelp, 86 kcal. Cattails, a
   new plant, stand in water a square deep, rooted in the bottom, and give a rhizome (60

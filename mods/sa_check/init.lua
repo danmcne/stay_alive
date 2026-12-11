@@ -530,8 +530,11 @@ local function run()
 		end
 		local where = W.grows("lily", "deciduous_forest") and not W.grows("lily", "grassland")
 			and W.grows("cattail", "taiga") and not W.grows("cattail", "tundra") and not W.grows("cattail", "icesheet_ocean")
+			and not W.grows("cattail", "desert_ocean") and not W.grows("cattail", "sandstone_desert")
+			and W.grows("cattail", "desert", true) and W.grows("cattail", "cold_desert", true) and W.grows("cattail", "savanna_shore")
 		check("in water laid, cattails stand a square deep, rooted in soil, lilies a square or two deep; both in patches; "
-			.. "cattails but in the cold, lilies in the broadleaf forest, savanna and rainforest",
+			.. "cattails but in the cold, and in the deserts only at springs; lilies in the broadleaf forest, savanna and "
+			.. "rainforest",
 			tops[1] > 0 and tops[2] == 0 and tops[3] == 0 and wrong == 0 and lilies[1] + lilies[2] > 0 and lilies[3] == 0
 			and bare >= 5 and thick >= 5 and where,
 			("cattails by depth %d, %d, %d (%d wrong); lilies %d, %d, %d; 20-square cells bare %d, a fifth or more %d; biomes %s")
@@ -3453,7 +3456,7 @@ local function hunting_in_world()
 		local players = minetest.get_connected_players
 		minetest.get_connected_players = function()
 			return {{get_pos = function() return vector.offset(base, 6 - distance, 0.5, 0) end,
-				get_player_control = function() return {sneak = false} end}}
+				get_player_control = function() return {sneak = false} end, get_player_name = function() return "sa_check" end}}
 		end
 		ent.dtime = 0.1
 		for _ = 1, 5 do
@@ -3846,6 +3849,225 @@ local function traps_in_world()
 			tostring(bait_set), tostring(lifted), tostring(gone), table.concat(said, " | ")))
 end
 
+-- Birds (mods/sa_animals/bird.lua), of three kinds, on a stage of their own: stone at
+-- y 43 (x 50-60, z -50 to -40), a trunk with leaves over it, a strip of grass, a pool
+-- walled in stone. Each kind flies off from a player at its own distance, nearer if
+-- creeping; roosting, only from one close who does not creep. A pigeon may come down in
+-- a tree, a quail only on the ground, a duck only on water. Their places: treetops,
+-- open grass, water at the bank. By day a pigeon flies down from its roost or a tree to
+-- feed, by night to its roost; frightened, a bird flies off away from the danger, a
+-- duck finding no water out of sight; its wings beat in flight. A duck swims on the
+-- water, not onto land. At its roost a bird is taken by hand one try in two.
+local function birds_in_world()
+	local A, B = sa_animals, sa_animals.bird
+	local K = B.KINDS
+	local base = vector.new(50, 43, -50)
+	for x = 0, 10 do
+		for z = 0, 10 do
+			for y = -1, 12 do
+				local p = vector.offset(base, x, y, z)
+				local floor = (x >= 7 and x <= 9 and z >= 7 and z <= 9) and "default:river_water_source"
+					or (x <= 3 and z >= 7) and "default:dirt_with_grass" or "default:stone"
+				minetest.set_node(p, {name = y == -1 and "default:stone" or y == 0 and floor or "air"})
+			end
+		end
+	end
+	local trunk = vector.offset(base, 2, 1, 2)
+	for y = 0, 2 do
+		minetest.set_node(vector.offset(trunk, 0, y, 0), {name = "default:tree"})
+	end
+	local top = vector.offset(trunk, 0, 3, 0)
+	minetest.set_node(top, {name = "default:leaves"})
+	local covered = vector.offset(base, 5, 4, 2)
+	minetest.set_node(covered, {name = "default:leaves"})
+	minetest.set_node(vector.offset(covered, 0, 1, 0), {name = "default:stone"})
+	local flush = B.flushes("pigeon", 10, false) and not B.flushes("pigeon", 10, true) and B.flushes("pigeon", 5, true)
+		and not B.flushes("quail", 5, false) and B.flushes("quail", 2.5, false) and not B.flushes("quail", 2, true)
+		and B.flushes("duck", 15, false) and not B.flushes("duck", 15, true)
+		and B.flushes("quail", 1.5, false, true) and not B.flushes("duck", 1.5, true, true) and not B.flushes("pigeon", 3, false, true)
+	local night = B.night(0.1) and not B.night(0.5) and B.night(0.9)
+	local y = base.y + 4
+	local landing = B.land(K.pigeon, trunk.x, y, trunk.z, true).y == top.y + 0.5
+		and B.land(K.pigeon, trunk.x, y, trunk.z, false).y == base.y + 0.5 and B.land(K.quail, trunk.x, y, trunk.z, true).y == base.y + 0.5
+		and B.land(K.duck, base.x + 8, y, base.z + 8, true).y == base.y + 0.35 and B.land(K.duck, base.x + 5, y, base.z + 5, true) == nil
+		and B.land(K.quail, base.x + 8, y, base.z + 8, true) == nil and B.land(K.duck, trunk.x, y, trunk.z, true) == nil
+	local light, patch = minetest.get_natural_light, B.patch
+	minetest.get_natural_light, B.patch = function() return 15 end, function() return 1 end
+	local minp, maxp = vector.offset(base, 0, -1, 0), vector.offset(base, 10, 12, 10)
+	local roosts, grass, banks = K.pigeon.places(minp, maxp), K.quail.places(minp, maxp), K.duck.places(minp, maxp)
+	minetest.get_natural_light, B.patch = light, patch
+	local placed = #roosts == 1 and vector.equals(roosts[1], vector.offset(top, 0, 0.5, 0)) and #grass == 16 and #banks == 8
+	check("each kind of bird flies off from a player at its own distance, nearer one creeping, and from a roost only one "
+		.. "close and not creeping; a pigeon may come down in a tree, a quail on the ground only, a duck on water only; "
+		.. "their places are treetops, open grass, water at the bank",
+		flush and night and landing and placed,
+		("flushing %s, night %s, landing %s; places: treetops %d, grass %d, bank %d"):format(tostring(flush), tostring(night),
+			tostring(landing), #roosts, #grass, #banks))
+
+	-- Their day and night, and fright.
+	local tod = minetest.get_timeofday
+	local function bird_at(kind, pos, roosting, home)
+		local obj = minetest.add_entity(pos, "sa_animals:" .. kind)
+		local ent = obj:get_luaentity()
+		ent.dtime, ent._home, ent._roosting = 0.1, home or vector.offset(top, 0, 0.5, 0), roosting
+		return obj, ent
+	end
+	minetest.get_timeofday = function() return 0.5 end
+	local obj, ent = bird_at("pigeon", vector.offset(top, 0, 0.5, 0), true)
+	local random = math.random
+	math.random = function() return 0 end  -- down 3 m to the north (+z), on the stage
+	ent.logic(ent)
+	math.random = random
+	local down = ent._flight ~= nil and ent._flight.to.y == base.y + 0.5 and not ent._roosting
+		and vector.distance(ent._flight.to, ent._home) < 12 and obj:get_properties().physical == false
+	ent.logic(ent)
+	local beating = obj:get_properties().mesh ~= "sa_animals_bird.obj"
+	ent.time_total = ent._flight and ent._flight.ends + 1 or 0
+	ent.logic(ent)
+	local landed = ent._flight == nil and obj:get_properties().physical == true and obj:get_properties().mesh == "sa_animals_bird.obj"
+		and vector.distance(obj:get_pos(), vector.new(obj:get_pos().x, base.y + 0.5, obj:get_pos().z)) < 0.01
+	obj:remove()
+	obj, ent = bird_at("pigeon", vector.offset(covered, 0, 0.5, 0), false)
+	math.random = function() return 0 end  -- (as above: down on the stage)
+	ent.logic(ent)
+	math.random = random
+	local out_of_tree = ent._flight ~= nil and ent._flight.to.y == base.y + 0.5
+	obj:remove()
+	local quail_home = vector.offset(base, 1, 0.5, 8)
+	obj, ent = bird_at("quail", quail_home, true, quail_home)
+	ent.logic(ent)
+	local quail_stays = ent._flight == nil and not ent._roosting
+	obj:remove()
+	minetest.get_timeofday = function() return 0.9 end
+	obj, ent = bird_at("pigeon", vector.offset(base, 6, 1, 6), false)
+	ent.logic(ent)
+	local up = ent._flight ~= nil and vector.equals(ent._flight.to, ent._home)
+	obj:remove()
+	minetest.get_timeofday = function() return 0.5 end
+	obj, ent = bird_at("pigeon", vector.offset(base, 3, 1, 5), false)
+	local danger = vector.offset(base, 3, 1, 3)  -- south of it: it flies off northward
+	local land = B.land
+	B.land = function(_, x, _, z) return vector.new(x, base.y + 0.5, z) end  -- (beyond the stage)
+	math.random = function() return 0.5 end  -- the draw's middle: straight away (now and then it flees astray)
+	ent:_scare({get_pos = function() return danger end})
+	local away = ent._flight ~= nil and ent._flight.to.z > base.z + 5 + 10 and ent._fleeing ~= nil
+	local f, start = ent._flight, vector.offset(base, 3, 0, 5)
+	local shape = f ~= nil and f.path[1].y == base.y + 1 + K.pigeon.climb and f.path[2].y == f.path[1].y
+		and math.abs(vector.distance(vector.new(f.path[1].x, 0, f.path[1].z), vector.new(start.x, 0, start.z)) - B.RISE) < 0.01
+		and math.abs(vector.distance(vector.new(f.path[2].x, 0, f.path[2].z), vector.new(f.to.x, 0, f.to.z)) - B.RISE) < 0.01
+	away = away and shape
+	obj:remove()
+	B.land = function() return nil end
+	obj, ent = bird_at("duck", vector.offset(base, 8, 0.35, 8), false)
+	ent:_scare({get_pos = function() return vector.offset(base, 8, 1, 6) end})
+	math.random, B.land = random, land
+	local gone = ent._flight ~= nil and ent._flight.gone == true
+	ent.time_total = ent._flight and ent._flight.ends + 1 or 0
+	ent.logic(ent)
+	gone = gone and obj:get_pos() == nil
+	minetest.get_timeofday = tod
+	local east, west = minetest.dir_to_yaw(vector.new(1, 0, 0)), minetest.dir_to_yaw(vector.new(-1, 0, 0))
+	local at = vector.offset(base, 7, 0.35, 8)
+	local swims = B.clear(K.duck, at, east) and not B.clear(K.duck, at, west) and not B.clear(K.quail, at, east)
+	check("a roosting pigeon flies down to feed by day, wings beating, and lands; out of a tree by day it flies down; at "
+		.. "night it flies to its roost; a quail at its roost by day stays on the ground; frightened, a bird flies off away "
+		.. "from the danger, steeply up, level, and down at the end, a duck finding no water out of sight; a duck swims on "
+		.. "the water, not onto land",
+		down and beating and landed and out_of_tree and quail_stays and up and away and gone and swims,
+		("by day down %s, wings beating %s, landed %s, out of a tree %s, quail stays %s; at night to roost %s; away from "
+			.. "danger %s; duck gone %s; swims %s"):format(tostring(down), tostring(beating), tostring(landed),
+			tostring(out_of_tree), tostring(quail_stays), tostring(up), tostring(away), tostring(gone), tostring(swims)))
+
+	-- In patches, by kind; ducks fewer in the deserts, none on the ice. Heavy rain sends a
+	-- pigeon to roost and a rabbit home, not a duck. A duck is held afloat. The flock
+	-- goes up together.
+	local held, both, cells = 0, 0, 400
+	for i = 1, cells do
+		local at = vector.new(i * B.PATCH, 0, (i % 7) * B.PATCH)
+		local a, b = B.patch("pigeon", at), B.patch("duck", at)
+		held, both = held + (a > 0 and 1 or 0), both + (a > 0 and b > 0 and 1 or 0)
+		if a ~= 0 and a ~= B.FLOCK then
+			held = -1000
+		end
+	end
+	local patches = held >= 60 and held <= 140 and both < 60
+	local shares = B.duck_share("desert_ocean") == 1 / 4 and B.duck_share("cold_desert") == 1 / 4
+		and B.duck_share("icesheet_ocean") == 0 and B.duck_share("deciduous_forest_shore") == 1
+	local sheltering = A.sheltering
+	A.sheltering = function() return true end
+	minetest.get_timeofday = function() return 0.5 end
+	obj, ent = bird_at("pigeon", vector.offset(base, 6, 1, 6), false)
+	ent.logic(ent)
+	local rain_roost = ent._flight ~= nil and vector.equals(ent._flight.to, ent._home)
+	obj:remove()
+	local pool = vector.offset(base, 8, B.AFLOAT, 8)
+	obj, ent = bird_at("duck", pool, true, pool)
+	ent.logic(ent)
+	local duck_out = not ent._roosting and ent._flight == nil
+	obj:remove()
+	local rabbit = minetest.add_entity(vector.offset(base, 6, 1, 4), "sa_animals:rabbit")
+	local r = rabbit:get_luaentity()
+	r.dtime, r.time_total, r._home = 0.1, 1, vector.offset(base, 2, 1, 4)
+	r.logic(r)
+	local rabbit_home = rabbit:get_velocity().x < -0.1 and math.abs(rabbit:get_velocity().z) < 0.2
+	rabbit:remove()
+	A.sheltering = sheltering
+	obj, ent = bird_at("duck", vector.offset(pool, 0, 0.3, 0), false, pool)
+	ent._until = 1e9  -- (resting, not going a leg)
+	ent.logic(ent)
+	local sinks = obj:get_velocity().y < -0.5
+	obj:set_pos(vector.offset(pool, 0, -0.2, 0))
+	ent.logic(ent)
+	local rises = obj:get_velocity().y > 0.3
+	obj:remove()
+	local afloat = sinks and rises
+	local o1, e1 = bird_at("pigeon", vector.offset(base, 4, 1, 5), false)
+	local o2, e2 = bird_at("pigeon", vector.offset(base, 6, 1, 5), false)
+	local o3, e3 = bird_at("quail", vector.offset(base, 5, 1, 6), false)
+	land = B.land
+	B.land = function(_, x, _, z) return vector.new(x, base.y + 0.5, z) end
+	e1:_scare({get_pos = function() return vector.offset(base, 4, 1, 1) end})
+	B.land = land
+	local together = e2._fleeing ~= nil and e2._flight ~= nil and e3._fleeing == nil
+	o1:remove()
+	o2:remove()
+	o3:remove()
+	minetest.get_timeofday = tod
+	check("birds lie in patches, by kind; ducks are fewer in the deserts, none on the ice; heavy rain sends a pigeon to roost "
+		.. "and a rabbit home, not a duck; a duck is held afloat; a frightened bird puts up those of its kind near it",
+		patches and shares and rain_roost and duck_out and rabbit_home and afloat and together,
+		("patches %s (held %d of %d, with ducks too %d), shares %s; in rain pigeon to roost %s, duck out %s, rabbit home "
+			.. "%s; afloat %s; together %s"):format(tostring(patches), held, cells, both, tostring(shares), tostring(rain_roost),
+			tostring(duck_out), tostring(rabbit_home), tostring(afloat), tostring(together)))
+
+	-- Taken at its roost by hand, one try in two; on the ground by hand, rarely.
+	local inv = minetest.create_detached_inventory("sa_check_birds", {})
+	inv:set_size("main", 4)
+	local catcher = {is_player = function() return true end, get_player_name = function() return "sa_check" end,
+		get_wielded_item = function() return ItemStack("") end, set_wielded_item = function() end,
+		get_inventory = function() return inv end, get_pos = function() return base end}
+	local chat = minetest.chat_send_player
+	random = math.random
+	math.random = function() return 0.4 end
+	minetest.chat_send_player = function() end
+	obj, ent = bird_at("pigeon", vector.offset(top, 0, 0.5, 0), true)
+	ent._block = A.numbers.key("sa_animals:pigeon", vector.new(50, 50, 50))
+	A.numbers.set(ent._block, 2, 100)
+	ent.on_punch(ent, catcher)
+	local roost_taken = obj:get_pos() == nil and inv:contains_item("main", "sa_animals:pigeon")
+		and A.numbers.get(ent._block) == 1
+	obj:remove()
+	inv:set_list("main", {})
+	obj, ent = bird_at("pigeon", vector.offset(base, 6, 1, 6), false)
+	ent.on_punch(ent, catcher)
+	local ground_missed = inv:is_empty("main")
+	obj:remove()
+	math.random, minetest.chat_send_player = random, chat
+	check("a bird at its roost by night is taken by hand one try in two; on the ground the hand seldom takes one",
+		roost_taken and ground_missed and A.CATCH.hand.roost == 1 / 2,
+		("at the roost %s, on the ground missed %s"):format(tostring(roost_taken), tostring(ground_missed)))
+end
+
 local function generated(finish)
 	local minp, maxp = vector.new(-80, -16, -80), vector.new(79, 47, 79)
 	minetest.emerge_area(minp, maxp, function(_, _, remaining)
@@ -3971,6 +4193,7 @@ local function generated(finish)
 		fish_in_world()
 		hunting_in_world()
 		traps_in_world()
+		birds_in_world()
 		finish()
 	end)
 end

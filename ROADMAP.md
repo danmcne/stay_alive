@@ -1233,6 +1233,80 @@ fish model.
   rabbit now swims slowly (1 m/s) for land within 8 m, else home: before, anything was
   clear to it in water, so a rabbit out in a lake could swim on anywhere. The user:
   "rabbits can actually swim a little bit".
+- *Birds (built 2026-12-10, at the user's "let's move on")*: the last of the planned
+  animals. One kind standing in for pigeons and grouse (FM 21-76, p. 115: "All species
+  of birds are edible"; "You can take pigeons, as well as some other species, from
+  their roost at night by hand"; roosts and waterholes the best places to trap). Places
+  are treetops (leaves under open air, lit), one bird to some 1,500 such squares, about
+  one to a hectare of woodland; a bird is made at its roost. By day it flies down to
+  feed on the ground about its roost, walking now and then, and flies off from a player
+  within 12 m (6 creeping), 20 to 40 m about away, rising 5 m over the higher end; at
+  dusk (18:43) it flies back to its roost, and leaves it at dawn (5:17). Roosting, it
+  flies off only from one within 2 m who does not creep; taken there by hand, a stick
+  or a spear one try in two (game choices). Some 250 g of meat in two pieces (a
+  ready-to-cook squab of a pound yields 251 g; 142 kcal per 100 g; USDA 05161, by way of
+  sites that copy it). Flight is the entity moving without collision
+  from point to point; it lands where ground is found through leaves and trunks, never
+  on water. In a new world of seed 5, with ten times the birds for testing, 7 birds near
+  woodland: all down to feed within 10 s at noon, all back to roost within 10 s of dusk.
+  Of the 36,923 roost squares within 200 m, 23% are within the hand's reach (2.85 m)
+  of ground a player can stand on; most are 4 to 8 m up, to be climbed to. A roosting
+  bird is taken by a thrown stick as by hand.
+  The user's play (2026-12-11): "Why would birds be more rare than rabbits? I did
+  find some in the day ... they "flew" away ... though I didn't see them fly into the
+  trees"; at night, "almost impossible to find a bird ... but that's fine"; "What about
+  shore birds? Grassland birds (quail?). Like fish, we can use the same model, but we
+  might have to use different behavior models. Note: rabbits can also stand in for hares
+  in the grassland. Much like we don't have every species of conifer, we want animal
+  types." So: three kinds on one body (a skin and size each), by kind of place, with
+  their habits (`B.KINDS`): the pigeon of woodland, now twice as many (one to some 750
+  treetop squares, about two to a hectare of woodland: the UK has some 5 million pairs
+  of woodpigeons, about 0.4 pairs to the hectare over the whole country, BTO); it flies
+  into the trees when frightened and comes down when the fright passes. The quail of
+  open grass (two to the hectare, as rabbits), sitting tight (3 m, 1.5 creeping),
+  flying low (12-25 m), roosting on the ground. The duck of still water at the bank
+  (one to some 40 squares of it), the warier (20 m, 12 creeping), flying 30-60 m to
+  water or, finding none, off out of sight (the numbers make it again elsewhere),
+  swimming, sleeping on the water. One meat for all, in pieces of 125 g: quail one,
+  pigeon two, duck three (raw, meat only, by 100 g: squab 142 kcal, quail 134, wild duck
+  breast 123; some 135). Wings beat in flight (two frames, wings up and down). In seed
+  5, within 200 m of the start: 28,833 squares of open grass, about 6 quail (rabbits
+  about 10). Watched with ten times the birds: pigeons and ducks down to feed or swim by
+  day, back to roost at dusk, no duck sunk.
+  Then the user (2026-12-11): "Ducks seem to "bounce" a lot on the water. Let's be
+  more careful about biomes. Do cattails belong in dry places, even if there is water?
+  What about ducks? (There seem to be a lot of ducks too ... and they don't seem to
+  flock, but maybe some ducks travel simply in pairs. Again, "duck" is a stand-in for
+  basically all water and shore birds. Maybe there are just a lot in seed 5 because
+  it's a very verdant area.) Yes, at least in heavy rain, they should roost or stay home
+  ... ducks and fish basically unaffected". So:
+  - *Cattails* grow at desert springs and oases (southern cattail in the Gran Desierto
+    of Sonora; broadleaf cattail at Diamond Pond in Oregon's semiarid Harney County),
+    but their seeds and seedlings are salt-sensitive: in the deserts, hot and cold, now
+    only at springs, not at their shores (`W.grows(kind, biome, fresh)`). Minetest
+    Game's sea and its lakes at sea level are one water, so cattails still ring the sea
+    elsewhere.
+  - *Ducks* (water and shore birds): one to some 100 squares of bank (was 40), a
+    quarter as many in the deserts (their shores and springs), none on the ice sheet
+    (game choices). In seed 5, within 200 m of the start, some 20.
+  - *Flocks*: each kind of bird holds a quarter of the land, in patches 64 m across
+    (by a hash of the patch, apart for each kind), four times as thick there; the birds
+    of a block share a home (numbers.lua); a frightened bird puts up those of its kind
+    within 10 m. With ten times the birds, each of 7 ducks about a lake had another
+    within 10 m.
+  - *Bounce*: two causes looked for. Afloat, a duck was held by mobkit's buoyancy
+    alone, which damps little; now it is held at the surface, as a fish keeps its depth.
+    Measured each server step for a minute over a lake: without the hold, ducks bobbed a
+    few centimetres or sank once by 0.19 m; with it, none moved. That is smaller than
+    "a lot", so the likelier cause was the flight: up in a line to a peak midway and
+    straight down, a short flight (a duck put up again and again) a bounce. Now a bird
+    flies up steeply, level, and down at the end (each slope a quarter of the way, at
+    most 4 m along). To be seen in play.
+  - *Rain*: in heavy rain (over 7.6 mm/h, sa_body's class) rabbits go home and keep
+    still, pigeons and quail roost (and so let one creep close); ducks and fish carry on.
+  Not yet: the Ojibwa bird pole (pp. 123-124: a perch on a pole that drops a noose on
+  the bird's feet), the noosing wand (p. 124), nests and eggs (seasons), and "Use the
+  feathers for insulation, the entrails and feet for bait" (p. 267).
 - *Food census, 2026-12-10* (toward the gate; a diagnostic world mod, not kept): food
   within 200 m of the origin in new Carpathian worlds. Seed 5: some 1,150 water lilies
   (276,000 kcal), 400 cattails (24,000), apples, dandelions and logs some 15,000 to

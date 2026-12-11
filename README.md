@@ -230,7 +230,8 @@ In the game:
   cattail's, chewed, 60; a dandelion, leaves and root, 22; kelp 86. Digging a rotting log,
   or the earth under one, finds grubs and worms now and then where the ground is not cold.
   Cattails stand in water a square deep and water lilies float on water a square or two
-  deep, each in patches (a pond ringed with them, the next bare); a cattail dug gives its
+  deep, each in patches (a pond ringed with them, the next bare); cattails not in the
+  cold, nor at the shores of the deserts, only at their springs; a cattail dug gives its
   rhizome, leaves (fibre) and fluff (tinder); a lily's rhizome is dug standing in the
   water, as earth is (hard work, quicker with a digging stick). Mushrooms are not eaten. The display shows
   fat and what is digesting. Wild fruit is rare: one tree in ten bears apples, and picked
@@ -252,6 +253,25 @@ In the game:
   creep, faster than you run: away, then at a right angle, and so on, and now and then the wrong
   way. At ease, the rabbits or fish of a place keep about one home, and come back to it when chased off. Cut up at a crafting spot with a blade: four pieces of
   meat, some 170 kcal each, eaten raw for now. The model is a simple one of our own.
+- Birds (`mods/sa_animals/bird.lua`), three kinds on one body, each standing in for
+  the birds of a kind of place, as the rabbit does for hares: the pigeon of woodland
+  (pigeons, doves, grouse), roosting in treetops, about two to a hectare of woodland;
+  the quail of open grass (quail, partridges), two to a hectare; the duck of still
+  water and its shores (water and shore birds), one to some 100 squares of bank, a
+  quarter as many in the deserts, none on the ice. They go in pairs and flocks: a kind
+  holds a quarter of the land, in patches 64 m across, four times as thick there, and a
+  frightened bird puts up those of its kind within 10 m. By day pigeons feed on the
+  ground and fly up into the trees from a player within 12 m (6 creeping), coming down
+  again when the fright passes; quail sit tight until you are within 3 m (1.5
+  creeping), then fly low a short way; ducks swim by the bank, held afloat, and fly off
+  over the water from 20 m (12 creeping), out of sight if no water is in reach. A bird
+  flies up steeply, level, and down at the end. At night, and in heavy rain but for
+  ducks, they roost (treetop, ground, water) and fly off only from one within 2 m who
+  does not creep: creep up, and a bird is taken by hand one try in two. Plucked and cut
+  up at a crafting spot with a blade: pieces of meat of some 125 g, 170 kcal each, one
+  from a quail, two from a pigeon, three from a duck; eaten raw for now. Their wings
+  beat in flight. The model is our own, of boxes. In heavy rain rabbits go home and keep
+  still; fish are unaffected.
 - The spear (two sticks and a blade) reaches 1.2 m further than the hand, and its punch
   thrusts. The throwing stick (a stick and a blade) is thrown with the place key, and
   kills what it sweeps past on its way; so is the spear, whose point alone hits, and

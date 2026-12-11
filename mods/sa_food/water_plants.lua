@@ -28,17 +28,22 @@ W.NOISE = {
 }
 
 -- Where they grow, by biome (the biome the map gives the water's column: that of the
--- land above). Cattails anywhere but the ice, the tundra and the cold desert; lilies
--- where Minetest Game meant them, in the broadleaf forest, the savanna and the
--- rainforest.
-function W.grows(kind, biome)
+-- land above). Cattails anywhere but the ice and the tundra; in the deserts, hot and
+-- cold, only at springs (`fresh`), not at their salt shores: cattails grow at desert
+-- springs and oases (southern cattail in the Gran Desierto of Sonora; broadleaf cattail
+-- at Diamond Pond, in Oregon's semiarid Harney County), but their seeds and seedlings
+-- are salt-sensitive (the user, 2026-12-11: "Do cattails belong in dry places, even if
+-- there is water?"). Lilies where Minetest Game meant them, in the broadleaf forest,
+-- the savanna and the rainforest.
+function W.grows(kind, biome, fresh)
 	if not biome then
 		return false
 	end
 	if kind == "lily" then
 		return biome:find("^deciduous_forest") or biome:find("^savanna") or biome:find("^rainforest")
 	end
-	return not (biome:find("^icesheet") or biome:find("^tundra") or biome:find("^cold_desert"))
+	local dry = biome:find("^desert") or biome:find("^sandstone_desert") or biome:find("^cold_desert")
+	return not (biome:find("^icesheet") or biome:find("^tundra")) and (fresh or not dry)
 end
 
 local function biomes(kind)
@@ -357,7 +362,7 @@ function W.place(ctx, columns)
 			local b = area:indexp(bottom)
 			for _, kind in ipairs({"cattail", "lily"}) do
 				local k = W.KINDS[kind]
-				if C.foot[kind][data[b]] and depth <= k.depths[#k.depths] and W.grows(kind, biome)
+				if C.foot[kind][data[b]] and depth <= k.depths[#k.depths] and W.grows(kind, biome, true)
 						and rand:next(0, 9999) < C.noise[kind]:get_2d({x = w.x, y = w.z}) * 10000 then
 					data[b], param2[b] = C.foot[kind][data[b]], 16 * depth
 					data[area:indexp(top)], param2[area:indexp(top)] = C.top[kind], rand:next(0, 3)
