@@ -128,13 +128,21 @@ local spread, put_out  -- below
 -- that cooks in hand, sets it on top of the fire, one at a time; it sits above the
 -- flames, where you can point at it and take it with either key without touching the
 -- fire. It is heated on the fire's clock (the heat clock) for the body minutes its kind
--- needs, and is then done. What it is doing shows: pointed at, it says (heating,
--- boiling, boiled; cooking, done); water puts up steam once it boils, food smoke while
--- it roasts; roasted food looks browned. Taken off before it is done, it starts again
--- the next time; if the fire goes out, it drops (game choices). Other mods say what
--- cooks: sa_fire.register_cooking(name, {minutes = function(stack, pos) returning the
--- body minutes, or nil and why not; done = function(stack) returning what it becomes;
--- boils = function(stack) returning the body minutes until it boils, for water}).
+-- needs, and is then done. Left on, food burns at BURN times its time, and is no longer
+-- food; water boils away (the user, 2026-12-17: "I would, however, like the food to
+-- burn and be uneatable if it stays on the fire too long ... perhaps double or three
+-- times its cooking time? Similarly, water should boil away if it is left too long").
+-- What it is doing shows: pointed at, it says (heating, boiling, boiled, boiled dry;
+-- cooking, done, burnt); water puts up steam while it boils, food a thin smoke while it
+-- roasts and a thick one once burnt; roasted food looks browned, burnt food black.
+-- Taken off before it is done, it starts again the next time; if the fire goes out, it
+-- drops (game choices). Other mods say what cooks: sa_fire.register_cooking(name,
+-- {minutes = function(stack, pos) returning the body minutes, or nil and why not;
+-- done = function(stack) returning what it becomes; and, for food, burnt =
+-- function(stack) returning what it becomes when burnt; for water, boils =
+-- function(stack) returning the body minutes until it boils, boil_off = function(stack,
+-- minutes) returning it after that long boiling, and empty = function(stack) saying
+-- whether it has boiled dry}).
 sa_fire = {}
 sa_fire.cooking = {}
 function sa_fire.register_cooking(name, def)
@@ -142,6 +150,7 @@ function sa_fire.register_cooking(name, def)
 end
 
 local ON_TOP = 0.65  -- the thing's middle above the fire's, nodes: resting on the flames' top
+local BURN = 3       -- food burns at this many times its cooking time (game choice; the user: 2 or 3)
 
 local take_cooking  -- below
 
@@ -178,11 +187,29 @@ minetest.register_entity("sa_fire:over_fire", {
 	end,
 })
 
--- Where it stands in its cooking: water heating, boiling, boiled; food cooking, done.
+-- What is on the fire at `meta`, its kind's cooking (by what was put on), and the thing.
+local function on_fire(meta)
+	local item = meta:get_string("cooking")
+	local kind = meta:get_string("kind")
+	if kind == "" then  -- put on before kinds were kept
+		kind = ItemStack(item):get_name()
+	end
+	return sa_fire.cooking[kind], ItemStack(item)
+end
+
+-- Where it stands in its cooking: water heating, boiling, boiled, boiled dry; food
+-- cooking, done, burnt.
 local function cooking_state(meta)
+	local def, stack = on_fire(meta)
 	local cooked, need, boils = meta:get_float("cooked"), meta:get_float("need"), meta:get_float("boils")
 	if boils > 0 then
+		if def and def.empty and def.empty(stack) then
+			return "boiled dry"
+		end
 		return cooked >= need and "boiled" or cooked >= boils and "boiling" or "heating"
+	end
+	if def and def.burnt and cooked >= need * BURN then
+		return "burnt"
 	end
 	return cooked >= need and "done" or "cooking"
 end
@@ -235,6 +262,7 @@ function take_cooking(pos, taker)
 	meta:set_float("cooked", 0)
 	meta:set_float("need", 0)
 	meta:set_float("boils", 0)
+	meta:set_string("kind", "")
 	show_cooking(pos)
 	local left = ItemStack(item)
 	if taker and taker.get_inventory then
@@ -245,39 +273,54 @@ function take_cooking(pos, taker)
 	end
 end
 
--- Steam from water that boils, smoke from food that roasts, for `seconds` of play.
+-- Steam from water while it boils, a thin smoke from food while it roasts and a thick
+-- dark one once it is burnt, for `seconds` of play. Done food, and a bottle boiled dry,
+-- show nothing.
+local SIGNS = {
+	boiling = {rate = 3, size = 3, texture = "default_item_smoke.png^[brighten"},
+	cooking = {rate = 1.5, size = 2, texture = "default_item_smoke.png"},
+	burnt = {rate = 4, size = 4, texture = "default_item_smoke.png^[multiply:#404040"},
+}
+SIGNS.boiled = SIGNS.boiling
 local function cooking_signs(pos, meta, seconds)
-	local state = cooking_state(meta)
-	local steam = state == "boiling" or state == "boiled"
-	if not (steam or state == "cooking") then
+	local sign = SIGNS[cooking_state(meta)]
+	if not sign then
 		return
 	end
 	local at = vector.offset(pos, 0, ON_TOP, 0)
 	minetest.add_particlespawner({
-		amount = math.ceil((steam and 3 or 1.5) * seconds),
+		amount = math.ceil(sign.rate * seconds),
 		time = seconds,
 		minpos = vector.offset(at, -0.08, 0.15, -0.08), maxpos = vector.offset(at, 0.08, 0.25, 0.08),
 		minvel = {x = -0.05, y = 0.5, z = -0.05}, maxvel = {x = 0.05, y = 0.9, z = 0.05},
-		minexptime = 1, maxexptime = 2, minsize = steam and 1.5 or 1, maxsize = steam and 3 or 2,
-		texture = steam and "default_item_smoke.png^[brighten" or "default_item_smoke.png",
+		minexptime = 1, maxexptime = 2, minsize = sign.size / 2, maxsize = sign.size,
+		texture = sign.texture,
 	})
 end
 
--- Heat what is on the fire for `body_min` body minutes, over `seconds` of play.
+-- Heat what is on the fire for `body_min` body minutes, over `seconds` of play: water
+-- that boils boils away, what has had its time is done, and food left on burns.
 local function cook(pos, body_min, seconds)
 	local meta = minetest.get_meta(pos)
-	local item = meta:get_string("cooking")
-	if item == "" then
+	if meta:get_string("cooking") == "" then
 		return
 	end
-	local cooked, need = meta:get_float("cooked"), meta:get_float("need")
-	if cooked < need then
-		cooked = cooked + body_min
-		meta:set_float("cooked", cooked)
-		if cooked >= need then
-			local def = sa_fire.cooking[ItemStack(item):get_name()]
-			meta:set_string("cooking", def and def.done(ItemStack(item)):to_string() or item)
+	local def, stack = on_fire(meta)
+	local before = meta:get_float("cooked")
+	local cooked = before + body_min
+	local need, boils = meta:get_float("need"), meta:get_float("boils")
+	meta:set_float("cooked", cooked)
+	if def then
+		if boils > 0 and def.boil_off and cooked > boils then
+			stack = def.boil_off(stack, cooked - math.max(before, boils))
 		end
+		if before < need and cooked >= need then
+			stack = def.done(stack)
+		end
+		if def.burnt and before < need * BURN and cooked >= need * BURN then
+			stack = def.burnt(stack)
+		end
+		meta:set_string("cooking", stack:to_string())
 	end
 	cooking_signs(pos, meta, seconds)
 	show_cooking(pos)
@@ -397,6 +440,7 @@ minetest.register_node("sa_fire:fire", {
 				return itemstack
 			end
 			meta:set_float("boils", cooking.boils and cooking.boils(itemstack, pos) or 0)
+			meta:set_string("kind", itemstack:get_name())
 			meta:set_string("cooking", itemstack:take_item(1):to_string())
 			meta:set_float("cooked", 0)
 			meta:set_float("need", need)

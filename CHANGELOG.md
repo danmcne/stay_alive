@@ -16,10 +16,11 @@ All notable changes to this project are recorded here. The format follows
 - Boiling and cooking on a fire: the place key sets a steel water bottle, a fish, a
   piece of meat or a rhizome on top of a burning fire, one at a time; punching it, or the
   place key on it, takes it off without touching the fire. Pointed at, it says how it is
-  doing (heating, boiling, boiled; cooking, done); water steams once it boils, food
-  smokes while it roasts and is browned when done. Water must come to the boil and then boil a minute, a minute more for each
-  300 m above the sea; a bottle part full will boil, an empty one and a plastic one are
-  refused. Roasted food feeds as the raw food
+  doing (heating, boiling, boiled, boiled dry; cooking, done, burnt); water steams while
+  it boils, food smokes while it roasts and is browned when done. Water must come to the
+  boil and then boil a minute; left on, it boils away. Food left on to three times its
+  time burns black and is no longer food. A bottle part full will boil, an empty one and
+  a plastic one are refused. Roasted food feeds as the raw food
   does, without the risk. A fire that burns out or is put out lets go of what was over
   it.
 

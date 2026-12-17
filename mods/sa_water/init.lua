@@ -159,22 +159,32 @@ for name in pairs(BOTTLES) do
 end
 
 -- On a fire (sa_fire): the steel bottle's water is brought to the boil, some five
--- minutes a litre (game choice), and boiled "for 1 minute at sea level, adding 1
--- minute for each additional 300 meters above sea level" (FM 21-76, p. 61; Minetest
--- Game's sea level is y 1). A plastic bottle would melt.
+-- minutes a litre (game choice), and boiled "for 1 minute at sea level" (FM 21-76,
+-- p. 61). The manual adds a minute for each 300 m above the sea; left out (the user,
+-- 2026-12-17: "an overcomplication"). Left on the fire once it boils, the water boils
+-- away (the user, the same day): the heat that brought it to the boil, some 1.3 kW
+-- (from 10 C, game choice), now turns it to steam at 2.26 MJ a litre, a litre in some 30
+-- body minutes. A plastic bottle would melt.
 local HEAT_UP = 5  -- body minutes a litre
+local BOIL_OFF = 4186 * 90 / (HEAT_UP * 60) / 2.26e6 * 60  -- litres a body minute
 sa_fire.register_cooking("vessels:steel_bottle", {
-	minutes = function(stack, pos)
+	minutes = function(stack)
 		local litres = sa_water.contents(stack)
 		if litres <= 0 then
 			return nil, "The bottle is empty."
 		elseif stack:get_meta():get_int("boiled") == 1 then
 			return nil, "That water is boiled already."
 		end
-		return HEAT_UP * litres + 1 + math.max(pos.y - 1, 0) / 300
+		return HEAT_UP * litres + 1
 	end,
 	boils = function(stack)  -- when it comes to the boil, and steams
 		return HEAT_UP * sa_water.contents(stack)
+	end,
+	boil_off = function(stack, minutes)
+		return set_contents(stack, math.max(sa_water.contents(stack) - BOIL_OFF * minutes, 0))
+	end,
+	empty = function(stack)
+		return sa_water.contents(stack) <= 0
 	end,
 	done = sa_water.boil,
 })

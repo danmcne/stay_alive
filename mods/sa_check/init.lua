@@ -1746,10 +1746,11 @@ local function fire_in_world()
 		-- on_place, which overrides the engine's and must pass the click on) sets it on
 		-- top of the fire, one at a time; part of a bottle of water boils, an empty or a
 		-- plastic one is refused. It sits above the flames, pointable, and says what it is
-		-- doing: water heating, boiling (steam), boiled; food cooking (smoke), done, and
-		-- then looks roasted. Punching it, or the place key on it, takes it off. A fire
-		-- that burns out or is put out lets go of it. Roasted food feeds as raw and risks
-		-- nothing.
+		-- doing: water heating, boiling (steam), boiled, boiling away from when it boils
+		-- until it is dry; food cooking (smoke), done (looks roasted), and left on to three
+		-- times its time, burnt (black, thick smoke), which is not food. Punching it, or
+		-- the place key on it, takes it off. A fire that burns out or is put out lets go
+		-- of it. Roasted food feeds as raw and risks nothing.
 		local ground = vector.new(15, 40, 3)
 		minetest.set_node(vector.offset(ground, 0, -1, 0), {name = "default:stone"})  -- so the earth cannot fall
 		minetest.set_node(ground, {name = "default:dirt"})
@@ -1814,8 +1815,10 @@ local function fire_in_world()
 		local boiled_says = says()
 		e = on_top()
 		if e then e.on_punch(e, cook) end  -- punched: taken off, into the hand
-		local bottle_taken = took[#took] and ItemStack(took[#took]):get_meta():get_int("boiled") == 1
-			and cooking() == "" and on_top() == nil
+		local taken_bottle = took[#took] and ItemStack(took[#took]) or ItemStack()
+		local left_litres = sa_water.contents(taken_bottle)  -- 0.6 less 2.7 minutes' boiling
+		local bottle_taken = taken_bottle:get_meta():get_int("boiled") == 1 and left_litres < 0.55
+			and left_litres > 0.45 and cooking() == "" and on_top() == nil
 		-- An empty bottle and a plastic one are refused; a full one goes on.
 		local empty = ItemStack("vessels:steel_bottle")
 		empty:get_meta():set_float("litres", 0)
@@ -1825,9 +1828,13 @@ local function fire_in_world()
 		local plastic_refused = cooking() == ""
 		place(ItemStack("vessels:steel_bottle"))
 		local full_on = cooking():find("vessels:steel_bottle", 1, true) ~= nil
+		-- Left on: a litre boils after 5 minutes and is dry some 30 later (37.8 here).
+		sa_fire.burn(fire, 300)
+		local dry_says = says()
+		local when_dry = signs(function() sa_fire.burn(fire, 5) end)
 		e = on_top()
 		if e then e.on_rightclick(e, cook) end  -- the place key on it takes it too
-		local full_taken = cooking() == ""
+		local full_taken = cooking() == "" and took[#took] ~= nil and sa_water.contents(ItemStack(took[#took])) == 0
 		-- Food: a raw fish goes on, one at a time, smokes while it roasts, is roasted.
 		local left = place(ItemStack("sa_animals:fish 2"))
 		local fish_on = cooking()
@@ -1844,6 +1851,17 @@ local function fire_in_world()
 		local looks_roasted = e ~= nil and e.object:get_properties().textures[1] == "sa_animals:fish_cooked"
 		if e then e.on_punch(e, cook) end
 		local fish_taken = took[#took] and ItemStack(took[#took]):get_name() == "sa_animals:fish_cooked"
+		-- Another, left on: done at 15 minutes, still done at 40, burnt by 45 (three times).
+		place(ItemStack("sa_animals:fish"))
+		sa_fire.burn(fire, 317)                                              -- 39.9
+		local still_done = cooking()
+		local while_burning = signs(function() sa_fire.burn(fire, 50) end)   -- 46.2
+		local burnt, burnt_says = cooking(), says()
+		e = on_top()
+		local looks_burnt = e ~= nil and e.object:get_properties().textures[1] == "sa_animals:fish_burnt"
+		if e then e.on_punch(e, cook) end
+		local burnt_taken = took[#took] and ItemStack(took[#took]):get_name() == "sa_animals:fish_burnt"
+		local burnt_not_food = sa_food.FOODS["sa_animals:fish_burnt"] == nil
 		local raw, roast = sa_food.FOODS["sa_animals:fish"], sa_food.FOODS["sa_animals:fish_cooked"]
 		-- A fire that burns out drops what was on it; one put out with earth lets go too.
 		light_fire(0.01)
@@ -1890,17 +1908,26 @@ local function fire_in_world()
 			and while_boiling == steam and boiling_says:find("boiling", 1, true) ~= nil
 			and boiled_says:find("boiled", 1, true) ~= nil and bottle_taken
 			and empty_refused and plastic_refused and full_on and full_taken
+			and dry_says:find("boiled dry", 1, true) ~= nil and when_dry == ""
+			and still_done:find("sa_animals:fish_cooked", 1, true) ~= nil
+			and burnt:find("sa_animals:fish_burnt", 1, true) ~= nil and burnt_says:find("burnt", 1, true) ~= nil
+			and while_burning == "default_item_smoke.png^[multiply:#404040" and looks_burnt and burnt_taken
+			and burnt_not_food
 			and fish_on:find("sa_animals:fish", 1, true) ~= nil and took_one and one_at_a_time
 			and while_roasting == plain and half_done == fish_on and cooking_says:find("cooking", 1, true) ~= nil
 			and when_done == "" and done:find("sa_animals:fish_cooked", 1, true) ~= nil
 			and done_says:find("done", 1, true) ~= nil and looks_roasted and fish_taken
 			and roast ~= nil and roast.per_100g == raw.per_100g and roast.kg == raw.kg and raw.raw > 0
 			and roast.raw == nil and on_before_burnout and burnt_out and dropped and on_before_out and out_let_go,
-			("on top %s; bottle says %q / %q / %q, signs heating %q, boiling %q, taken boiled %s; empty refused %s, "
+			("on top %s; bottle says %q / %q / %q, signs heating %q, boiling %q, taken boiled %s (%.2f L); dry: %q, "
+				.. "signs %q; burnt: still done at 40 min %s, then %s, says %q, smoke %q, looks %s, taken %s, not food %s; "
+				.. "empty refused %s, "
 				.. "plastic %s, full on %s and taken %s; fish on %s (one taken from the stack %s, one at a time %s), "
 				.. "signs %q then %q, says %q / %q, looks roasted %s, taken %s; burn out %s/%s/%s, put out %s/%s; "
 				.. "said: %s"):format(tostring(sits_on_top), heating_says, boiling_says, boiled_says, while_heating,
-				while_boiling, tostring(bottle_taken), tostring(empty_refused), tostring(plastic_refused),
+				while_boiling, tostring(bottle_taken), left_litres, dry_says, when_dry, still_done, burnt, burnt_says,
+				while_burning, tostring(looks_burnt), tostring(burnt_taken), tostring(burnt_not_food),
+				tostring(empty_refused), tostring(plastic_refused),
 				tostring(full_on), tostring(full_taken), fish_on, tostring(took_one), tostring(one_at_a_time),
 				while_roasting, when_done, cooking_says, done_says, tostring(looks_roasted), tostring(fish_taken),
 				tostring(on_before_burnout), tostring(burnt_out), tostring(dropped), tostring(on_before_out),

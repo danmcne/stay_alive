@@ -1499,9 +1499,10 @@ no sound at all yet (Phase 6, "Sound").
   a time?"). Just that: the place key with the thing in hand sets it on top of a
   burning fire, one at a time. It heats on the fire's own clock (the heat clock), and
   a fire that burns out or is put out lets go of what was on it (it drops). Water: some five minutes a
-  litre to come to the boil (game choice), then "1 minute at sea level, adding 1 minute
-  for each additional 300 meters above sea level" (p. 61; Minetest Game's sea level is
-  y 1). A plastic bottle would melt and is refused. Food: a fish 15 body minutes, a
+  litre to come to the boil (game choice), then "1 minute at sea level" (p. 61; the
+  manual adds a minute for each 300 m above the sea, left out: the user, 2026-12-17,
+  "an overcomplication ... I don't even think the game actually produces elevations
+  significantly above sea level"). A plastic bottle would melt and is refused. Food: a fish 15 body minutes, a
   rhizome 20, a piece of bird 25, a piece of rabbit 30 (game choices); roasted it feeds
   exactly as the raw one (game choice) and risks nothing. Not yet: boiling in anything
   but the steel bottle, soup, smoking and drying, water purification tablets (FM 21-76's
@@ -1536,6 +1537,31 @@ no sound at all yet (Phase 6, "Sound").
   minutes): a litre boils in about 50 real seconds at sea level, a fish roasts in 2
   minutes, a piece of rabbit in 4. Seven planted breaks in this, all caught; the check
   now finds the thing on top and punches it, as a player does.
+- *The user's play, 2026-12-17, evening*: water boiled (and would not boil again, which
+  is fine), a cattail rhizome roasted and eaten, "the color change when it was cooked
+  was informative". Then: "I would, however, like the food to burn and be uneatable if
+  it stays on the fire too long ... perhaps double or three times its cooking time?
+  Similarly, water should boil away if it is left too long." Built: food left on burns
+  at three times its cooking time (the forgiving end of the user's range, `BURN` in
+  mods/sa_fire, one number), into a burnt twin drawn black that is not food, with a
+  thick dark smoke and the words "burnt" when pointed at; between done and burnt there
+  is no smoke, the sign to take it off. Water loses itself from the moment it boils at
+  the rate the fire's heat gives: the heat that brought a litre to the boil in five
+  minutes (some 1.3 kW, from 10 C) turns water to steam at 2.26 MJ a litre, a litre in
+  some 30 body minutes, about four real ones; the bottle's litres fall as it boils,
+  and once dry it says "boiled dry" and stops steaming. The extra minute of boiling
+  for each 300 m of height is gone (above). Not built, the user's other thought:
+  "partially boiled or cooked food has less chance of making the character sick, but
+  maybe that's an overcomplication". It would be: what is taken off before it is done
+  starts again from nothing, so a half-cooked thing never leaves the fire. Six planted
+  breaks in the burning and boiling away, all caught.
+- *Flaky checks, seen 2026-12-17*: in some 15 runs of the checks, two different
+  stochastic checks failed once each and passed on rerun: the bait check (also seen
+  on 2026-12-10, then put down to neighbouring blocks and fixed) and the fish trap's
+  catch rate (0.035 against 0.05 with a tolerance of 0.015, some three standard
+  deviations at 2,000 trials). Each check's tolerance makes its false alarm rare, but
+  together they fail now and then. To do: set each stochastic check's tolerance from a
+  stated false-alarm rate (say one in 10,000 runs) rather than by eye.
 
 Sprains from falls and from moving fast over rough ground or in the dark; cuts from
 knapping and from animals, which may be infected unless cleaned and dressed. Illness

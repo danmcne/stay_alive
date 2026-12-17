@@ -124,15 +124,21 @@ for name, f in pairs(table.copy(FOODS)) do
 	sa_food.register(name, f)
 end
 
--- Make `raw` (a food) cook over a fire (sa_fire) in `minutes` body minutes into
+-- Make `raw` (a food) cook on a fire (sa_fire) in `minutes` body minutes into
 -- `cooked`, registered here with `description` and `what` (for eating): the same
 -- food, its energy and mass unchanged (game choice), without the risk. Its picture is
--- the raw one, browned.
+-- the raw one, browned. Left on the fire it burns (sa_fire) into `raw`_burnt, which is
+-- not food (the user, 2026-12-17: "burn and be uneatable"), drawn black.
 function sa_food.cookable(raw, cooked, minutes, description, what)
-	local f = FOODS[raw]
+	local f, rdef = FOODS[raw], minetest.registered_items[raw]
 	minetest.register_craftitem(":" .. cooked, {
 		description = description,
-		inventory_image = minetest.registered_items[raw].inventory_image .. "^[multiply:#b07a4a",
+		inventory_image = rdef.inventory_image .. "^[multiply:#b07a4a",
+	})
+	local burnt = raw .. "_burnt"
+	minetest.register_craftitem(":" .. burnt, {
+		description = "Burnt " .. rdef.description,
+		inventory_image = rdef.inventory_image .. "^[multiply:#3c2c20",
 	})
 	sa_food.register(cooked, {kg = f.kg, per_100g = f.per_100g, what = what})
 	sa_fire.register_cooking(raw, {
@@ -141,6 +147,9 @@ function sa_food.cookable(raw, cooked, minutes, description, what)
 		end,
 		done = function()
 			return ItemStack(cooked)
+		end,
+		burnt = function()
+			return ItemStack(burnt)
 		end,
 	})
 end
