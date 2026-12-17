@@ -1496,11 +1496,9 @@ no sound at all yet (Phase 6, "Sound").
   kit's food carry none. What you set out with is safe.
 - *Boiling and cooking* (the user: "We will, of course, need a way to boil water and
   cook food. Perhaps simply placing the steel water bottle (or food) above the fire for
-  a time?"). Just that: the place key with the thing in hand sets it over a burning
-  fire, one at a time, and an empty hand takes it off; it is drawn above the flames and
-  the fire says what is on it and whether it is done. It heats on the fire's own clock
-  (the heat clock), and a fire that burns out or is put out lets go of what was over it
-  (it drops, or goes to the hand that put the fire out). Water: some five minutes a
+  a time?"). Just that: the place key with the thing in hand sets it on top of a
+  burning fire, one at a time. It heats on the fire's own clock (the heat clock), and
+  a fire that burns out or is put out lets go of what was on it (it drops). Water: some five minutes a
   litre to come to the boil (game choice), then "1 minute at sea level, adding 1 minute
   for each additional 300 meters above sea level" (p. 61; Minetest Game's sea level is
   y 1). A plastic bottle would melt and is refused. Food: a fish 15 body minutes, a
@@ -1521,6 +1519,23 @@ no sound at all yet (Phase 6, "Sound").
   presses: it now goes the player's way, and catches it. A bottle part full boils (the
   user: "I should be able to put a water bottle that isn't full too, but not an empty
   one"), an empty one is refused, as it was.
+- *The user's play, 2026-12-17, later*: the bottle sat in the fire, where it could not
+  be reached: punching to take it burned the hand, and the fire had to be put out to
+  get it back ("It should go *on top* of the fire ... so should any meat. Is there any
+  external way to see if the water is boiled or food cooked?"). The first build drew
+  the thing a quarter of a node above the fire's middle, inside the flames, and could
+  not be pointed at: it was taken off with the place key and an empty hand at the
+  fire, which the user did not find. Now it sits on top of the flames (its middle 0.65
+  above the fire's, its foot at the flames' top) as a thing of its own that can be
+  pointed at: punching it, or the place key on it, takes it into the hand without
+  touching the fire. What it is doing shows three ways: pointed at, it says (water
+  heating, boiling, boiled; food cooking, done) and that a punch takes it off; water
+  puts up steam once it boils, and food a thin smoke while it roasts, stopping when
+  done; roasted food is drawn browned. The bottle's name says boiled in the inventory,
+  as before. Times in play, at the game's clocks (a real second some 0.126 body
+  minutes): a litre boils in about 50 real seconds at sea level, a fish roasts in 2
+  minutes, a piece of rabbit in 4. Seven planted breaks in this, all caught; the check
+  now finds the thing on top and punches it, as a player does.
 
 Sprains from falls and from moving fast over rough ground or in the dark; cuts from
 knapping and from animals, which may be infected unless cleaned and dressed. Illness

@@ -1741,76 +1741,116 @@ local function fire_in_world()
 				.. "swallowed: %s"):format(r_still, what_still, r_stream, r_muddy, what_muddy, carried,
 				boiled_risk, tostring(says_boiled), said))
 	end
-	do  -- Cooking over a fire (mods/sa_fire, sa_food): the place key puts a thing that
-		-- cooks over a burning fire, one at a time; it is done after its time on the
-		-- heat clock, and then it is the roasted food, without the raw one's risk; an
-		-- empty hand takes it off; a plastic bottle is refused; a fire going out drops
-		-- what was over it.
+	do  -- Cooking on a fire (mods/sa_fire, sa_food, sa_water), done as a player does it:
+		-- the place key at a burning fire with the thing in hand (a bottle through its own
+		-- on_place, which overrides the engine's and must pass the click on) sets it on
+		-- top of the fire, one at a time; part of a bottle of water boils, an empty or a
+		-- plastic one is refused. It sits above the flames, pointable, and says what it is
+		-- doing: water heating, boiling (steam), boiled; food cooking (smoke), done, and
+		-- then looks roasted. Punching it, or the place key on it, takes it off. A fire
+		-- that burns out or is put out lets go of it. Roasted food feeds as raw and risks
+		-- nothing.
 		local ground = vector.new(15, 40, 3)
 		minetest.set_node(vector.offset(ground, 0, -1, 0), {name = "default:stone"})  -- so the earth cannot fall
 		minetest.set_node(ground, {name = "default:dirt"})
 		local fire = vector.offset(ground, 0, 1, 0)
 		local function light_fire(fuel)
 			minetest.set_node(fire, {name = "sa_fire:fire"})
-			minetest.get_meta(fire):set_float("fuel", fuel or 5)
+			minetest.get_meta(fire):set_float("fuel", fuel)
 			minetest.registered_nodes["sa_fire:fire"].on_construct(fire)
 		end
 		light_fire(50)  -- wood enough that it does not burn out while cooking
-		local put = minetest.registered_nodes["sa_fire:fire"].on_rightclick
-		local said = {}
-		local chat = minetest.chat_send_player
+		local said, took, smoke = {}, {}, {}
+		local chat, spawner = minetest.chat_send_player, minetest.add_particlespawner
 		minetest.chat_send_player = function(_, text) said[#said + 1] = text end
+		minetest.add_particlespawner = function(def)
+			smoke[#smoke + 1] = def.texture
+			return 0
+		end
 		local cook = {is_player = function() return true end, get_player_name = function() return "sa_check" end,
 			get_player_control = function() return {} end,
 			get_inventory = function()
-				return {add_item = function(_, _, stack) said[#said + 1] = "took " .. stack:get_name() return ItemStack() end}
+				return {add_item = function(_, _, stack) took[#took + 1] = stack:to_string() return ItemStack() end}
 			end}
-		-- As a player does it: the place key with the bottle in hand, through the item's
-		-- own on_place, which must pass the click on to the fire (it overrides on_place
-		-- for filling at water, which takes away the engine's dispatch to the node).
 		local at_fire = {type = "node", under = fire, above = vector.offset(fire, 0, 1, 0)}
+		local function place(stack)  -- the place key at the fire, with `stack` in hand
+			local def = minetest.registered_items[stack:get_name()]
+			return (def.on_place or minetest.item_place)(stack, cook, at_fire)
+		end
+		local function on_top()  -- what sits on top of the fire, drawn
+			for _, obj in ipairs(minetest.get_objects_inside_radius(vector.offset(fire, 0, 0.65, 0), 0.3)) do
+				local e = obj:get_luaentity()
+				if e and e.name == "sa_fire:over_fire" then
+					return e
+				end
+			end
+		end
+		local function says()  -- on one line, for the report
+			local e = on_top()
+			return e and (e.object:get_properties().infotext:gsub("\n", " ")) or ""
+		end
+		local function cooking()
+			return minetest.get_meta(fire):get_string("cooking")
+		end
+		local function signs(f)  -- particle textures spawned while f runs
+			smoke = {}
+			f()
+			return table.concat(smoke, " ")
+		end
+		-- Water: part of a bottle goes on, sits on top, steams once it boils, says so.
 		local part = ItemStack("vessels:steel_bottle")
 		part:get_meta():set_float("litres", 0.6)
-		minetest.registered_items["vessels:steel_bottle"].on_place(part, cook, at_fire)
-		local bottle_on = minetest.get_meta(fire):get_string("cooking")
-		local part_boils = bottle_on:find("vessels:steel_bottle", 1, true) ~= nil
-		put(fire, minetest.get_node(fire), cook, ItemStack(""))  -- take it off again
-		-- An empty one is refused, a full one goes on.
+		place(part)
+		local e = on_top()
+		local sits_on_top = e ~= nil and e.object:get_pos().y >= fire.y + 0.5
+			and e.object:get_properties().pointable == true
+		local heating_says = says()
+		-- 0.6 L comes to the boil after 3 body minutes and is boiled after some 4.1; a real
+		-- second is some 0.126 body minutes (a 40-minute day, the heat clock 0.21).
+		local while_heating = signs(function() sa_fire.burn(fire, 5) end)    -- 0.6 min
+		local while_boiling = signs(function() sa_fire.burn(fire, 20) end)   -- 3.2 min
+		local boiling_says = says()
+		sa_fire.burn(fire, 20)                                               -- 5.7 min
+		local boiled_says = says()
+		e = on_top()
+		if e then e.on_punch(e, cook) end  -- punched: taken off, into the hand
+		local bottle_taken = took[#took] and ItemStack(took[#took]):get_meta():get_int("boiled") == 1
+			and cooking() == "" and on_top() == nil
+		-- An empty bottle and a plastic one are refused; a full one goes on.
 		local empty = ItemStack("vessels:steel_bottle")
 		empty:get_meta():set_float("litres", 0)
-		minetest.registered_items["vessels:steel_bottle"].on_place(empty, cook, at_fire)
-		local empty_refused = minetest.get_meta(fire):get_string("cooking") == ""
-		minetest.registered_items["vessels:steel_bottle"].on_place(ItemStack("vessels:steel_bottle"), cook, at_fire)
-		local full_on = minetest.get_meta(fire):get_string("cooking"):find("vessels:steel_bottle", 1, true) ~= nil
-		put(fire, minetest.get_node(fire), cook, ItemStack(""))  -- take it off again
-		-- A plastic bottle is refused; a raw fish goes on.
-		put(fire, minetest.get_node(fire), cook, ItemStack("sa_start:plastic_bottle"))
-		local refused_plastic = minetest.get_meta(fire):get_string("cooking") == ""
-		local left = put(fire, minetest.get_node(fire), cook, ItemStack("sa_animals:fish 2"))
-		local on_fire = minetest.get_meta(fire):get_string("cooking")
+		place(empty)
+		local empty_refused = cooking() == ""
+		place(ItemStack("sa_start:plastic_bottle"))
+		local plastic_refused = cooking() == ""
+		place(ItemStack("vessels:steel_bottle"))
+		local full_on = cooking():find("vessels:steel_bottle", 1, true) ~= nil
+		e = on_top()
+		if e then e.on_rightclick(e, cook) end  -- the place key on it takes it too
+		local full_taken = cooking() == ""
+		-- Food: a raw fish goes on, one at a time, smokes while it roasts, is roasted.
+		local left = place(ItemStack("sa_animals:fish 2"))
+		local fish_on = cooking()
 		local took_one = left:get_count() == 1
-		-- A second thing is refused while the first is over the fire.
-		put(fire, minetest.get_node(fire), cook, ItemStack("sa_animals:rabbit_meat"))
-		local one_at_a_time = minetest.get_meta(fire):get_string("cooking") == on_fire
-		-- The fire's own step cooks: a minute of play is some 15 body minutes, the fish's
-		-- time, so it is not done after half of one and is after two.
-		sa_fire.burn(fire, 30)
-		local half_done = minetest.get_meta(fire):get_string("cooking")
-		sa_fire.burn(fire, 60)
-		sa_fire.burn(fire, 60)
-		local done = minetest.get_meta(fire):get_string("cooking")
-		-- An empty hand takes it off.
-		put(fire, minetest.get_node(fire), cook, ItemStack(""))
-		local emptied = minetest.get_meta(fire):get_string("cooking") == ""
-		-- The roasted food feeds as the raw one and has no risk.
+		place(ItemStack("sa_animals:rabbit_meat"))
+		local one_at_a_time = cooking() == fish_on
+		local while_roasting = signs(function() sa_fire.burn(fire, 60) end)  -- 7.6 of its 15 minutes
+		local half_done, cooking_says = cooking(), says()
+		local when_done = signs(function()
+			sa_fire.burn(fire, 70)                                           -- 16.4
+		end)
+		local done, done_says = cooking(), says()
+		e = on_top()
+		local looks_roasted = e ~= nil and e.object:get_properties().textures[1] == "sa_animals:fish_cooked"
+		if e then e.on_punch(e, cook) end
+		local fish_taken = took[#took] and ItemStack(took[#took]):get_name() == "sa_animals:fish_cooked"
 		local raw, roast = sa_food.FOODS["sa_animals:fish"], sa_food.FOODS["sa_animals:fish_cooked"]
-		-- A fire that burns out drops what was over it.
+		-- A fire that burns out drops what was on it; one put out with earth lets go too.
 		light_fire(0.01)
-		put(fire, minetest.get_node(fire), cook, ItemStack("sa_animals:fish"))
-		local over = minetest.get_meta(fire):get_string("cooking") ~= ""
+		place(ItemStack("sa_animals:fish"))
+		local on_before_burnout = cooking() ~= ""
 		sa_fire.burn(fire, 600)
-		local burnt_out = minetest.get_node(fire).name ~= "sa_fire:fire"
-		local let_go = minetest.get_meta(fire):get_string("cooking") == ""
+		local burnt_out = minetest.get_node(fire).name ~= "sa_fire:fire" and cooking() == ""
 		local dropped = false
 		for _, obj in ipairs(minetest.get_objects_inside_radius(fire, 1.5)) do
 			local ent = obj:get_luaentity()
@@ -1820,44 +1860,51 @@ local function fire_in_world()
 				obj:remove()
 			end
 		end
-		-- A fire put out (struck with earth) also lets go of what was over it.
 		light_fire(50)
-		put(fire, minetest.get_node(fire), cook, ItemStack("sa_animals:fish"))
-		local on_before_out = minetest.get_meta(fire):get_string("cooking") ~= ""
+		place(ItemStack("sa_animals:fish"))
+		local on_before_out = cooking() ~= ""
 		minetest.registered_nodes["sa_fire:fire"].on_punch(fire, minetest.get_node(fire), {
 			is_player = function() return true end,
 			get_player_name = function() return "sa_check" end,
 			get_wielded_item = function() return ItemStack("default:dirt") end,
 			set_hp = function() end, get_hp = function() return 20 end,
 		})
-		local out_let_go = minetest.get_node(fire).name == "sa_fire:fire_out"
-			and minetest.get_meta(fire):get_string("cooking") == ""
+		local out_let_go = minetest.get_node(fire).name == "sa_fire:fire_out" and cooking() == ""
 		for _, obj in ipairs(minetest.get_objects_inside_radius(fire, 1.5)) do
 			local ent = obj:get_luaentity()
 			if ent and (ent.name == "__builtin:item" or ent.name == "sa_fire:over_fire") then
 				obj:remove()
 			end
 		end
-		minetest.chat_send_player = chat
+		minetest.chat_send_player, minetest.add_particlespawner = chat, spawner
 		minetest.remove_node(fire)
 		minetest.remove_node(ground)
 		minetest.remove_node(vector.offset(ground, 0, -1, 0))
-		check("cooking over a fire: the place key with the thing in hand puts it on, part of a bottle of water "
-			.. "as well as a full one, an empty bottle and plastic refused; one thing at a time, done after its "
-			.. "time, and then the roasted food, which feeds as the raw one and risks nothing; an empty hand "
-			.. "takes it off; a fire burning out or put out lets go of what was over it",
-			refused_plastic and on_fire:find("sa_animals:fish", 1, true) ~= nil and took_one and one_at_a_time
-			and half_done == on_fire and done:find("sa_animals:fish_cooked", 1, true) ~= nil and emptied
+		local steam, plain = "default_item_smoke.png^[brighten", "default_item_smoke.png"
+		check("cooking on a fire, as a player does it: the place key sets the thing on top of the fire, part of a "
+			.. "bottle as well as a full one, an empty or plastic bottle refused, one thing at a time; it sits "
+			.. "above the flames, pointable, and says what it is doing; water steams once it boils, food smokes "
+			.. "while it roasts and then looks roasted; punching it or the place key on it takes it off; a fire "
+			.. "burning out or put out lets go of it; roasted food feeds as raw and risks nothing",
+			sits_on_top and heating_says:find("heating", 1, true) ~= nil and while_heating == ""
+			and while_boiling == steam and boiling_says:find("boiling", 1, true) ~= nil
+			and boiled_says:find("boiled", 1, true) ~= nil and bottle_taken
+			and empty_refused and plastic_refused and full_on and full_taken
+			and fish_on:find("sa_animals:fish", 1, true) ~= nil and took_one and one_at_a_time
+			and while_roasting == plain and half_done == fish_on and cooking_says:find("cooking", 1, true) ~= nil
+			and when_done == "" and done:find("sa_animals:fish_cooked", 1, true) ~= nil
+			and done_says:find("done", 1, true) ~= nil and looks_roasted and fish_taken
 			and roast ~= nil and roast.per_100g == raw.per_100g and roast.kg == raw.kg and raw.raw > 0
-			and roast.raw == nil and over and burnt_out and let_go and dropped
-			and on_before_out and out_let_go and part_boils and empty_refused and full_on,
-			("plastic refused %s, on the fire %s (took one %s, one at a time %s), half way %s, done %s, taken off %s; roast "
-				.. "%s; burnt out: over %s, out/let go/dropped %s; put out: on %s, let go %s; by hand: part %s, empty refused %s, full %s; said: %s"):format(tostring(refused_plastic), on_fire,
-				tostring(took_one), tostring(one_at_a_time), half_done, done, tostring(emptied),
-				roast and ("%.0f kcal/100 g, %.3f kg, risk %s"):format(roast.per_100g, roast.kg,
-					tostring(roast.raw)) or "none", tostring(over), ("%s/%s/%s"):format(tostring(burnt_out),
-					tostring(let_go), tostring(dropped)), tostring(on_before_out), tostring(out_let_go),
-				tostring(part_boils), tostring(empty_refused), tostring(full_on), table.concat(said, " | ")))
+			and roast.raw == nil and on_before_burnout and burnt_out and dropped and on_before_out and out_let_go,
+			("on top %s; bottle says %q / %q / %q, signs heating %q, boiling %q, taken boiled %s; empty refused %s, "
+				.. "plastic %s, full on %s and taken %s; fish on %s (one taken from the stack %s, one at a time %s), "
+				.. "signs %q then %q, says %q / %q, looks roasted %s, taken %s; burn out %s/%s/%s, put out %s/%s; "
+				.. "said: %s"):format(tostring(sits_on_top), heating_says, boiling_says, boiled_says, while_heating,
+				while_boiling, tostring(bottle_taken), tostring(empty_refused), tostring(plastic_refused),
+				tostring(full_on), tostring(full_taken), fish_on, tostring(took_one), tostring(one_at_a_time),
+				while_roasting, when_done, cooking_says, done_says, tostring(looks_roasted), tostring(fish_taken),
+				tostring(on_before_burnout), tostring(burnt_out), tostring(dropped), tostring(on_before_out),
+				tostring(out_let_go), table.concat(said, " | ")))
 	end
 	do  -- What falls when what holds it up goes (mods/sa_world, falling.lua): a fire on
 		-- earth, earth, a log placed or felled; not a standing trunk nor leaves a player

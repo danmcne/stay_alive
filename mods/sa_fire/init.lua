@@ -123,23 +123,37 @@ end
 local spread, put_out  -- below
 
 -- Cooking and boiling (ROADMAP, Phase 5; the user, 2026-12-17: "simply placing the
--- steel water bottle (or food) above the fire for a time"). The place key with a thing
--- that cooks puts it over a burning fire, one at a time; the place key with an empty
--- hand takes it off. It is heated on the fire's clock (the heat clock) for the body
--- minutes its kind needs, and is then done. Taken off before, it starts again the next
--- time; if the fire goes out, it drops beside it (game choices). Other mods say what
+-- steel water bottle (or food) above the fire for a time"; then "It should go *on top*
+-- of the fire ... so should any meat"). The place key at a burning fire, with a thing
+-- that cooks in hand, sets it on top of the fire, one at a time; it sits above the
+-- flames, where you can point at it and take it with either key without touching the
+-- fire. It is heated on the fire's clock (the heat clock) for the body minutes its kind
+-- needs, and is then done. What it is doing shows: pointed at, it says (heating,
+-- boiling, boiled; cooking, done); water puts up steam once it boils, food smoke while
+-- it roasts; roasted food looks browned. Taken off before it is done, it starts again
+-- the next time; if the fire goes out, it drops (game choices). Other mods say what
 -- cooks: sa_fire.register_cooking(name, {minutes = function(stack, pos) returning the
--- body minutes, or nil and why not; done = function(stack) returning what it becomes}).
+-- body minutes, or nil and why not; done = function(stack) returning what it becomes;
+-- boils = function(stack) returning the body minutes until it boils, for water}).
 sa_fire = {}
 sa_fire.cooking = {}
 function sa_fire.register_cooking(name, def)
 	sa_fire.cooking[name] = def
 end
 
--- What is over the fire at pos, drawn: an item, a little above the flames' middle.
+local ON_TOP = 0.65  -- the thing's middle above the fire's, nodes: resting on the flames' top
+
+local take_cooking  -- below
+
+-- What is on top of the fire at pos: drawn as the item, pointable, and taken by
+-- punching it or with the place key.
 minetest.register_entity("sa_fire:over_fire", {
-	initial_properties = {visual = "wielditem", visual_size = {x = 0.25, y = 0.25}, physical = false,
-		pointable = false, static_save = false, textures = {"air"}},
+	initial_properties = {visual = "wielditem", visual_size = {x = 0.3, y = 0.3}, physical = false,
+		pointable = true, selectionbox = {-0.2, -0.15, -0.2, 0.2, 0.2, 0.2},
+		collisionbox = {-0.2, -0.15, -0.2, 0.2, 0.2, 0.2}, static_save = false, textures = {"air"}},
+	on_activate = function(self)
+		self.object:set_armor_groups({immortal = 1})
+	end,
 	on_step = function(self, dtime)  -- gone with the fire, or what was on it
 		self._t = (self._t or 0) + dtime
 		if self._t < 1 then
@@ -151,39 +165,67 @@ minetest.register_entity("sa_fire:over_fire", {
 			self.object:remove()
 		end
 	end,
+	on_punch = function(self, puncher)
+		if self._fire then
+			take_cooking(self._fire, puncher)
+		end
+		return true
+	end,
+	on_rightclick = function(self, clicker)
+		if self._fire then
+			take_cooking(self._fire, clicker)
+		end
+	end,
 })
+
+-- Where it stands in its cooking: water heating, boiling, boiled; food cooking, done.
+local function cooking_state(meta)
+	local cooked, need, boils = meta:get_float("cooked"), meta:get_float("need"), meta:get_float("boils")
+	if boils > 0 then
+		return cooked >= need and "boiled" or cooked >= boils and "boiling" or "heating"
+	end
+	return cooked >= need and "done" or "cooking"
+end
 
 local function show_cooking(pos)
 	local meta = minetest.get_meta(pos)
 	local item = meta:get_string("cooking")
-	local at = vector.offset(pos, 0, 0.25, 0)
+	local at = vector.offset(pos, 0, ON_TOP, 0)
+	local ent
 	for _, obj in ipairs(minetest.get_objects_inside_radius(at, 0.2)) do
-		local ent = obj:get_luaentity()
-		if ent and ent.name == "sa_fire:over_fire" then
-			if item ~= "" and ent._item == item then
-				return
+		local e = obj:get_luaentity()
+		if e and e.name == "sa_fire:over_fire" then
+			if item == "" or ent then
+				obj:remove()
+			else
+				ent = e
 			end
-			obj:remove()
 		end
 	end
+	meta:set_string("infotext", "")
 	if item == "" then
-		meta:set_string("infotext", "")
 		return
 	end
-	local done = meta:get_float("cooked") >= meta:get_float("need")
-	local stack = ItemStack(item)
-	meta:set_string("infotext", ("%s over the fire%s"):format(stack:get_short_description(),
-		done and ", done" or ""))
-	local obj = minetest.add_entity(at, "sa_fire:over_fire")
-	if obj then
-		obj:set_properties({textures = {stack:get_name()}})
-		local ent = obj:get_luaentity()
-		ent._fire, ent._item = pos, item
+	if not ent then
+		local obj = minetest.add_entity(at, "sa_fire:over_fire")
+		ent = obj and obj:get_luaentity()
+		if not ent then
+			return
+		end
+		ent._fire = pos
 	end
+	local stack = ItemStack(item)
+	local props = {infotext = ("%s, on the fire: %s\n(punch to take it off)"):format(stack:get_short_description(),
+		cooking_state(meta))}
+	if ent._item ~= item then
+		props.textures = {stack:get_name()}
+		ent._item = item
+	end
+	ent.object:set_properties(props)
 end
 
--- Take off what is over the fire: to `taker`'s inventory, or dropped beside it.
-local function take_cooking(pos, taker)
+-- Take off what is on the fire: to `taker`'s inventory, or dropped on top of the fire.
+function take_cooking(pos, taker)
 	local meta = minetest.get_meta(pos)
 	local item = meta:get_string("cooking")
 	if item == "" then
@@ -192,18 +234,37 @@ local function take_cooking(pos, taker)
 	meta:set_string("cooking", "")
 	meta:set_float("cooked", 0)
 	meta:set_float("need", 0)
+	meta:set_float("boils", 0)
 	show_cooking(pos)
 	local left = ItemStack(item)
 	if taker and taker.get_inventory then
 		left = taker:get_inventory():add_item("main", left)
 	end
 	if not left:is_empty() then
-		minetest.add_item(vector.offset(pos, 0, 0.2, 0), left)
+		minetest.add_item(vector.offset(pos, 0, ON_TOP, 0), left)
 	end
 end
 
--- Heat what is over the fire for `body_min` body minutes.
-local function cook(pos, body_min)
+-- Steam from water that boils, smoke from food that roasts, for `seconds` of play.
+local function cooking_signs(pos, meta, seconds)
+	local state = cooking_state(meta)
+	local steam = state == "boiling" or state == "boiled"
+	if not (steam or state == "cooking") then
+		return
+	end
+	local at = vector.offset(pos, 0, ON_TOP, 0)
+	minetest.add_particlespawner({
+		amount = math.ceil((steam and 3 or 1.5) * seconds),
+		time = seconds,
+		minpos = vector.offset(at, -0.08, 0.15, -0.08), maxpos = vector.offset(at, 0.08, 0.25, 0.08),
+		minvel = {x = -0.05, y = 0.5, z = -0.05}, maxvel = {x = 0.05, y = 0.9, z = 0.05},
+		minexptime = 1, maxexptime = 2, minsize = steam and 1.5 or 1, maxsize = steam and 3 or 2,
+		texture = steam and "default_item_smoke.png^[brighten" or "default_item_smoke.png",
+	})
+end
+
+-- Heat what is on the fire for `body_min` body minutes, over `seconds` of play.
+local function cook(pos, body_min, seconds)
 	local meta = minetest.get_meta(pos)
 	local item = meta:get_string("cooking")
 	if item == "" then
@@ -218,6 +279,7 @@ local function cook(pos, body_min)
 			meta:set_string("cooking", def and def.done(ItemStack(item)):to_string() or item)
 		end
 	end
+	cooking_signs(pos, meta, seconds)
 	show_cooking(pos)
 end
 
@@ -246,7 +308,7 @@ local function burn(pos, real_seconds)
 		put_out(pos, true)
 		return false
 	end
-	cook(pos, body_h * 60)
+	cook(pos, body_h * 60, real_seconds)
 	return spread(pos, real_seconds)
 end
 
@@ -317,8 +379,8 @@ minetest.register_node("sa_fire:fire", {
 	end,
 	-- Feeding the fire: the place key with fuel in hand. Wet wood (a fire put out
 	-- wet) or green wood (felled, below) heavier than the fire's own smothers it.
-	-- Cooking: the place key with a thing that cooks puts it over the fire, with an
-	-- empty hand takes it off (above).
+	-- Cooking: the place key with a thing that cooks sets it on top of the fire; it is
+	-- taken off by pointing at it (above).
 	on_rightclick = function(pos, node, clicker, itemstack)
 		local meta = minetest.get_meta(pos)
 		local name = clicker and clicker.get_player_name and clicker:get_player_name()
@@ -326,7 +388,7 @@ minetest.register_node("sa_fire:fire", {
 		if cooking then
 			local need, why = cooking.minutes(itemstack, pos)
 			if meta:get_string("cooking") ~= "" then
-				need, why = nil, "There is something over the fire already."
+				need, why = nil, "There is something on the fire already."
 			end
 			if not need then
 				if name and why then
@@ -334,14 +396,11 @@ minetest.register_node("sa_fire:fire", {
 				end
 				return itemstack
 			end
+			meta:set_float("boils", cooking.boils and cooking.boils(itemstack, pos) or 0)
 			meta:set_string("cooking", itemstack:take_item(1):to_string())
 			meta:set_float("cooked", 0)
 			meta:set_float("need", need)
 			show_cooking(pos)
-			return itemstack
-		end
-		if itemstack:is_empty() and meta:get_string("cooking") ~= "" then
-			take_cooking(pos, clicker)
 			return itemstack
 		end
 		local mass = fuel_mass(itemstack)

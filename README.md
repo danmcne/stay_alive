@@ -219,7 +219,9 @@ In the game:
   about how much is left, to a tenth of a litre. All water is fresh for now. Untreated
   water can make you ill (below): one sip in 50 of still water, one in 200 of a stream's,
   twice that at a muddy edge (game choices). Boiled, it is safe: set the steel bottle
-  over a burning fire with the place key, which takes some five minutes a litre to come
+  on top of a burning fire with the place key (punch it to take it off; pointed at it
+  says heating, boiling or boiled, and it steams once it boils), which takes some five
+  minutes a litre to come
   to the boil and then a minute, a minute more for each 300 m above the sea (FM 21-76,
   p. 61); a plastic bottle would melt. What you set out with is safe. Not yet:
   salt seas, rain caught, snow and ice melted, purification tablets. Springs
@@ -246,7 +248,8 @@ In the game:
   fat and what is digesting. Wild fruit is rare: one tree in ten bears apples, and picked
   fruit does not grow back. Raw fish and meat (one portion in ten) and the rhizomes of
   water plants (one in 20) can make you ill (game choices; FM 21-76, pp. 37, 75, app. B
-  p. 462); roast them over a fire, which costs them nothing in food value. Not yet:
+  p. 462); roast them on top of a fire (they smoke while roasting and brown when done),
+  which costs them nothing in food value. Not yet:
   hunger as a sign, soup, smoking and drying.
 - Illness (`mods/sa_body/illness.lua`). Whether something you swallow makes you ill is
   settled as you swallow it; it shows 18 to 30 body hours later, about a game day, and

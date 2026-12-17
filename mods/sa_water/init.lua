@@ -158,7 +158,7 @@ for name in pairs(BOTTLES) do
 	})
 end
 
--- Over a fire (sa_fire): the steel bottle's water is brought to the boil, some five
+-- On a fire (sa_fire): the steel bottle's water is brought to the boil, some five
 -- minutes a litre (game choice), and boiled "for 1 minute at sea level, adding 1
 -- minute for each additional 300 meters above sea level" (FM 21-76, p. 61; Minetest
 -- Game's sea level is y 1). A plastic bottle would melt.
@@ -172,6 +172,9 @@ sa_fire.register_cooking("vessels:steel_bottle", {
 			return nil, "That water is boiled already."
 		end
 		return HEAT_UP * litres + 1 + math.max(pos.y - 1, 0) / 300
+	end,
+	boils = function(stack)  -- when it comes to the boil, and steams
+		return HEAT_UP * sa_water.contents(stack)
 	end,
 	done = sa_water.boil,
 })

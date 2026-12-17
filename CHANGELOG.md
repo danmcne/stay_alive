@@ -13,9 +13,11 @@ All notable changes to this project are recorded here. The format follows
   stream's, and a muddy edge riskier than sand or stone; raw fish, meat and the rhizomes
   of water plants carry a risk that cooking takes away. When it begins you are told what
   it seems to have been.
-- Boiling and cooking over a fire: the place key sets a steel water bottle, a fish, a
-  piece of meat or a rhizome over a burning fire, one at a time, and an empty hand takes
-  it off. Water must come to the boil and then boil a minute, a minute more for each
+- Boiling and cooking on a fire: the place key sets a steel water bottle, a fish, a
+  piece of meat or a rhizome on top of a burning fire, one at a time; punching it, or the
+  place key on it, takes it off without touching the fire. Pointed at, it says how it is
+  doing (heating, boiling, boiled; cooking, done); water steams once it boils, food
+  smokes while it roasts and is browned when done. Water must come to the boil and then boil a minute, a minute more for each
   300 m above the sea; a bottle part full will boil, an empty one and a plastic one are
   refused. Roasted food feeds as the raw food
   does, without the risk. A fire that burns out or is put out lets go of what was over
