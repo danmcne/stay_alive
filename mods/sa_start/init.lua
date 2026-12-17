@@ -47,6 +47,14 @@ minetest.register_craftitem("sa_start:cord", {
 	_spend_order = 1,
 })
 
+-- Fish hooks: FM 21-76's survival kit has "Fish and snare line" and "Fishhooks" (p. 15).
+-- A hook for a fishing line (mods/sa_animals), as a whittled gorge is.
+minetest.register_craftitem("sa_start:fish_hook", {
+	description = "Fish Hook\n(a hook for a fishing line)",
+	inventory_image = "sa_start_fish_hook.png",
+	groups = {hook = 1},
+})
+
 -- Shoelaces: everyone's shoes are laced, and laces serve as cord ("ropes, vines,
 -- bootlaces, or comparable material", FM 21-76, 1992, p. 189). Taken out, the
 -- shoes stay on, looser; that has no effect here.
@@ -281,11 +289,11 @@ prepared.worn = prepared.worn .. ", with a poncho over them"
 local conditions = {
 	{id = "prepared", title = "Prepared", clothing = prepared,
 		kit = {"default:axe_steel", "sa_start:knife", "sa_craft:sharpening_stone", "sa_fire:flint_and_steel",
-			"sa_start:lighter", "sa_start:tarp", "sa_start:sleeping_pad", "sa_start:cord 4", "sa_start:lantern",
+			"sa_start:lighter", "sa_start:tarp", "sa_start:sleeping_pad", "sa_start:cord 4", "sa_start:fish_hook 4", "sa_start:lantern",
 			"vessels:steel_bottle", "sa_start:trail_food 4", "sa_guide:field_guide", "sa_start:phone",
 			"sa_start:cash 3", "sa_start:shoelace 2"},
 		carried = "a steel axe, a sheath knife, a sharpening stone, flint and steel, a lighter, a tarp, a "
-			.. "sleeping pad, cord, a lantern, a steel water bottle, a day's food (2,000 kcal), a field guide, "
+			.. "sleeping pad, cord, fish hooks, a lantern, a steel water bottle, a day's food (2,000 kcal), a field guide, "
 			.. "your phone (charged), some banknotes and your shoelaces"},
 	{id = "partly", title = "Partly prepared", clothing = clothing.partly,
 		kit = {"sa_start:pocket_knife", "sa_start:lighter", "sa_start:plastic_bottle",

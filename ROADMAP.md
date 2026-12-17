@@ -180,7 +180,7 @@ it is carried), and something to make water safe besides the steel bottle they c
 it in: a filter or tablets ("a personal water filter such as Sawyer Mini filter or a
 small bottle of Potable Aqua tablets", Fears, The Scouting Guide to Survival, 2018,
 sec. 17; Phase 4). Fears carries foil in the same kit, for "a reflector for a fire"
-among other uses (same section). Fish hooks, once there are fish (Phase 4). Reach: about 1.4 m from the body, the eight squares
+among other uses (same section). Fish hooks, once there are fish (Phase 4; built 2026-12-12, four). Reach: about 1.4 m from the body, the eight squares
 around the one you stand on (the user); Luanti measures from the eyes, so the hand
 reaches the ground at their middles, 2.04 m from the eyes (`mods/sa_world`).
 
@@ -1218,6 +1218,22 @@ fish model.
     back among their own.
   Not yet: wire, channelization (p. 79), signs to read (tracks, droppings), traps
   that kill, other baits and animals.
+- *Fishing lines (built 2026-12-12, at the user's "Let's move on with the roadmap"; the
+  user's list for fish, 2026-12-06: "a fish spear, fish traps, pole and line, perhaps
+  nets")*: a line with a hook or gorge, tied to a stick at the bank, its float on still
+  water; set from the bank (or wading) within the hand's reach, pointing at the surface.
+  One more kind of trap: it takes a fish only with bait, one in two of those that come
+  (game choice), and the fish has the bait ("When the fish swallows the bait, it also
+  swallows the gorge", FM 21-76, p. 89); near players or away, as the other traps. No
+  pole: reach is short (2.85 m), but bait draws the fish whose home is within 16 m, so
+  the line need not reach them. Fish shy from a player within 6 m (1.5 creeping), so one
+  tends a line from further off or leaves it, as the manual allows ("If you are tending
+  the fishing line when the fish bites", FM 3-05.70, 2002, para. 8-61). Hooks: gorges,
+  four whittled from a stick with a blade (game choice), and four steel hooks in the
+  prepared kit (FM 21-76's kit has "Fish and snare line" and "Fishhooks", p. 15). Bird
+  meat now baits a fish trap or line. One trap to a square: in water one deep a fish
+  trap and a line would take the same square. Not tried in the engine. Not yet: the
+  stakeout (p. 89), hooks of bone, thorn or wire, nets.
 - *Play-test, 2026-12-09*: a rabbit seen in the water, and coming out of it. A rabbit
   chose a clear way round water, but moved the way it faced while it turned to it: at
   10 m/s, a turn away from a bank carried it a metre or more in. Now it goes the clear way
@@ -1587,6 +1603,17 @@ details stay on, for testing.
   leaves and grass, and cut timber dry over time, from green to dead, and burn as
   what they have become. The user (2026-12-03): drying and seasoning take weeks or
   months, longer than the survival the game is about for now: deferred.
+
+- **Murkier water** (the user, 2026-12-11: "I think the water is too clear. I should
+  only be able to see into the water if it's just a few meters from me"). Minetest
+  Game's water surface lets a fifth of the light through (its texture's alpha 204), but
+  the engine draws only the surface, so a deep lake looks as clear as a shallow one and
+  a far one as clear as a near one; under water you see as far as on land, only tinted.
+  Luanti 5.10 cannot make the surface murkier with distance or angle. What it can do:
+  fog while the head is under water (`set_sky`'s `fog_distance` and `fog_color`, 5.8),
+  and send each fish only to players within a few metres (`set_observers`, 5.9). The
+  user: on the roadmap; later engines may change this, and the installed one is not the
+  latest.
 
 - **Direction finding.** The user, 2026-11-27: it is easier to stay oriented in the
   game than in the real world, so it is not a priority. (The prepared get the game's

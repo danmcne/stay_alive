@@ -3746,6 +3746,61 @@ local function traps_in_world()
 			.. "no time %.2f; animal-days %s"):format(tostring(lured), toward, tostring(not_when_full), plain_day, expected,
 			tostring(fewer), baited_day, ate, none, tostring(days)))
 
+	-- A fishing line: set on still water, pointing at its surface, not on stone nor where a
+	-- trap is (and a fish trap not under it); it takes a fish only with bait, near players or
+	-- away, and what it takes has the bait; its float goes under while it holds one; the place
+	-- key with bait baits it, with an empty hand takes the fish; digging takes it up.
+	local line_item = minetest.registered_items["sa_animals:fishing_line"]
+	local function cast(pos)
+		return line_item.on_place(ItemStack("sa_animals:fishing_line"), player,
+			{type = "node", under = pos, above = vector.offset(pos, 0, 1, 0)})
+	end
+	local line_water = vector.offset(base, 9, 1, 3)
+	local float_at = vector.offset(line_water, 0, 1, 0)
+	local refused = cast(vector.offset(base, 1, 0, 1)):get_count() + cast(water):get_count()
+	local cast_on = cast(line_water):is_empty() and minetest.get_node(float_at).name == "sa_animals:float"
+	refused = refused + set_on(vector.offset(line_water, 0, -1, 0)):get_count()
+	local line = T.list[minetest.hash_node_position(line_water)]
+	local line_plain = tries(line, FISH, line_water, nil, 500)
+	local line_baited, line_ate = tries(line, FISH, line_water, "sa_food:worms", 2000)
+	local rabbit_on_line = tries(line, RABBIT, line_water, "sa_food:worms", 200)
+	local float_click = minetest.registered_nodes["sa_animals:float"].on_rightclick
+	local meat = float_click(float_at, nil, player, ItemStack("sa_animals:bird_meat 2"))
+	local meat_bait = line.bait == "sa_animals:bird_meat" and meat:get_count() == 1
+	local random = math.random
+	math.random = function() return 0 end
+	T.enter(stand_in(FISH), line_water)
+	math.random = random
+	local under = minetest.get_node(float_at).name == "sa_animals:float_under"
+	minetest.registered_nodes["sa_animals:float_under"].on_rightclick(float_at, nil, player, ItemStack())
+	local landed = inv:remove_item("main", "sa_animals:fish"):get_count() == 1
+		and minetest.get_node(float_at).name == "sa_animals:float" and line.caught == nil
+	local function line_away(bait, n)
+		local got = 0
+		for _ = 1, n do
+			N.set(fish_key, 5, 100)
+			line.caught, line.bait, line.day = nil, bait, 100
+			T.away(line, 101)
+			got = got + (line.caught and 1 or 0)
+		end
+		line.caught, line.bait = nil, nil
+		return got / n
+	end
+	local line_plain_day, line_baited_day = line_away(nil, 500), line_away("sa_food:worms", 500)
+	line.bait = "sa_food:worms"
+	minetest.registered_nodes["sa_animals:float"].on_dig(float_at, minetest.get_node(float_at), player)
+	local line_up = minetest.get_node(float_at).name == "air" and inv:contains_item("main", "sa_animals:fishing_line")
+		and inv:contains_item("main", "sa_food:worms") and T.list[minetest.hash_node_position(line_water)] == nil
+	inv:set_list("main", {})
+	check("a fishing line is set on still water where no trap is; it takes a fish only with bait (one in two), near or away, "
+		.. "and the fish has the bait; its float goes under while it holds one; it is baited, emptied and taken up by hand",
+		refused == 3 and cast_on and line ~= nil and line_plain == 0 and near(line_baited, 1 / 2, 0.04) and line_ate == 1
+		and rabbit_on_line == 0 and meat_bait and under and landed and line_plain_day == 0 and line_baited_day > 0.3 and line_up,
+		("refused %d of 3, set %s; near: unbaited %.3f, baited %.3f (bait eaten by the caught %.2f), rabbits %.2f; bird meat "
+			.. "bait %s; float under %s, fish taken %s; away a day: unbaited %.3f, baited %.3f; taken up %s"):format(refused,
+			tostring(cast_on), line_plain, line_baited, line_ate, rabbit_on_line, tostring(meat_bait), tostring(under),
+			tostring(landed), line_plain_day, line_baited_day, tostring(line_up)))
+
 	-- The place key takes the catch, or finds that it slipped the noose (back among its own);
 	-- digging takes up the trap with its bait, and leaves the bottom as it was.
 	local click = minetest.registered_nodes["sa_animals:snare"].on_rightclick
@@ -3758,6 +3813,7 @@ local function traps_in_world()
 	local taken = inv:remove_item("main", "sa_animals:rabbit"):get_count() == 1
 	local stack = click(snare_at, nil, player, ItemStack("default:apple 2"))
 	local bait_set = snare.bait == "default:apple" and stack:get_count() == 1
+		and said[#said] == "You bait the snare with apple."
 	basket.bait = "sa_food:worms"
 	minetest.registered_nodes["sa_animals:fish_trap_on_sand"].on_dig(bottom, minetest.get_node(bottom), player)
 	local lifted = minetest.get_node(bottom).name == "default:sand" and inv:contains_item("main", "sa_animals:fish_trap")

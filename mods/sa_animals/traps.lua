@@ -1,4 +1,4 @@
--- Stay Alive: snares and fish traps (ROADMAP, Phase 4). The user (2026-12-09): not
+-- Stay Alive: snares, fish traps and fishing lines (ROADMAP, Phase 4). The user (2026-12-09): not
 -- sure to catch, and catching only what came near; "A way to bait traps?"
 --
 -- "Success with an unbaited trap depends on its placement in a good location. A baited
@@ -33,12 +33,22 @@ sa_animals.traps = T
 -- "When catching fish, you must bait nearly all the devices" (p. 79); with bait, fish
 -- "guided into the pen through the slit at the apex are, in enough cases, unable to find
 -- their way out" (Angier, How to Stay Alive in the Woods, 1956).
+-- A fishing line: a line with a hook or gorge, tied to a stick at the bank, its float on
+-- the water; it takes a fish only with bait, "When the fish swallows the bait, it also
+-- swallows the gorge" (FM 21-76, p. 89), and a line can be tended or left (FM 3-05.70,
+-- 2002, para. 8-61, "If you are tending the fishing line when the fish bites").
+-- Each kind's node stands `node` squares above the square it takes in, and a snare or line
+-- holding a catch shows it (`full`).
+local FISH_BAIT = {["sa_food:worms"] = true, ["sa_food:grubs"] = true, ["sa_animals:fish"] = true,
+	["sa_animals:rabbit_meat"] = true, ["sa_animals:bird_meat"] = true}
 T.KINDS = {
 	snare = {takes = "sa_animals:rabbit", catch = {1 / 4, 1 / 2}, eats = 1 / 2, slips = 1, what = "snare",
-		bait = {["default:apple"] = true, ["default:blueberries"] = true, ["sa_start:trail_food"] = true}},
+		bait = {["default:apple"] = true, ["default:blueberries"] = true, ["sa_start:trail_food"] = true},
+		node = 0, empty = "sa_animals:snare", full = "sa_animals:snare_full"},
 	fish_trap = {takes = "sa_animals:fish", catch = {1 / 20, 1 / 2}, eats = 9 / 10, what = "fish trap",
-		bait = {["sa_food:worms"] = true, ["sa_food:grubs"] = true, ["sa_animals:fish"] = true,
-			["sa_animals:rabbit_meat"] = true}},
+		bait = FISH_BAIT, node = -1},
+	fishing_line = {takes = "sa_animals:fish", catch = {0, 1 / 2}, eats = 1, what = "fishing line",
+		bait = FISH_BAIT, node = 1, empty = "sa_animals:float", full = "sa_animals:float_under"},
 }
 
 local storage = minetest.get_mod_storage()
@@ -62,27 +72,30 @@ local function save(rec)
 end
 
 local function node_pos(rec)
-	return rec.kind == "fish_trap" and vector.offset(rec.pos, 0, -1, 0) or rec.pos
+	return vector.offset(rec.pos, 0, T.KINDS[rec.kind].node, 0)
 end
 
+-- In English: a translatable name carries escape codes, which lower() would spoil.
 local function describe(item)
-	return ItemStack(item):get_short_description():gsub(" %(.*", ""):lower()
+	local name = minetest.get_translated_string("en", ItemStack(item):get_short_description())
+	return (name:gsub(" %(.*", ""):lower())
 end
 
--- Show what is in it: a snare holding a rabbit shows it; either says so when pointed at.
+-- Show what is in it: a snare holding a rabbit shows it, a line's float is pulled under;
+-- each says so when pointed at.
 local function show(rec)
 	local at = node_pos(rec)
 	local node = minetest.get_node_or_nil(at)
 	if not node then
 		return
 	end
-	if rec.kind == "snare" then
-		local name = rec.caught and "sa_animals:snare_full" or "sa_animals:snare"
+	local kind = T.KINDS[rec.kind]
+	if kind.full then
+		local name = rec.caught and kind.full or kind.empty
 		if node.name ~= name then
 			minetest.swap_node(at, {name = name, param2 = node.param2})
 		end
 	end
-	local kind = T.KINDS[rec.kind]
 	minetest.get_meta(at):set_string("infotext", ("%s%s%s"):format((kind.what:gsub("^%l", string.upper)),
 		rec.caught and (", holding a " .. minetest.registered_entities[rec.caught]._name) or "",
 		rec.bait and (", baited with " .. describe(rec.bait)) or ""))
@@ -375,33 +388,106 @@ for _, bottom in ipairs(BOTTOMS) do
 		end,
 	})
 end
-minetest.register_craftitem("sa_animals:fish_trap", {
-	description = "Fish Trap\n(set it on the bottom of still water, pointing through the water; the place key"
-		.. " with worms, grubs or meat baits it, with an empty hand takes a catch)",
-	inventory_image = "sa_animals_fish_trap.png",
-	on_place = function(itemstack, placer, pointed)
+-- An item that sets a trap in still water: `where(pointed)` gives the node to set, its
+-- name and the square the trap takes in, or nil and what to say. One trap to a square.
+local function set_in_water(kind, where)
+	return function(itemstack, placer, pointed)
 		local acted = pointed.type == "node" and sa_craft.node_action(itemstack, placer, pointed)
 		if acted or pointed.type ~= "node" then
 			return acted or itemstack
 		end
-		local on = ON[minetest.get_node(pointed.under).name]
-		if not (on and sa_animals.STILL[minetest.get_node(above(pointed.under)).name]) then
+		local at, name, square = where(pointed)
+		local refusal = not at and name or (T.list[hash(square)] and "There is a trap there already.")
+		if refusal then
 			if placer and placer:is_player() then
-				minetest.chat_send_player(placer:get_player_name(),
-					"Set it on the bottom of still water: sand, gravel, earth or clay.")
+				minetest.chat_send_player(placer:get_player_name(), refusal)
 			end
 			return itemstack
 		end
-		minetest.set_node(pointed.under, {name = on})
-		T.set(above(pointed.under), "fish_trap")
+		minetest.set_node(at, {name = name})
+		T.set(square, kind)
 		itemstack:take_item()
 		return itemstack
-	end,
+	end
+end
+
+minetest.register_craftitem("sa_animals:fish_trap", {
+	description = "Fish Trap\n(set it on the bottom of still water, pointing through the water; the place key"
+		.. " with worms, grubs or meat baits it, with an empty hand takes a catch)",
+	inventory_image = "sa_animals_fish_trap.png",
+	on_place = set_in_water("fish_trap", function(pointed)
+		local on = ON[minetest.get_node(pointed.under).name]
+		if not (on and sa_animals.STILL[minetest.get_node(above(pointed.under)).name]) then
+			return nil, "Set it on the bottom of still water: sand, gravel, earth or clay."
+		end
+		return pointed.under, on, above(pointed.under)
+	end),
 })
 crafting.register_recipe({
 	type = "crafting_spot",
 	output = "sa_animals:fish_trap",
 	items = {"default:stick 6", "group:cord 2"},
+	always_known = true,
+})
+
+-- A fishing line is set from the bank (or wading) on still water: its float on the surface
+-- over the square the bait hangs in. The stick it is tied to is not drawn.
+local function below(pos)
+	return vector.offset(pos, 0, -1, 0)
+end
+local float = {
+	description = "Fishing Line",
+	drawtype = "nodebox",
+	tiles = {"sa_animals_float_top.png", "sa_animals_float_top.png", "sa_animals_float_side.png"},
+	node_box = {type = "fixed", fixed = {-0.06, -0.5, -0.06, 0.06, -0.3, 0.06}},
+	selection_box = {type = "fixed", fixed = {-0.25, -0.5, -0.25, 0.25, -0.2, 0.25}},
+	paramtype = "light",
+	sunlight_propagates = true,
+	walkable = false,
+	groups = {dig_immediate = 3, not_in_creative_inventory = 1},
+	drop = "sa_animals:fishing_line",
+	on_rightclick = rightclick(below),
+	on_dig = lift(below, function(pos) minetest.remove_node(pos) end),
+	on_destruct = function(pos)
+		T.remove(below(pos))
+	end,
+}
+minetest.register_node("sa_animals:float", float)
+local pulled = table.copy(float)
+pulled.node_box = {type = "fixed", fixed = {-0.06, -0.5, -0.06, 0.06, -0.46, 0.06}}
+minetest.register_node("sa_animals:float_under", pulled)
+minetest.register_craftitem("sa_animals:fishing_line", {
+	description = "Fishing Line\n(set it on still water from the bank, pointing at the surface; the place key with"
+		.. " worms, grubs or meat baits it, with an empty hand takes a catch)",
+	inventory_image = "sa_animals_fishing_line.png",
+	liquids_pointable = true,
+	on_place = set_in_water("fishing_line", function(pointed)
+		local float_at = above(pointed.under)
+		if not (sa_animals.STILL[minetest.get_node(pointed.under).name] and minetest.get_node(float_at).name == "air") then
+			return nil, "Set it on still water, pointing at its surface."
+		end
+		return float_at, "sa_animals:float", pointed.under
+	end),
+})
+crafting.register_recipe({
+	type = "crafting_spot",
+	output = "sa_animals:fishing_line",
+	items = {"default:stick", "group:cord", "group:hook"},  -- the stick it is tied to, the line, the hook
+	always_known = true,
+})
+-- A gorge: "a small shaft of wood, bone, metal, or other material. It is sharp on both
+-- ends and notched in the middle where you tie cordage" (FM 21-76, p. 89). Whittled with a
+-- blade, four from a stick (game choice). The prepared carry steel hooks (sa_start).
+minetest.register_craftitem("sa_animals:gorge", {
+	description = "Gorge\n(a hook for a fishing line)",
+	inventory_image = "sa_animals_gorge.png",
+	groups = {hook = 1},
+})
+crafting.register_recipe({
+	type = "crafting_spot",
+	output = "sa_animals:gorge 4",
+	items = {"default:stick"},
+	tools = {"group:blade"},
 	always_known = true,
 })
 

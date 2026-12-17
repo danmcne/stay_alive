@@ -41,7 +41,7 @@ You choose at the start of each life.
 
 | Condition | What you wear | What you carry |
 |---|---|---|
-| Prepared | Turtleneck, hooded down jacket, ski trousers, gloves (3.3 clo), poncho | Steel axe, sheath knife, sharpening stone, flint and steel, lighter, tarp, sleeping pad, nylon cord, lantern, steel water bottle, a day's food, field guide, phone (charged), banknotes, shoelaces |
+| Prepared | Turtleneck, hooded down jacket, ski trousers, gloves (3.3 clo), poncho | Steel axe, sheath knife, sharpening stone, flint and steel, lighter, tarp, sleeping pad, nylon cord, fish hooks, lantern, steel water bottle, a day's food, field guide, phone (charged), banknotes, shoelaces |
 | Partly prepared | T-shirt, long-sleeved shirt, jumper, jeans (1.1 clo) | Pocket knife, lighter, plastic water bottle, phone (60%), banknotes, shoelaces |
 | Unprepared | T-shirt and jeans (0.6 clo) | Lighter, phone (25%), banknotes, shoelaces |
 
@@ -277,10 +277,14 @@ In the game:
   kills what it sweeps past on its way; so is the spear, whose point alone hits, and
   which stands in soft ground or wood until you pull it out. Aim decides. Thrown against
   stone or ice, either wears five times as fast.
-- Traps (`mods/sa_animals/traps.lua`): a snare (cord and a stick) set on the ground, and
-  a fish trap (six sticks and two cord) set on the bottom of still water. A trap takes
-  only an animal that comes into its square, and then by chance: a snare one rabbit in
-  four, a fish trap one fish in twenty, each one in two with bait. Near you, that is a
+- Traps (`mods/sa_animals/traps.lua`): a snare (cord and a stick) set on the ground, a
+  fish trap (six sticks and two cord) set on the bottom of still water, and a fishing
+  line (a stick, cord and a hook: a gorge, four whittled from a stick with a blade, or one
+  of the prepared's four steel hooks) set from the bank on still water, its float on the
+  surface. A trap takes only an animal that comes into its square, and then by chance: a
+  snare one rabbit in four, a fish trap one fish in twenty, each one in two with bait; a
+  line nothing unbaited, one fish in two baited, the bait with it, its float under while
+  it holds one. One trap to a square. Near you, that is a
   rabbit or fish there in the world; away from you, it is worked out when you come back,
   from the animals about and how far their home is. Bait (fruit or trail food for
   rabbits; worms, grubs or meat for fish) draws the animals whose home is within 16 m,

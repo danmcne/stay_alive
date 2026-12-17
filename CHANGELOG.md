@@ -7,6 +7,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- Bird meat baits fish traps. One trap to a square of water: a fish trap is not set
+  under a fishing line's float, nor a line over a fish trap in water one deep.
 - Cattails no longer grow at the shores of the deserts, hot or cold, only at their
   springs; in the cold desert they now grow at springs.
 - Water lilies are rooted in the bottom, their stems rising through the water to the
@@ -114,6 +116,11 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Fishing lines: a line with a hook, tied to a stick at the bank, set from the bank on
+  still water. Baited (worms, grubs or meat), it draws the fish that live near and takes
+  one in two that come to it, the bait with it; unbaited it takes nothing. Its float goes
+  under while it holds a fish. Gorges are whittled from a stick with a blade, four at a
+  time; the prepared carry four steel fish hooks.
 - Birds, of three kinds: pigeons in woodland, which fly up into the trees when you come
   near; quail in open grass, which sit tight and fly low a short way; ducks on still
   water, the warier, off over the water. At night they roost, and one who creeps up may
