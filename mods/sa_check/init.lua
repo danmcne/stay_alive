@@ -1761,9 +1761,28 @@ local function fire_in_world()
 		local chat = minetest.chat_send_player
 		minetest.chat_send_player = function(_, text) said[#said + 1] = text end
 		local cook = {is_player = function() return true end, get_player_name = function() return "sa_check" end,
+			get_player_control = function() return {} end,
 			get_inventory = function()
 				return {add_item = function(_, _, stack) said[#said + 1] = "took " .. stack:get_name() return ItemStack() end}
 			end}
+		-- As a player does it: the place key with the bottle in hand, through the item's
+		-- own on_place, which must pass the click on to the fire (it overrides on_place
+		-- for filling at water, which takes away the engine's dispatch to the node).
+		local at_fire = {type = "node", under = fire, above = vector.offset(fire, 0, 1, 0)}
+		local part = ItemStack("vessels:steel_bottle")
+		part:get_meta():set_float("litres", 0.6)
+		minetest.registered_items["vessels:steel_bottle"].on_place(part, cook, at_fire)
+		local bottle_on = minetest.get_meta(fire):get_string("cooking")
+		local part_boils = bottle_on:find("vessels:steel_bottle", 1, true) ~= nil
+		put(fire, minetest.get_node(fire), cook, ItemStack(""))  -- take it off again
+		-- An empty one is refused, a full one goes on.
+		local empty = ItemStack("vessels:steel_bottle")
+		empty:get_meta():set_float("litres", 0)
+		minetest.registered_items["vessels:steel_bottle"].on_place(empty, cook, at_fire)
+		local empty_refused = minetest.get_meta(fire):get_string("cooking") == ""
+		minetest.registered_items["vessels:steel_bottle"].on_place(ItemStack("vessels:steel_bottle"), cook, at_fire)
+		local full_on = minetest.get_meta(fire):get_string("cooking"):find("vessels:steel_bottle", 1, true) ~= nil
+		put(fire, minetest.get_node(fire), cook, ItemStack(""))  -- take it off again
 		-- A plastic bottle is refused; a raw fish goes on.
 		put(fire, minetest.get_node(fire), cook, ItemStack("sa_start:plastic_bottle"))
 		local refused_plastic = minetest.get_meta(fire):get_string("cooking") == ""
@@ -1823,21 +1842,22 @@ local function fire_in_world()
 		minetest.remove_node(fire)
 		minetest.remove_node(ground)
 		minetest.remove_node(vector.offset(ground, 0, -1, 0))
-		check("cooking over a fire: one thing at a time, done after its time, and then the roasted food, which "
-			.. "feeds as the raw one and risks nothing; an empty hand takes it off; plastic is refused; a fire "
-			.. "burning out or put out lets go of what was over it",
+		check("cooking over a fire: the place key with the thing in hand puts it on, part of a bottle of water "
+			.. "as well as a full one, an empty bottle and plastic refused; one thing at a time, done after its "
+			.. "time, and then the roasted food, which feeds as the raw one and risks nothing; an empty hand "
+			.. "takes it off; a fire burning out or put out lets go of what was over it",
 			refused_plastic and on_fire:find("sa_animals:fish", 1, true) ~= nil and took_one and one_at_a_time
 			and half_done == on_fire and done:find("sa_animals:fish_cooked", 1, true) ~= nil and emptied
 			and roast ~= nil and roast.per_100g == raw.per_100g and roast.kg == raw.kg and raw.raw > 0
 			and roast.raw == nil and over and burnt_out and let_go and dropped
-			and on_before_out and out_let_go,
+			and on_before_out and out_let_go and part_boils and empty_refused and full_on,
 			("plastic refused %s, on the fire %s (took one %s, one at a time %s), half way %s, done %s, taken off %s; roast "
-				.. "%s; burnt out: over %s, out/let go/dropped %s; put out: on %s, let go %s; said: %s"):format(tostring(refused_plastic), on_fire,
+				.. "%s; burnt out: over %s, out/let go/dropped %s; put out: on %s, let go %s; by hand: part %s, empty refused %s, full %s; said: %s"):format(tostring(refused_plastic), on_fire,
 				tostring(took_one), tostring(one_at_a_time), half_done, done, tostring(emptied),
 				roast and ("%.0f kcal/100 g, %.3f kg, risk %s"):format(roast.per_100g, roast.kg,
 					tostring(roast.raw)) or "none", tostring(over), ("%s/%s/%s"):format(tostring(burnt_out),
 					tostring(let_go), tostring(dropped)), tostring(on_before_out), tostring(out_let_go),
-				table.concat(said, " | ")))
+				tostring(part_boils), tostring(empty_refused), tostring(full_on), table.concat(said, " | ")))
 	end
 	do  -- What falls when what holds it up goes (mods/sa_world, falling.lua): a fire on
 		-- earth, earth, a log placed or felled; not a standing trunk nor leaves a player

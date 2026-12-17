@@ -16,7 +16,8 @@ All notable changes to this project are recorded here. The format follows
 - Boiling and cooking over a fire: the place key sets a steel water bottle, a fish, a
   piece of meat or a rhizome over a burning fire, one at a time, and an empty hand takes
   it off. Water must come to the boil and then boil a minute, a minute more for each
-  300 m above the sea; a plastic bottle is refused. Roasted food feeds as the raw food
+  300 m above the sea; a bottle part full will boil, an empty one and a plastic one are
+  refused. Roasted food feeds as the raw food
   does, without the risk. A fire that burns out or is put out lets go of what was over
   it.
 

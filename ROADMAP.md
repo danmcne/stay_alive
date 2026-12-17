@@ -1512,6 +1512,15 @@ no sound at all yet (Phase 6, "Sound").
   the spread of both times), what it does through the body's own water, food and heat,
   the water risks and the bottle carrying and losing them, and cooking in the world.
   Twelve planted bugs, all caught.
+- *The user's play, 2026-12-17*: a bottle could not be set on a fire at all. The bottle
+  overrides `on_place` (to fill at water), and overriding it takes away the engine's
+  dispatch to the node's `on_rightclick`, so the fire never heard the click; the fix is
+  the helper written for that very trap (`sa_craft.node_action`, first used for the
+  bare hand, 2026-11-29). The check had not caught it because it called the fire's
+  `on_rightclick` itself instead of the item's `on_place`, which is what a player
+  presses: it now goes the player's way, and catches it. A bottle part full boils (the
+  user: "I should be able to put a water bottle that isn't full too, but not an empty
+  one"), an empty one is refused, as it was.
 
 Sprains from falls and from moving fast over rough ground or in the dark; cuts from
 knapping and from animals, which may be infected unless cleaned and dressed. Illness

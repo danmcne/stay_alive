@@ -142,8 +142,15 @@ for name in pairs(BOTTLES) do
 			local meta = stack:get_meta()
 			return set_contents(stack, litres - sip(user, litres, meta:get_float("risk"), meta:get_string("cause")))
 		end,
-		-- Place key at water: fill it. It is not placed.
-		on_place = function(stack, _, pointed)
+		-- Place key: at a node with an action of its own (a fire, to boil it) that acts
+		-- first, as the engine's own place action does; at water, fill it. Overriding
+		-- on_place takes away the engine's dispatch to the node, so it is done here
+		-- (sa_craft.node_action). The bottle is never placed as a node.
+		on_place = function(stack, placer, pointed)
+			local acted = sa_craft.node_action(stack, placer, pointed)
+			if acted then
+				return acted
+			end
 			if at_water(pointed) then
 				return fill(stack, pointed.under)
 			end
