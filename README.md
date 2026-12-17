@@ -3,10 +3,13 @@
 A wilderness survival game for [Luanti](https://www.luanti.org/) (formerly Minetest),
 built from survival manuals.
 
-> **Status:** unreleased. In the game you choose how prepared you are, gather rocks, flint and sticks, make
-> cord, a flint flake and a scratcher, and get cold: the body model runs for each
-> player and the display shows where your heat goes. See [`ROADMAP.md`](./ROADMAP.md) for the plan and
-> [`CHANGELOG.md`](./CHANGELOG.md) for what changed.
+> **Status:** unreleased, playable for testing. You choose how prepared you are; keep
+> warm with clothes, fire and shelter (the body model runs for each player, and the
+> display shows where your heat goes); find water; gather plants, dig for grubs and
+> worms, and hunt and trap fish, rabbits and birds; make tools from sticks, stone and
+> flint, and fell trees. Not yet: injury, illness and cooking (Phase 5). See
+> [`ROADMAP.md`](./ROADMAP.md) for the plan and [`CHANGELOG.md`](./CHANGELOG.md) for
+> what changed.
 
 ## The idea
 
