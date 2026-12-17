@@ -1442,6 +1442,77 @@ can't.
 
 ## Phase 5: Injury and illness
 
+*Illness from water and raw food (built 2026-12-17, the user's decisions the same day).*
+The design: our own, not Exile's (the user: "Make our own, as you suggest"). Exile's
+health mod (`health/health_effects.lua`) gives each illness four grades with random
+timers and takes set amounts off movement, jumping and recovery, and its illnesses come
+on at once, as the water is drunk (`nodes_nature/liquids.lua`: one sip in 200, or 15 in
+100 beside mud). Here an illness acts through the body the game already has, as the
+README's first principle asks: it costs water, raises the core's set point (a fever)
+and wastes half the food. What it does not do: vomiting and the actions and sounds of
+diarrhoea (the user: "we need not have actions/sounds for that"); the game has almost
+no sound at all yet (Phase 6, "Sound").
+
+- *When it comes*: settled when it is swallowed (the user: "Whether it will or not
+  should be calculated upon ingestion, but the effects should not appear for a bit
+  (basically as long as 'digestion' takes)"), and it shows 18 to 30 body hours later,
+  about a game day with some spread (the user: "one game day is good, though we could
+  add a bit of spread to that"), lasting 20 to 28 body hours (the user: it "needs to be
+  about a day", not the 5 to 7 days dysentery takes). It runs on the reserve's clock,
+  body time as game time, as the body's water does. The real figures, for the record:
+  "fever 1-2d after exposure. Lasts ~5-7d" (Shigella), norovirus "12-48h after exposure,
+  lasting 24-72h", giardia "Incubation 1-3wks ... Duration of symptoms typically ~2-6wks"
+  (Oxford Handbook of Clinical Medicine, 10th ed., 2017, pp. 430-432).
+- *What it does*, all game choices: 1.5 L a day of water besides the usual (a day well
+  costs about 2.1 L, so half as much again); the core's set point 1.5 C higher; half of
+  the food that leaves the stomach wasted. The weakness the manual names follows from
+  the water lost ("Dysentery. Severe, prolonged diarrhea with bloody stools, fever, and
+  weakness", FM 21-76, 1992, p. 61). One illness at a time: what is swallowed while one
+  is coming or under way adds nothing. Every illness carries its cause, and the message
+  when it begins names it, for the gate.
+- *The fever is weaker than it sounds*, measured after building it (three hours at rest,
+  1 clo): at 27.8 C the body holds 38.3 C against a well body's 36.9, as it should; but
+  at 3.9 C it reaches only 35.8 against 35.3, and shivers 119 W against 112. The reason
+  is in the model, not the illness: at 1 clo in cool air the core already sits about a
+  degree below its set point, so raising the set point asks for what the body cannot
+  reach, and it only shivers a little more for trying. So in the cold, where most of
+  this game is played, the fever is nearly nothing and the illness bites through water
+  and food. Raising the set point is how thermal physiology models a fever, and the
+  sign is right (a feverish body in the cold does feel colder), so it is kept and the
+  guide says what it really does. Not built, for want of a figure in the library: the
+  metabolic cost of a fever (textbook figures are about 10-13% more per degree; none of
+  the books here gives one), which would make a fever cost food and water of itself.
+- *Where the risk is*: untreated water by the sip, raw food by the portion. Water (game
+  choices, the user's rates): still water one sip in 50, a stream's one in 200, and
+  twice that where the water touches soil or clay (the user: "near soil is worse than
+  near sand"; "If the water you find is also muddy, stagnant, and foul smelling", FM
+  21-76, p. 61). "Rainwater collected in clean containers or in plants is usually safe
+  for drinking. However, purify water from lakes, ponds, swamps, springs, or streams"
+  (p. 61): springs do not yet mark where they rise, so their water counts as a stream's.
+  Raw food: fish and meat one portion in ten, the rhizomes of water plants one in 20
+  ("The most effective way to prevent intestinal parasites is to avoid uncooked meat",
+  p. 37; "Cook all freshwater fish to kill parasites", p. 75; "To avoid parasites,
+  always cook aquatic plants", app. B, p. 462). Grubs, worms, fruit, dandelions and the
+  kit's food carry none. What you set out with is safe.
+- *Boiling and cooking* (the user: "We will, of course, need a way to boil water and
+  cook food. Perhaps simply placing the steel water bottle (or food) above the fire for
+  a time?"). Just that: the place key with the thing in hand sets it over a burning
+  fire, one at a time, and an empty hand takes it off; it is drawn above the flames and
+  the fire says what is on it and whether it is done. It heats on the fire's own clock
+  (the heat clock), and a fire that burns out or is put out lets go of what was over it
+  (it drops, or goes to the hand that put the fire out). Water: some five minutes a
+  litre to come to the boil (game choice), then "1 minute at sea level, adding 1 minute
+  for each additional 300 meters above sea level" (p. 61; Minetest Game's sea level is
+  y 1). A plastic bottle would melt and is refused. Food: a fish 15 body minutes, a
+  rhizome 20, a piece of bird 25, a piece of rabbit 30 (game choices); roasted it feeds
+  exactly as the raw one (game choice) and risks nothing. Not yet: boiling in anything
+  but the steel bottle, soup, smoking and drying, water purification tablets (FM 21-76's
+  kit, p. 15; Fears sec. 17), rainwater caught, snow and ice melted.
+- *Checks*: the illness model (onset, course, one at a time, no cause no illness, and
+  the spread of both times), what it does through the body's own water, food and heat,
+  the water risks and the bottle carrying and losing them, and cooking in the world.
+  Twelve planted bugs, all caught.
+
 Sprains from falls and from moving fast over rough ground or in the dark; cuts from
 knapping and from animals, which may be infected unless cleaned and dressed. Illness
 with causes: untreated water, raw or spoiled meat, infected wounds, each with onset,
@@ -1556,6 +1627,18 @@ prepared, 60% and 25% for the others, and the lantern for the prepared only (my
 choices). The unprepared so carry more than their shoelaces. For the list to pick from (Phase 2, Later), these are among the
 things to offer. Not yet: the cold draining batteries in a lamp set down, torches.
 
+Sound (the user, 2026-12-17: "the game totally lacks sound at the moment, sound is
+essential and needs to be in the roadmap"). What it has now is Minetest Game's own
+(footsteps, digging, placing) and three borrowed sounds: a spear thrown and striking
+(Exile's spears mod, CC BY 3.0) and a fire put out. Nothing else speaks: no fire
+burning, no water drunk or poured, no animal, no wind or rain, no body (breathing hard,
+teeth chattering), no tool at work on stone or wood, no cooking. Sound is also how the
+game could tell the player things the HUD now says in words (Phase 7's symptoms), and
+how an animal gives itself away before it is seen. To settle: where the sounds come
+from, since recording them is not on the cards and freely licensed libraries vary in
+quality and licence (CC0 and CC BY are usable; CC BY-SA suits the game's own GPLv3
+code). Minetest Game's and Exile's own sounds are a start.
+
 The rest of the materials and their uses: bones, feathers, sinew, hide, bark; snares,
 spears, containers; clothing with insulation values. Clay and pots are kept but are not
 central.
@@ -1603,6 +1686,17 @@ details stay on, for testing.
   leaves and grass, and cut timber dry over time, from green to dead, and burn as
   what they have become. The user (2026-12-03): drying and seasoning take weeks or
   months, longer than the survival the game is about for now: deferred.
+
+- **Home remedies for diarrhoea** (the user, 2026-12-17: "No need for home remedies,
+  perhaps put in as deferred"). FM 21-76 lists them and promises nothing: "If you get
+  diarrhea, however, and do not have antidiarrheal medicine, one of the following
+  treatments may be effective: Limit your intake of fluids for 24 hours. Drink one cup
+  of a strong tea solution every 2 hours ... The tannic acid in the tea helps to control
+  the diarrhea. Boil the inner bark of a hardwood tree for 2 hours or more to release
+  the tannic acid. Make a solution of one handful of ground chalk, charcoal, or dried
+  bones and treated water" (p. 36; also tea from blackberry roots, white oak bark,
+  cowberry, cranberry or hazel leaves, or white clay and campfire ashes, p. 266). No
+  size of effect to build on, so nothing is built; rest and safe water are the cure.
 
 - **Murkier water** (the user, 2026-12-11: "I think the water is too clear. I should
   only be able to see into the water if it's just a few meters from me"). Minetest

@@ -177,18 +177,20 @@ end
 --   body_s  body seconds on the reserve's clock
 --   lying   whether the body is lying down, resting
 --   hypothermic  whether the core is below 35 C
-function E.step(s, work, shiver, climb, real_s, body_s, lying, hypothermic)
+--   absorbed  share of the food passing on that is taken up (illness.lua; default 1)
+function E.step(s, work, shiver, climb, real_s, body_s, lying, hypothermic, absorbed)
 	local p = work + shiver + climb / real_s
 	if p > E.CP then
 		s.stamina = math.max(s.stamina - (p - E.CP) * real_s, 0)
 	else  -- recovery with time constant W'/(CP - P) (Skiba et al. 2015)
 		s.stamina = E.W0 - (E.W0 - s.stamina) * math.exp(-(E.CP - p) * real_s / E.W0)
 	end
-	-- Food taken up: the reserve first, then fat.
-	local taken = math.min(s.gut, E.ABSORB * body_s)
-	if taken > 0 then
-		s.gut_kg = s.gut > taken and s.gut_kg * (1 - taken / s.gut) or 0
-		s.gut = s.gut - taken
+	-- Food taken up: the reserve first, then fat. Ill, part of it passes through wasted.
+	local passed = math.min(s.gut, E.ABSORB * body_s)
+	if passed > 0 then
+		s.gut_kg = s.gut > passed and s.gut_kg * (1 - passed / s.gut) or 0
+		s.gut = s.gut - passed
+		local taken = passed * (absorbed or 1)
 		local to_reserve = math.max(math.min(taken, E.RESERVE - s.reserve), 0)
 		s.reserve, s.fat = s.reserve + to_reserve, s.fat + taken - to_reserve
 	end

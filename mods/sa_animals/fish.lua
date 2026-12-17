@@ -29,9 +29,11 @@ minetest.register_craftitem("sa_animals:fish", {
 	inventory_image = "sa_animals_fish_item.png",
 })
 -- Brown trout, raw, about 112 kcal per 100 g (UK food tables, by way of sites that
--- copy them); a small one, some 180 g of flesh (game choice). Eaten raw for now;
--- "Cook all freshwater fish to kill parasites" (ch. 8): cooking and illness to come.
-sa_food.register("sa_animals:fish", {kg = 0.18, per_100g = 112, what = "a fish, raw"})
+-- copy them); a small one, some 180 g of flesh (game choice). "Cook all freshwater
+-- fish to kill parasites" (FM 21-76, 1992, p. 75): raw, one in ten makes you ill
+-- (game choice); roasted over a fire in 15 body minutes (game choice), it does not.
+sa_food.register("sa_animals:fish", {kg = 0.18, per_100g = 112, what = "a fish, raw", raw = 1 / 10})
+sa_food.cookable("sa_animals:fish", "sa_animals:fish_cooked", 15, "Roasted Fish", "a fish, roasted")
 
 local function still(p)
 	return STILL[minetest.get_node(p).name]

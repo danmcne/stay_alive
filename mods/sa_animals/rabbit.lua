@@ -50,7 +50,9 @@ minetest.register_craftitem("sa_animals:rabbit_meat", {
 })
 -- Skinned and cut up with a blade, a rabbit gives some 600 g of meat, in four pieces
 -- (game choice); wild rabbit, raw, 114 kcal per 100 g (USDA, by way of sites that copy
--- it). Eaten raw for now: cooking and illness to come.
+-- it). "The most effective way to prevent intestinal parasites is to avoid uncooked
+-- meat" (FM 21-76, 1992, p. 37): raw, one piece in ten makes you ill (game choice);
+-- roasted over a fire in 30 body minutes (game choice), it does not.
 crafting.register_recipe({
 	type = "crafting_spot",
 	output = "sa_animals:rabbit_meat 4",
@@ -58,7 +60,9 @@ crafting.register_recipe({
 	tools = {"group:blade"},
 	always_known = true,
 })
-sa_food.register("sa_animals:rabbit_meat", {kg = 0.15, per_100g = 114, what = "a piece of rabbit, raw"})
+sa_food.register("sa_animals:rabbit_meat", {kg = 0.15, per_100g = 114, what = "a piece of rabbit, raw", raw = 1 / 10})
+sa_food.cookable("sa_animals:rabbit_meat", "sa_animals:rabbit_meat_cooked", 30, "Roasted Rabbit Meat",
+	"a piece of rabbit, roasted")
 
 -- Whether a rabbit can go on a step that way (or reach ground `metres` off): ground at
 -- most a square up or three down, and not water unless it may `swim`.

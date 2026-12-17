@@ -7,7 +7,8 @@ built from survival manuals.
 > warm with clothes, fire and shelter (the body model runs for each player, and the
 > display shows where your heat goes); find water; gather plants, dig for grubs and
 > worms, and hunt and trap fish, rabbits and birds; make tools from sticks, stone and
-> flint, and fell trees. Not yet: injury, illness and cooking (Phase 5). See
+> flint, and fell trees; boil water and cook over a fire, or risk illness from what
+> you swallow. Not yet: injuries, and sound. See
 > [`ROADMAP.md`](./ROADMAP.md) for the plan and [`CHANGELOG.md`](./CHANGELOG.md) for
 > what changed.
 
@@ -215,8 +216,13 @@ In the game:
   quarter litre a sip, thirsty or not, a litre at a time, as the stomach passes it on
   at a litre an hour) or from a bottle (the kit's, a litre, full at the start: the use
   key drinks, the place key at water fills it); each sip says how much, and the bottle shows
-  about how much is left, to a tenth of a litre. All water is fresh for now. Not yet:
-  salt seas, illness from untreated water, boiling, rain and snow. Springs
+  about how much is left, to a tenth of a litre. All water is fresh for now. Untreated
+  water can make you ill (below): one sip in 50 of still water, one in 200 of a stream's,
+  twice that at a muddy edge (game choices). Boiled, it is safe: set the steel bottle
+  over a burning fire with the place key, which takes some five minutes a litre to come
+  to the boil and then a minute, a minute more for each 300 m above the sea (FM 21-76,
+  p. 61); a plastic bottle would melt. What you set out with is safe. Not yet:
+  salt seas, rain caught, snow and ice melted, purification tablets. Springs
   (`mods/sa_water/springs.lua`) rise on soil slopes above the sea as the map is made:
   each one's stream runs down the steepest way, fills hollows into ponds up to the
   rim (no higher than the spring) and runs on, across map chunks, until it meets
@@ -238,7 +244,21 @@ In the game:
   rhizome, leaves (fibre) and fluff (tinder); a lily's rhizome is dug standing in the
   water, as earth is (hard work, quicker with a digging stick). Mushrooms are not eaten. The display shows
   fat and what is digesting. Wild fruit is rare: one tree in ten bears apples, and picked
-  fruit does not grow back. Not yet: hunger as a sign, cooking.
+  fruit does not grow back. Raw fish and meat (one portion in ten) and the rhizomes of
+  water plants (one in 20) can make you ill (game choices; FM 21-76, pp. 37, 75, app. B
+  p. 462); roast them over a fire, which costs them nothing in food value. Not yet:
+  hunger as a sign, soup, smoking and drying.
+- Illness (`mods/sa_body/illness.lua`). Whether something you swallow makes you ill is
+  settled as you swallow it; it shows 18 to 30 body hours later, about a game day, and
+  lasts 20 to 28 (game choices; dysentery takes 1 to 2 days to show and lasts 5 to 7,
+  Oxford Handbook of Clinical Medicine, 10th ed., 2017, p. 431). One illness at a time.
+  It acts through the body, not as a penalty laid on top: diarrhoea costs 1.5 L of water
+  a game day besides the usual, half of the food that leaves the stomach is wasted, and
+  the fever raises the core's set point 1.5 C, so in mild air the body runs hot (38.3 C)
+  while in the cold it cannot reach that and only shivers somewhat more. The weakness
+  the manuals describe follows from the water lost. Every illness keeps its cause, and
+  the message when it begins names it. Not yet: vomiting, wounds and their infections,
+  mushrooms eaten at a risk, the metabolic cost of a fever.
 - Fish (`mods/sa_animals`, on `mods/mobkit`): a few along the banks of still water two
   or more deep, the sea's included, not in caves (some 8 to 42 in a 480 m square of
   Carpathian land). Each place keeps a number (`numbers.lua`), which varies about what

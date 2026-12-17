@@ -48,12 +48,15 @@ end
 -- of meat), a duck three (game choices). Raw, meat only, by 100 g: squab 142 kcal,
 -- quail 134, wild duck breast 123 (USDA, by way of sites that copy it): some 135. "After
 -- killing the bird, remove its feathers by either plucking or skinning" (FM 21-76,
--- p. 141). Eaten raw for now: cooking and illness to come.
+-- p. 141). Raw, one piece in ten makes you ill, as rabbit (FM 21-76, p. 37; game
+-- choice); roasted over a fire in 25 body minutes (game choice), it does not.
 minetest.register_craftitem("sa_animals:bird_meat", {
 	description = "Bird Meat",
 	inventory_image = "sa_animals_bird_meat.png",
 })
-sa_food.register("sa_animals:bird_meat", {kg = 0.125, per_100g = 135, what = "a piece of bird, raw"})
+sa_food.register("sa_animals:bird_meat", {kg = 0.125, per_100g = 135, what = "a piece of bird, raw", raw = 1 / 10})
+sa_food.cookable("sa_animals:bird_meat", "sa_animals:bird_meat_cooked", 25, "Roasted Bird Meat",
+	"a piece of bird, roasted")
 for name, k in pairs(B.KINDS) do
 	k.name = name
 	minetest.register_craftitem("sa_animals:" .. name, {

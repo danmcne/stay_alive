@@ -48,12 +48,12 @@ function F.share(f)
 end
 
 -- Advance by `body_h` body hours, losing `loss` g/h through sweat, skin and breath
--- (the heat model's water_loss).
-function F.step(f, loss, body_h)
+-- (the heat model's water_loss), and `extra` L/h besides (illness.lua; default 0).
+function F.step(f, loss, body_h, extra)
 	local taken = math.min(f.stomach, F.EMPTYING * body_h)
 	f.stomach = f.stomach - taken
 	local other = F.OTHER - (F.OTHER - F.OTHER_MIN) * math.min(F.share(f) / F.THIRSTY, 1)
-	f.deficit = math.max(f.deficit + (loss / 1000 + other) * body_h - taken, 0)
+	f.deficit = math.max(f.deficit + (loss / 1000 + other + (extra or 0)) * body_h - taken, 0)
 	return f
 end
 

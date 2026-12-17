@@ -8,7 +8,8 @@
 -- are game choices unless said. Minetest Game's eating (minetest.item_eat) heals;
 -- here food feeds and nothing heals. Mushrooms are not eaten (the user, 2026-12-05:
 -- "we shouldn't encourage eating any kind of mushrooms -- they are difficult to
--- identify").
+-- identify"). Some foods eaten raw risk illness (`raw`, a chance a portion; sa_body.
+-- illness; ROADMAP, Phase 5); cooked over a fire (sa_food.cookable) they do not.
 
 sa_food = {}
 
@@ -38,15 +39,18 @@ local FOODS = {
 	-- rhizome, peeled, some 200 g (game choice); about 120 kcal per 100 g: Nymphaea lotus
 	-- root, 64% water, 29.5% carbohydrate (an FAO food table), N. candida 23% carbohydrate,
 	-- 5% protein, 1% fat (Purdue's Famine Foods), both known from search summaries.
-	-- "To avoid parasites, always cook aquatic plants" (p. 462): with illness, Phase 5.
-	["sa_food:water_lily_root"] = {kg = 0.2, per_100g = 120, what = "a water lily rhizome, peeled"},
+	-- "To avoid parasites, always cook aquatic plants" (p. 462); "Plants growing in
+	-- contaminated water ... are contaminated themselves" (p. 100). Raw, one in 20 makes
+	-- you ill (game choice).
+	["sa_food:water_lily_root"] = {kg = 0.2, per_100g = 120, what = "a water lily rhizome, peeled", raw = 1 / 20},
 	-- Cattail: "The rhizome is often very tough but is a rich source of starch. Pound the
 	-- rhizome to remove the starch and use as a flour" (FM 21-76, app. B, p. 390). A
 	-- plant's rhizome, some 100 g (game choice), chewed raw and the fibre spat out: its
 	-- starch, 15.4% (Purdue's Famine Foods: root 17.5% carbohydrate, 15.4% starch, 6%
 	-- protein, 0.3% fat, taken as fresh weight; known from a search summary), 60 kcal
-	-- per 100 g. Pounding it into flour, with cooking, is to come.
-	["sa_food:cattail_root"] = {kg = 0.1, per_100g = 60, what = "a cattail rhizome, chewed, the fibre spat out"},
+	-- per 100 g. Pounding it into flour is to come. An aquatic plant: raw, as the lily.
+	["sa_food:cattail_root"] = {kg = 0.1, per_100g = 60, what = "a cattail rhizome, chewed, the fibre spat out",
+		raw = 1 / 20},
 	-- Kelp: "One plant you should never overlook is seaweed"; kelp is among those named
 	-- (The Official U.S. Army Survival Handbook, Larsen ed., 2017, ch. 9). A plant's
 	-- fronds, some 200 g (game choice), at 43 kcal per 100 g (raw kelp, USDA, from
@@ -99,6 +103,9 @@ local function eat(stack, user)
 	end
 	minetest.chat_send_player(name, ("You eat %s (%.0f kcal)."):format(f.what, kcal))
 	minetest.sound_play("default_dig_snappy", {to_player = name, gain = 0.5}, true)
+	if f.raw then
+		sa_body.swallow(user, f.raw, f.what)
+	end
 	if not minetest.is_creative_enabled(name) then
 		stack:take_item()
 	end
@@ -116,6 +123,34 @@ end
 for name, f in pairs(table.copy(FOODS)) do
 	sa_food.register(name, f)
 end
+
+-- Make `raw` (a food) cook over a fire (sa_fire) in `minutes` body minutes into
+-- `cooked`, registered here with `description` and `what` (for eating): the same
+-- food, its energy and mass unchanged (game choice), without the risk. Its picture is
+-- the raw one, browned.
+function sa_food.cookable(raw, cooked, minutes, description, what)
+	local f = FOODS[raw]
+	minetest.register_craftitem(":" .. cooked, {
+		description = description,
+		inventory_image = minetest.registered_items[raw].inventory_image .. "^[multiply:#b07a4a",
+	})
+	sa_food.register(cooked, {kg = f.kg, per_100g = f.per_100g, what = what})
+	sa_fire.register_cooking(raw, {
+		minutes = function()
+			return minutes
+		end,
+		done = function()
+			return ItemStack(cooked)
+		end,
+	})
+end
+
+-- Roasted over the fire (FM 21-76, p. 75: "You can impale a whole fish on a stick and
+-- cook it over an open fire"); the times are game choices.
+sa_food.cookable("sa_food:water_lily_root", "sa_food:water_lily_root_cooked", 20, "Roasted Water Lily Rhizome",
+	"a water lily rhizome, roasted")
+sa_food.cookable("sa_food:cattail_root", "sa_food:cattail_root_cooked", 20, "Roasted Cattail Rhizome",
+	"a cattail rhizome, roasted, the fibre spat out")
 
 -- Wild fruit is rare (the user, 2026-11-28: in Minetest Game every broadleaf tree of
 -- the deciduous forest is an apple tree, and a domestic apple does not belong in

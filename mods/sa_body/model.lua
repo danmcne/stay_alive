@@ -189,8 +189,10 @@ local function substep(s, env, h)
   local v = math.max(env.v, 0.1)
   local met = env.met
 
-  local c_warm = math.max(s.t_core - T_CORE_N, 0)
-  local c_cold = math.max(T_CORE_N - s.t_core, 0)
+  -- A fever raises the core's set point (illness.lua): the body warms itself to it.
+  local set_core = T_CORE_N + (env.fever or 0)
+  local c_warm = math.max(s.t_core - set_core, 0)
+  local c_cold = math.max(set_core - s.t_core, 0)
 
   -- Heat production: basal by segment (JOS-3), the rest of the activity
   -- distributed as JOS-3 distributes work, shivering as JOS-3 distributes it.
@@ -219,7 +221,7 @@ local function substep(s, env, h)
     local colds = math.max(T_SKIN_N - t_sk, 0)
     -- Gagge's regulated body temperature, with his neutral weighting.
     local warm_b = math.max(0.1 * t_sk + 0.9 * tc
-                            - (0.1 * T_SKIN_N + 0.9 * T_CORE_N), 0)
+                            - (0.1 * T_SKIN_N + 0.9 * set_core), 0)
     -- Skin blood flow (Gagge's law and his neutral flow, which belong together:
     -- JOS-3's basal flows go with JOS-3's own set points, not Gagge's), L/h.
     local bl = clamp((BLOOD_N + 120 * c_warm) / (1 + 0.5 * colds), BLOOD_MIN, BLOOD_MAX)
@@ -342,6 +344,7 @@ end
 --   ground_core, ground_limbs        fraction of each segment's skin on the ground
 --   t_ground, r_bed                  ground temperature, C; bedding, m2 K/W
 --   shiver_cap                       share of the shivering limit left, 0-1 (default 1)
+--   fever                            C added to the core's set point (default 0)
 -- Returns the state (updated in place) and the last substep's results.
 function M.step(s, env, dt)
   dt = dt or 1

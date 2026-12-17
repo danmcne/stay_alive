@@ -10,7 +10,7 @@
 -- without stamina or with failing limbs you sink and drown; blackout kills you, as
 -- it would alone in the cold.
 
-local M, W, E, F = sa_body, sa_body.situation, sa_body.effort, sa_body.fluids
+local M, W, E, F, I = sa_body, sa_body.situation, sa_body.effort, sa_body.fluids, sa_body.illness
 local P = M.P
 local HEAD_SHARE = P.area_head_neck / P.area_core
 
@@ -30,15 +30,15 @@ end
 
 -- A body runs only during a life, which begins with the clothes it is dressed in
 -- (M.begin_life, called by mods/sa_start); until then `clothing` is nil.
-local bodies = {}  -- by player name: {state, water (in the clothes), effort, fluids, clothing, hud, out}
+local bodies = {}  -- by player name: {state, water (in the clothes), effort, fluids, ill, clothing, hud, out}
 
 local function save(player, b)
 	player:get_meta():set_string("sa_body", minetest.serialize({
-		state = b.state, water = b.water, effort = b.effort, fluids = b.fluids, clothing = b.clothing}))
+		state = b.state, water = b.water, effort = b.effort, fluids = b.fluids, ill = b.ill, clothing = b.clothing}))
 end
 
 local function fresh()
-	return {state = M.neutral_state(), water = 0, effort = E.fresh(), fluids = F.fresh()}
+	return {state = M.neutral_state(), water = 0, effort = E.fresh(), fluids = F.fresh(), ill = I.fresh()}
 end
 
 local function load(player)
@@ -56,7 +56,8 @@ local function load(player)
 		if type(f) ~= "table" or type(f.deficit) ~= "number" or type(f.stomach) ~= "number" then
 			f = F.fresh()
 		end
-		return {state = data.state, water = data.water or 0, effort = e, fluids = f, clothing = data.clothing}
+		local ill = type(data.ill) == "table" and data.ill or I.fresh()  -- a life from before illness: well
+		return {state = data.state, water = data.water or 0, effort = e, fluids = f, ill = ill, clothing = data.clothing}
 	end
 	return fresh()
 end
@@ -499,6 +500,7 @@ local function hud_text(sit, env, out, b, e)
 		notes[#notes + 1] = "limbs stiff with cold"
 	end
 	if out.shivering > E.SHIVERING then notes[#notes + 1] = "shivering" end  -- and not resting
+	notes[#notes + 1] = b.ill and I.note(b.ill) or nil
 	if #notes > 0 then state = state .. ": " .. table.concat(notes, ", ") end
 	lines[2] = state
 	-- A fire's heat and the night sky's cold are in the radiation term; shown apart:
@@ -610,16 +612,21 @@ function M.advance(b, sit, real_seconds, game_minutes, climb, swim)
 		env.met = env.met + climb / (body_minutes * 60) / E.MET_W
 	end
 	env.shiver_cap = E.shiver_cap(b.effort)
+	local loss, fever, absorbed = I.effects(b.ill or I.fresh())
+	env.fever = fever
 	local _, out = M.step(b.state, env, body_minutes)
 	E.shiver_step(b.effort, out.shivering, body_minutes * 60)
 	E.step(b.effort, work, out.shivering, climb + (swim or 0), real_seconds, game_minutes * energy_clock() * 60,
-		sit.activity == "lying", out.stage > 0)
+		sit.activity == "lying", out.stage > 0, absorbed)
 	-- Clothing water is a stock of its own, on game time (the user, 2026-12-09: clothes
 	-- took long to dry, even by a fire, and should dry in time from body heat alone); on
 	-- the heat clock it took some five times as long.
 	b.water = W.cloth_water(b.water, sit, out, game_minutes, P.area_core, P.area_limbs, HEAD_SHARE)
 	if b.fluids then  -- on the reserve's clock
-		F.step(b.fluids, out.water_loss, game_minutes * energy_clock() / 60)
+		F.step(b.fluids, out.water_loss, game_minutes * energy_clock() / 60, loss)
+	end
+	if b.ill then  -- on the reserve's clock too
+		out.illness = I.step(b.ill, game_minutes * energy_clock() / 60)
 	end
 	b.out = out
 	return env, out
@@ -639,6 +646,12 @@ local function step_player(player, real_seconds)
 	local sinking = apply_effects(player, out, b.effort, b.lying ~= nil, sit.depth >= 3, sit.deep, b.fluids)
 	if sinking and not b.sinking then
 		minetest.chat_send_player(name, "You cannot keep your head above water.")
+	end
+	if out.illness == "began" then
+		minetest.chat_send_player(name, ("Stomach cramps, diarrhoea and a fever coming on: something you "
+			.. "swallowed about a day ago was bad. It seems it was %s."):format(b.ill.cause))
+	elseif out.illness == "ended" then
+		minetest.chat_send_player(name, "The diarrhoea and the fever have passed.")
 	end
 	b.sinking = sinking
 end
@@ -660,7 +673,8 @@ minetest.register_on_joinplayer(join_player)
 -- A new life: a body at ease, in dry clothes ({clo, core, limbs}, as in W.env).
 function M.begin_life(player, clothing)
 	local b = bodies[player:get_player_name()]
-	b.state, b.water, b.effort, b.fluids, b.clothing = M.neutral_state(), 0, E.fresh(), F.fresh(), clothing
+	b.state, b.water, b.effort, b.fluids, b.ill, b.clothing = M.neutral_state(), 0, E.fresh(), F.fresh(), I.fresh(),
+		clothing
 	tracks[player:get_player_name()] = nil
 	save(player, b)
 end
@@ -688,6 +702,17 @@ function M.eat(player, kcal, kg)
 		return false
 	end
 	return E.eat(b.effort, kcal, kg, room(b))
+end
+
+-- Swallow something with `risk` (0 to 1) of making you ill, `cause` saying what it was
+-- (illness.lua), whether it will is settled now. Returns whether it will; false outside
+-- a life.
+function M.swallow(player, risk, cause)
+	local b = bodies[player:get_player_name()]
+	if not (b and b.clothing and b.ill) then
+		return false
+	end
+	return I.swallow(b.ill, risk, cause, math.random)
 end
 
 function M.in_life(player)

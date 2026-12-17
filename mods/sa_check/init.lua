@@ -322,6 +322,109 @@ local function run()
 				half_hour, taken))
 	end
 
+	-- Illness from what is swallowed (sa_body.illness): whether it comes is settled at
+	-- the swallowing, it shows about a game day later and lasts about a day; while it
+	-- shows it costs water, raises the core's set point and wastes half the food; one
+	-- at a time, and every illness has its cause.
+	do
+		local Il = sa_body.illness
+		local function always() return 0 end   -- always ill (random under any risk)
+		local function never() return 1 end    -- never ill
+		local s = Il.fresh()
+		local took = Il.swallow(s, 1 / 20, "still water", always)
+		local ill_at_once = Il.ill(s)
+		-- A second swallow while one is on the way adds nothing.
+		local again = Il.swallow(s, 1, "a fish, raw", always)
+		-- Count the hours to its onset and its end.
+		local onset, course = 0, 0
+		while not Il.ill(s) and onset < 100 do
+			Il.step(s, 1)
+			onset = onset + 1
+		end
+		local note_ill = Il.note(s)
+		local loss, fever, absorbed = Il.effects(s)
+		while Il.ill(s) and course < 100 do
+			Il.step(s, 1)
+			course = course + 1
+		end
+		local well = Il.fresh()
+		local no_loss, no_fever, all_taken = Il.effects(well)
+		local missed = Il.swallow(Il.fresh(), 1 / 20, "still water", never)
+		local no_risk = Il.swallow(Il.fresh(), 0, "boiled water", always)
+		local spread = {}
+		for i = 1, 200 do  -- the onset and the course vary
+			local r = Il.fresh()
+			local k = 0
+			Il.swallow(r, 1, "a fish, raw", function() return (i - 0.5) / 200 end)
+			while not Il.ill(r) and k < 100 do
+				Il.step(r, 1)
+				k = k + 1
+			end
+			spread[k] = true
+		end
+		local varies = 0
+		for _ in pairs(spread) do varies = varies + 1 end
+		local said = Il.note(Il.fresh()) == nil
+		local needs_cause = not pcall(Il.swallow, Il.fresh(), 1, "", always)
+		check("illness: settled when swallowed, shows about a game day later and lasts about a day; it costs water, "
+			.. "brings a fever and wastes half the food; one at a time; no cause, no illness",
+			took and not ill_at_once and not again and onset >= 18 and onset <= 31 and course >= 20 and course <= 29
+			and note_ill ~= nil and said and loss > 0 and fever > 0 and absorbed < 1
+			and no_loss == 0 and no_fever == 0 and all_taken == 1
+			and not missed and not no_risk and varies > 5 and needs_cause,
+			("took %s (at once %s, again %s), onset %d h, course %d h, note %s; ill: %.2f L/h, fever %.1f C, "
+				.. "absorbed %.2f; well: %.2f, %.1f, %.2f; missed %s, no risk %s, onsets %d, cause needed %s")
+				:format(tostring(took), tostring(ill_at_once), tostring(again), onset, course, tostring(note_ill),
+					loss, fever, absorbed, no_loss, no_fever, all_taken, tostring(missed), tostring(no_risk),
+					varies, tostring(needs_cause)))
+		-- Through the body: the diarrhoea's water on top of the usual, and the food
+		-- half wasted; the fever makes a warm body shiver and sweat less.
+		local Fl, E = sa_body.fluids, sa_body.effort
+		local dry = Fl.step(Fl.fresh(), 46, 24)
+		local runs = Fl.step(Fl.fresh(), 46, 24, Il.LOSS)
+		local function fed_body(absorbed)
+			local e = E.fresh()
+			E.eat(e, 500, 0.1, 1)
+			local before = e.reserve + e.fat + e.gut
+			E.step(e, E.REST, 0, 0, 1, 600, false, false, absorbed)
+			return before - (e.reserve + e.fat + e.gut), e.gut
+		end
+		local lost_well, gut_well = fed_body(nil)
+		local lost_ill, gut_ill = fed_body(Il.ABSORBED)
+		local passed = 500 * 4184 - gut_well  -- J that left the stomach in the step
+		local wasted = lost_ill - lost_well   -- what the ill body did not take up
+		-- The fever: three hours at rest, dressed in 1 clo. In mild air the body holds
+		-- the warmer core the fever asks for; in cold air it cannot reach it, and only
+		-- shivers a little more for trying (measured 2026-12-17, ROADMAP Phase 5).
+		local function three_hours(heat, fever)
+			local sit = {heat = heat, humidity = 50, y = 10, timeofday = 0.5, open_sky = false, exposure = 0,
+				activity = "still", clothing = {clo = 1.0, core = 1.0, limbs = 1.0}, wet = 0, depth = 0}
+			local env = sa_body.situation.env(sit, sa_body.P.area_head_neck / sa_body.P.area_core)
+			env.fever = fever
+			local st, out = sa_body.neutral_state(), nil
+			for _ = 1, 180 do
+				_, out = sa_body.step(st, env, 1)
+			end
+			return st.t_core, out.shivering, env.tdb
+		end
+		local mild_well = three_hours(95, 0)
+		local mild_ill, _, mild_c = three_hours(95, Il.FEVER)
+		local cold_well, shiver_well = three_hours(38, 0)
+		local cold_ill, shiver_ill, cold_c = three_hours(38, Il.FEVER)
+		check("illness through the body: the diarrhoea costs water besides the usual, half the food is wasted, "
+			.. "and a fever holds a warmer core in mild air; in the cold the body cannot reach it and only "
+			.. "shivers a little more",
+			runs.deficit > dry.deficit + 1.4 and runs.deficit < dry.deficit + 1.6
+			and passed > 0 and math.abs(wasted - passed * (1 - Il.ABSORBED)) < 1 and gut_ill == gut_well
+			and mild_ill > mild_well + 1.0 and mild_ill < mild_well + Il.FEVER + 0.1
+			and cold_ill > cold_well and cold_ill < cold_well + 0.8
+			and shiver_ill > shiver_well and shiver_ill < shiver_well + 20,
+			("a day: %.2f L well, %.2f L ill; of %.0f J that left the stomach, %.0f J wasted when ill (%.0f when "
+				.. "well); three hours at %.0f C: core %.2f C well, %.2f C in fever; at %.0f C: %.2f and %.2f C, "
+				.. "shivering %.0f and %.0f W"):format(dry.deficit, runs.deficit, passed, wasted, lost_well,
+				mild_c, mild_well, mild_ill, cold_c, cold_well, cold_ill, shiver_well, shiver_ill))
+	end
+
 	-- Food and fat (sa_body.effort): fasting from full at rest, fat and reserve are
 	-- gone in 5.4 game days (the time plan's three weeks); energy is conserved
 	-- through work, shivering, climbing, rest and eating; food eaten is taken up at
@@ -1581,6 +1684,160 @@ local function fire_in_world()
 			and got == "0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25",
 			("drunk: %s; bottle %.2f (%s), emptied %.2f, refilled %.2f, at sea %.2f, placed %s; a sip from full shows %s")
 				:format(got, full, says, emptied, refilled, at_sea, tostring(placed), tostring(shows)))
+	end
+	do  -- Untreated water risks illness (mods/sa_water, sa_body.illness; Phase 5): still
+		-- water worse than a stream's, a muddy edge worse than sand or stone; what the
+		-- bottle holds keeps the risk of the water it was filled at, and boiling takes it
+		-- away. Drinking tells the body what it swallowed.
+		local stone = vector.new(13, 41, 3)
+		local function water_at(p, name, beside)
+			minetest.set_node(p, {name = name})
+			minetest.set_node(vector.offset(p, 0, -1, 0), {name = beside or "default:stone"})
+		end
+		local still, stream, muddy = vector.offset(stone, 0, 0, 2), vector.offset(stone, 2, 0, 2),
+			vector.offset(stone, 4, 0, 2)
+		water_at(still, "default:water_source")
+		water_at(stream, "default:river_water_source")
+		water_at(muddy, "default:water_source", "default:dirt")
+		local r_still, what_still = sa_water.risk(still)
+		local r_stream = sa_water.risk(stream)
+		local r_muddy, what_muddy = sa_water.risk(muddy)
+		-- Drinking by hand passes the water's risk and its name to the body.
+		local swallowed = {}
+		local swallow = sa_body.swallow
+		sa_body.swallow = function(_, risk, cause)
+			swallowed[#swallowed + 1] = ("%.4f %s"):format(risk, cause)
+			return true
+		end
+		local drink = sa_body.drink
+		sa_body.drink = function(_, litres) return litres end
+		local drinker = {is_player = function() return true end, get_player_name = function() return "sa_check" end}
+		local function at(p)
+			return {type = "node", under = p, above = vector.offset(p, 0, 1, 0)}
+		end
+		minetest.registered_items[""].on_place(ItemStack(""), drinker, at(still))
+		-- A bottle filled at the stream carries the stream's risk; boiled, none.
+		local bottle_def = minetest.registered_items["vessels:steel_bottle"]
+		local bottle = bottle_def.on_place(ItemStack("vessels:steel_bottle"), drinker, at(stream))
+		local carried = bottle:get_meta():get_float("risk")
+		bottle_def.on_use(ItemStack(bottle), drinker)
+		local boiled = sa_water.boil(ItemStack(bottle))
+		local boiled_risk = boiled:get_meta():get_float("risk")
+		local says_boiled = boiled:get_description():find("boiled", 1, true) ~= nil
+		bottle_def.on_use(ItemStack(boiled), drinker)
+		sa_body.swallow, sa_body.drink = swallow, drink
+		for _, p in ipairs({still, stream, muddy}) do
+			minetest.remove_node(p)
+			minetest.remove_node(vector.offset(p, 0, -1, 0))
+		end
+		local said = table.concat(swallowed, " | ")
+		check("untreated water risks illness: still water worse than a stream's, a muddy edge worse; a bottle "
+			.. "carries the risk of the water it was filled at, and boiling takes it away",
+			math.abs(r_still - 1 / 50) < 1e-9 and math.abs(r_stream - 1 / 200) < 1e-9
+			and math.abs(r_muddy - 2 / 50) < 1e-9 and what_still == "still water"
+			and what_muddy:find("muddy") ~= nil and math.abs(carried - 1 / 200) < 1e-9 and boiled_risk == 0
+			and says_boiled and said == "0.0200 still water | 0.0050 stream water",
+			("still %.4f (%s), stream %.4f, muddy %.4f (%s); bottle carries %.4f, boiled %.4f (says so %s); "
+				.. "swallowed: %s"):format(r_still, what_still, r_stream, r_muddy, what_muddy, carried,
+				boiled_risk, tostring(says_boiled), said))
+	end
+	do  -- Cooking over a fire (mods/sa_fire, sa_food): the place key puts a thing that
+		-- cooks over a burning fire, one at a time; it is done after its time on the
+		-- heat clock, and then it is the roasted food, without the raw one's risk; an
+		-- empty hand takes it off; a plastic bottle is refused; a fire going out drops
+		-- what was over it.
+		local ground = vector.new(15, 40, 3)
+		minetest.set_node(vector.offset(ground, 0, -1, 0), {name = "default:stone"})  -- so the earth cannot fall
+		minetest.set_node(ground, {name = "default:dirt"})
+		local fire = vector.offset(ground, 0, 1, 0)
+		local function light_fire(fuel)
+			minetest.set_node(fire, {name = "sa_fire:fire"})
+			minetest.get_meta(fire):set_float("fuel", fuel or 5)
+			minetest.registered_nodes["sa_fire:fire"].on_construct(fire)
+		end
+		light_fire(50)  -- wood enough that it does not burn out while cooking
+		local put = minetest.registered_nodes["sa_fire:fire"].on_rightclick
+		local said = {}
+		local chat = minetest.chat_send_player
+		minetest.chat_send_player = function(_, text) said[#said + 1] = text end
+		local cook = {is_player = function() return true end, get_player_name = function() return "sa_check" end,
+			get_inventory = function()
+				return {add_item = function(_, _, stack) said[#said + 1] = "took " .. stack:get_name() return ItemStack() end}
+			end}
+		-- A plastic bottle is refused; a raw fish goes on.
+		put(fire, minetest.get_node(fire), cook, ItemStack("sa_start:plastic_bottle"))
+		local refused_plastic = minetest.get_meta(fire):get_string("cooking") == ""
+		local left = put(fire, minetest.get_node(fire), cook, ItemStack("sa_animals:fish 2"))
+		local on_fire = minetest.get_meta(fire):get_string("cooking")
+		local took_one = left:get_count() == 1
+		-- A second thing is refused while the first is over the fire.
+		put(fire, minetest.get_node(fire), cook, ItemStack("sa_animals:rabbit_meat"))
+		local one_at_a_time = minetest.get_meta(fire):get_string("cooking") == on_fire
+		-- The fire's own step cooks: a minute of play is some 15 body minutes, the fish's
+		-- time, so it is not done after half of one and is after two.
+		sa_fire.burn(fire, 30)
+		local half_done = minetest.get_meta(fire):get_string("cooking")
+		sa_fire.burn(fire, 60)
+		sa_fire.burn(fire, 60)
+		local done = minetest.get_meta(fire):get_string("cooking")
+		-- An empty hand takes it off.
+		put(fire, minetest.get_node(fire), cook, ItemStack(""))
+		local emptied = minetest.get_meta(fire):get_string("cooking") == ""
+		-- The roasted food feeds as the raw one and has no risk.
+		local raw, roast = sa_food.FOODS["sa_animals:fish"], sa_food.FOODS["sa_animals:fish_cooked"]
+		-- A fire that burns out drops what was over it.
+		light_fire(0.01)
+		put(fire, minetest.get_node(fire), cook, ItemStack("sa_animals:fish"))
+		local over = minetest.get_meta(fire):get_string("cooking") ~= ""
+		sa_fire.burn(fire, 600)
+		local burnt_out = minetest.get_node(fire).name ~= "sa_fire:fire"
+		local let_go = minetest.get_meta(fire):get_string("cooking") == ""
+		local dropped = false
+		for _, obj in ipairs(minetest.get_objects_inside_radius(fire, 1.5)) do
+			local ent = obj:get_luaentity()
+			if ent and ent.name == "__builtin:item" and ent.itemstring
+					and ent.itemstring:find("sa_animals:fish", 1, true) then
+				dropped = true
+				obj:remove()
+			end
+		end
+		-- A fire put out (struck with earth) also lets go of what was over it.
+		light_fire(50)
+		put(fire, minetest.get_node(fire), cook, ItemStack("sa_animals:fish"))
+		local on_before_out = minetest.get_meta(fire):get_string("cooking") ~= ""
+		minetest.registered_nodes["sa_fire:fire"].on_punch(fire, minetest.get_node(fire), {
+			is_player = function() return true end,
+			get_player_name = function() return "sa_check" end,
+			get_wielded_item = function() return ItemStack("default:dirt") end,
+			set_hp = function() end, get_hp = function() return 20 end,
+		})
+		local out_let_go = minetest.get_node(fire).name == "sa_fire:fire_out"
+			and minetest.get_meta(fire):get_string("cooking") == ""
+		for _, obj in ipairs(minetest.get_objects_inside_radius(fire, 1.5)) do
+			local ent = obj:get_luaentity()
+			if ent and (ent.name == "__builtin:item" or ent.name == "sa_fire:over_fire") then
+				obj:remove()
+			end
+		end
+		minetest.chat_send_player = chat
+		minetest.remove_node(fire)
+		minetest.remove_node(ground)
+		minetest.remove_node(vector.offset(ground, 0, -1, 0))
+		check("cooking over a fire: one thing at a time, done after its time, and then the roasted food, which "
+			.. "feeds as the raw one and risks nothing; an empty hand takes it off; plastic is refused; a fire "
+			.. "burning out or put out lets go of what was over it",
+			refused_plastic and on_fire:find("sa_animals:fish", 1, true) ~= nil and took_one and one_at_a_time
+			and half_done == on_fire and done:find("sa_animals:fish_cooked", 1, true) ~= nil and emptied
+			and roast ~= nil and roast.per_100g == raw.per_100g and roast.kg == raw.kg and raw.raw > 0
+			and roast.raw == nil and over and burnt_out and let_go and dropped
+			and on_before_out and out_let_go,
+			("plastic refused %s, on the fire %s (took one %s, one at a time %s), half way %s, done %s, taken off %s; roast "
+				.. "%s; burnt out: over %s, out/let go/dropped %s; put out: on %s, let go %s; said: %s"):format(tostring(refused_plastic), on_fire,
+				tostring(took_one), tostring(one_at_a_time), half_done, done, tostring(emptied),
+				roast and ("%.0f kcal/100 g, %.3f kg, risk %s"):format(roast.per_100g, roast.kg,
+					tostring(roast.raw)) or "none", tostring(over), ("%s/%s/%s"):format(tostring(burnt_out),
+					tostring(let_go), tostring(dropped)), tostring(on_before_out), tostring(out_let_go),
+				table.concat(said, " | ")))
 	end
 	do  -- What falls when what holds it up goes (mods/sa_world, falling.lua): a fire on
 		-- earth, earth, a log placed or felled; not a standing trunk nor leaves a player
