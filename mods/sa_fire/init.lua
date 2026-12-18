@@ -133,8 +133,10 @@ local spread, put_out  -- below
 -- burn and be uneatable if it stays on the fire too long ... perhaps double or three
 -- times its cooking time? Similarly, water should boil away if it is left too long").
 -- What it is doing shows: pointed at, it says (heating, boiling, boiled, boiled dry;
--- cooking, done, burnt); water puts up steam while it boils, food a thin smoke while it
--- roasts and a thick one once burnt; roasted food looks browned, burnt food black.
+-- cooking, nearly done, done, burnt); steam rises from water while it boils, and from
+-- food from three quarters of its time until it burns (the user, 2026-12-18: "make the
+-- food steam/smoke when it is cooked/almost cooked and not when it is still heating or
+-- when it has burned"); roasted food looks browned, burnt food black.
 -- Taken off before it is done, it starts again the next time; if the fire goes out, it
 -- drops (game choices). Other mods say what cooks: sa_fire.register_cooking(name,
 -- {minutes = function(stack, pos) returning the body minutes, or nil and why not;
@@ -151,6 +153,7 @@ end
 
 local ON_TOP = 0.65  -- the thing's middle above the fire's, nodes: resting on the flames' top
 local BURN = 3       -- food burns at this many times its cooking time (game choice; the user: 2 or 3)
+local NEARLY = 0.75  -- food is nearly done, and steams, from this share of its time (game choice)
 
 local take_cooking  -- below
 
@@ -198,7 +201,7 @@ local function on_fire(meta)
 end
 
 -- Where it stands in its cooking: water heating, boiling, boiled, boiled dry; food
--- cooking, done, burnt.
+-- cooking, nearly done, done, burnt.
 local function cooking_state(meta)
 	local def, stack = on_fire(meta)
 	local cooked, need, boils = meta:get_float("cooked"), meta:get_float("need"), meta:get_float("boils")
@@ -211,7 +214,7 @@ local function cooking_state(meta)
 	if def and def.burnt and cooked >= need * BURN then
 		return "burnt"
 	end
-	return cooked >= need and "done" or "cooking"
+	return cooked >= need and "done" or cooked >= need * NEARLY and "nearly done" or "cooking"
 end
 
 local function show_cooking(pos)
@@ -273,15 +276,10 @@ function take_cooking(pos, taker)
 	end
 end
 
--- Steam from water while it boils, a thin smoke from food while it roasts and a thick
--- dark one once it is burnt, for `seconds` of play. Done food, and a bottle boiled dry,
--- show nothing.
-local SIGNS = {
-	boiling = {rate = 3, size = 3, texture = "default_item_smoke.png^[brighten"},
-	cooking = {rate = 1.5, size = 2, texture = "default_item_smoke.png"},
-	burnt = {rate = 4, size = 4, texture = "default_item_smoke.png^[multiply:#404040"},
-}
-SIGNS.boiled = SIGNS.boiling
+-- Steam, for `seconds` of play, from water while it boils and from food nearly done or
+-- done; nothing from water heating or boiled dry, nor from food early on or burnt.
+local STEAM = {rate = 3, size = 3, texture = "default_item_smoke.png^[brighten"}
+local SIGNS = {boiling = STEAM, boiled = STEAM, ["nearly done"] = STEAM, done = STEAM}
 local function cooking_signs(pos, meta, seconds)
 	local sign = SIGNS[cooking_state(meta)]
 	if not sign then

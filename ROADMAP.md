@@ -1555,6 +1555,15 @@ no sound at all yet (Phase 6, "Sound").
   maybe that's an overcomplication". It would be: what is taken off before it is done
   starts again from nothing, so a half-cooked thing never leaves the fire. Six planted
   breaks in the burning and boiling away, all caught.
+- *Steam as the sign of nearly ready* (the user, 2026-12-18: "I think we have the water
+  bottle steaming when it's boiled/boiled (but there is still water). Why don't we make
+  the food steam/smoke when it is cooked/almost cooked and not when it is still heating
+  or when it has burned?"). Now one sign for both: steam rises from water while it boils
+  and from food from three quarters of its time (game choice, `NEARLY`), when it also
+  says "nearly done", until it burns; nothing while food is early in its roasting,
+  nothing once burnt (black, and says so), nothing from a bottle boiled dry. The thin
+  smoke of roasting and the thick smoke of burning are gone. Three planted breaks,
+  all caught.
 - *Flaky checks, seen 2026-12-17*: in some 15 runs of the checks, two different
   stochastic checks failed once each and passed on rerun: the bait check (also seen
   on 2026-12-10, then put down to neighbouring blocks and fixed) and the fish trap's

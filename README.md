@@ -247,7 +247,7 @@ In the game:
   fat and what is digesting. Wild fruit is rare: one tree in ten bears apples, and picked
   fruit does not grow back. Raw fish and meat (one portion in ten) and the rhizomes of
   water plants (one in 20) can make you ill (game choices; FM 21-76, pp. 37, 75, app. B
-  p. 462); roast them on top of a fire (they smoke while roasting and brown when done),
+  p. 462); roast them on top of a fire (they steam once nearly done and brown when done),
   which costs them nothing in food value; left on to three times their time they burn
   black and are no longer food. Not yet:
   hunger as a sign, soup, smoking and drying.

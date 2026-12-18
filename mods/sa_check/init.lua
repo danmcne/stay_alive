@@ -1747,8 +1747,9 @@ local function fire_in_world()
 		-- top of the fire, one at a time; part of a bottle of water boils, an empty or a
 		-- plastic one is refused. It sits above the flames, pointable, and says what it is
 		-- doing: water heating, boiling (steam), boiled, boiling away from when it boils
-		-- until it is dry; food cooking (smoke), done (looks roasted), and left on to three
-		-- times its time, burnt (black, thick smoke), which is not food. Punching it, or
+		-- until it is dry; food cooking, nearly done (steam, from three quarters of its
+		-- time), done (steam, looks roasted), and left on to three times its time, burnt
+		-- (black, no steam), which is not food. Punching it, or
 		-- the place key on it, takes it off. A fire that burns out or is put out lets go
 		-- of it. Roasted food feeds as raw and risks nothing.
 		local ground = vector.new(15, 40, 3)
@@ -1843,8 +1844,10 @@ local function fire_in_world()
 		local one_at_a_time = cooking() == fish_on
 		local while_roasting = signs(function() sa_fire.burn(fire, 60) end)  -- 7.6 of its 15 minutes
 		local half_done, cooking_says = cooking(), says()
+		local when_nearly = signs(function() sa_fire.burn(fire, 40) end)     -- 12.6: nearly done
+		local nearly_says = says()
 		local when_done = signs(function()
-			sa_fire.burn(fire, 70)                                           -- 16.4
+			sa_fire.burn(fire, 30)                                           -- 16.4
 		end)
 		local done, done_says = cooking(), says()
 		e = on_top()
@@ -1898,7 +1901,7 @@ local function fire_in_world()
 		minetest.remove_node(fire)
 		minetest.remove_node(ground)
 		minetest.remove_node(vector.offset(ground, 0, -1, 0))
-		local steam, plain = "default_item_smoke.png^[brighten", "default_item_smoke.png"
+		local steam = "default_item_smoke.png^[brighten"
 		check("cooking on a fire, as a player does it: the place key sets the thing on top of the fire, part of a "
 			.. "bottle as well as a full one, an empty or plastic bottle refused, one thing at a time; it sits "
 			.. "above the flames, pointable, and says what it is doing; water steams once it boils, food smokes "
@@ -1911,11 +1914,12 @@ local function fire_in_world()
 			and dry_says:find("boiled dry", 1, true) ~= nil and when_dry == ""
 			and still_done:find("sa_animals:fish_cooked", 1, true) ~= nil
 			and burnt:find("sa_animals:fish_burnt", 1, true) ~= nil and burnt_says:find("burnt", 1, true) ~= nil
-			and while_burning == "default_item_smoke.png^[multiply:#404040" and looks_burnt and burnt_taken
+			and while_burning == "" and looks_burnt and burnt_taken
 			and burnt_not_food
 			and fish_on:find("sa_animals:fish", 1, true) ~= nil and took_one and one_at_a_time
-			and while_roasting == plain and half_done == fish_on and cooking_says:find("cooking", 1, true) ~= nil
-			and when_done == "" and done:find("sa_animals:fish_cooked", 1, true) ~= nil
+			and while_roasting == "" and half_done == fish_on and cooking_says:find("cooking", 1, true) ~= nil
+			and when_nearly == steam and nearly_says:find("nearly done", 1, true) ~= nil
+			and when_done == steam and done:find("sa_animals:fish_cooked", 1, true) ~= nil
 			and done_says:find("done", 1, true) ~= nil and looks_roasted and fish_taken
 			and roast ~= nil and roast.per_100g == raw.per_100g and roast.kg == raw.kg and raw.raw > 0
 			and roast.raw == nil and on_before_burnout and burnt_out and dropped and on_before_out and out_let_go,
@@ -1923,13 +1927,14 @@ local function fire_in_world()
 				.. "signs %q; burnt: still done at 40 min %s, then %s, says %q, smoke %q, looks %s, taken %s, not food %s; "
 				.. "empty refused %s, "
 				.. "plastic %s, full on %s and taken %s; fish on %s (one taken from the stack %s, one at a time %s), "
-				.. "signs %q then %q, says %q / %q, looks roasted %s, taken %s; burn out %s/%s/%s, put out %s/%s; "
+				.. "signs %q, nearly %q (%q), done %q, says %q / %q, looks roasted %s, taken %s; burn out %s/%s/%s, put out %s/%s; "
 				.. "said: %s"):format(tostring(sits_on_top), heating_says, boiling_says, boiled_says, while_heating,
 				while_boiling, tostring(bottle_taken), left_litres, dry_says, when_dry, still_done, burnt, burnt_says,
 				while_burning, tostring(looks_burnt), tostring(burnt_taken), tostring(burnt_not_food),
 				tostring(empty_refused), tostring(plastic_refused),
 				tostring(full_on), tostring(full_taken), fish_on, tostring(took_one), tostring(one_at_a_time),
-				while_roasting, when_done, cooking_says, done_says, tostring(looks_roasted), tostring(fish_taken),
+				while_roasting, when_nearly, nearly_says, when_done, cooking_says, done_says, tostring(looks_roasted),
+				tostring(fish_taken),
 				tostring(on_before_burnout), tostring(burnt_out), tostring(dropped), tostring(on_before_out),
 				tostring(out_let_go), table.concat(said, " | ")))
 	end
