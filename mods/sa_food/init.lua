@@ -83,12 +83,18 @@ minetest.register_craftitem("sa_food:cattail_root", {
 	inventory_image = "sa_food_cattail_root.png",
 })
 dofile(minetest.get_modpath("sa_food") .. "/water_plants.lua")  -- cattails, water lilies
+dofile(minetest.get_modpath("sa_food") .. "/spoil.lua")  -- food that goes off
 
 
 function sa_food.kcal(name)
 	local f = FOODS[name]
 	return f and f.kg * 10 * f.per_100g
 end
+
+-- Eaten going off, one in four poisons you; spoiled, three in four (game choices),
+-- raw or roasted ("Cooking does not ensure that spoiled fish will be edible", FM 21-76,
+-- p. 95).
+local POISON = {[1] = 1 / 4, [2] = 3 / 4}
 
 -- Eat one of `stack` (a food) as `user`. Returns the stack left.
 local function eat(stack, user)
@@ -101,10 +107,15 @@ local function eat(stack, user)
 		minetest.chat_send_player(name, "You cannot eat any more just now.")
 		return
 	end
-	minetest.chat_send_player(name, ("You eat %s (%.0f kcal)."):format(f.what, kcal))
+	local stage, gone = sa_food.stage(stack), sa_food.stage_words(stack)
+	minetest.chat_send_player(name, ("You eat %s%s (%.0f kcal)."):format(f.what,
+		gone ~= "" and (", " .. gone) or "", kcal))
 	minetest.sound_play("default_dig_snappy", {to_player = name, gain = 0.5}, true)
 	if f.raw then
-		sa_body.swallow(user, f.raw, f.what)
+		sa_body.swallow(user, "infection", f.raw, f.what)
+	end
+	if POISON[stage] then
+		sa_body.swallow(user, "poisoning", POISON[stage], f.what .. ", " .. gone)
 	end
 	if not minetest.is_creative_enabled(name) then
 		stack:take_item()
@@ -128,7 +139,9 @@ end
 -- `cooked`, registered here with `description` and `what` (for eating): the same
 -- food, its energy and mass unchanged (game choice), without the risk. Its picture is
 -- the raw one, browned. Left on the fire it burns (sa_fire) into `raw`_burnt, which is
--- not food (the user, 2026-12-17: "burn and be uneatable"), drawn black.
+-- not food (the user, 2026-12-17: "burn and be uneatable"), drawn black. If the raw food
+-- goes off (spoil.lua), the roasted does too, keeping half as long again (game choice),
+-- and roasting does not freshen it: it keeps the raw one's stage.
 function sa_food.cookable(raw, cooked, minutes, description, what)
 	local f, rdef = FOODS[raw], minetest.registered_items[raw]
 	minetest.register_craftitem(":" .. cooked, {
@@ -141,12 +154,15 @@ function sa_food.cookable(raw, cooked, minutes, description, what)
 		inventory_image = rdef.inventory_image .. "^[multiply:#3c2c20",
 	})
 	sa_food.register(cooked, {kg = f.kg, per_100g = f.per_100g, what = what})
+	if sa_food.PERISH[raw] then
+		sa_food.perishable(cooked, sa_food.PERISH[raw] * 1.5)
+	end
 	sa_fire.register_cooking(raw, {
 		minutes = function()
 			return minutes
 		end,
-		done = function()
-			return ItemStack(cooked)
+		done = function(stack)
+			return sa_food.set_stage(ItemStack(cooked), sa_food.stage(stack))
 		end,
 		burnt = function()
 			return ItemStack(burnt)

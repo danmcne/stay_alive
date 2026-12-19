@@ -7,6 +7,12 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Food goes off: fish and meat, raw or roasted, and whole rabbits and birds, in three
+  stages (fresh, going off, spoiled) that the name and picture show, fast in warm air,
+  slowly in the cold, not at all frozen. Roasting does not freshen it. Eaten going off or
+  spoiled it may bring food poisoning within hours: vomiting, which empties the stomach,
+  and diarrhoea, for half a day.
+
 - Illness from untreated water and raw food. Whether it will make you ill is settled
   when you swallow it; it shows about a game day later and lasts about a day. It costs
   water, brings a fever and wastes half of what you eat. Still water is riskier than a

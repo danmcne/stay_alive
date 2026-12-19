@@ -59,8 +59,11 @@ crafting.register_recipe({
 	items = {"sa_animals:rabbit"},
 	tools = {"group:blade"},
 	always_known = true,
+	after_craft = sa_food.keep_stage,  -- as far gone as the rabbit was
 })
 sa_food.register("sa_animals:rabbit_meat", {kg = 0.15, per_100g = 114, what = "a piece of rabbit, raw", raw = 1 / 10})
+sa_food.perishable("sa_animals:rabbit_meat", 2)  -- spoiled in two game days at 20 C (mods/sa_food, spoil.lua)
+sa_food.perishable("sa_animals:rabbit", 2)       -- whole, the same; its meat keeps how far gone it is
 sa_food.cookable("sa_animals:rabbit_meat", "sa_animals:rabbit_meat_cooked", 30, "Roasted Rabbit Meat",
 	"a piece of rabbit, roasted")
 

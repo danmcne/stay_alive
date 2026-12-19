@@ -50,7 +50,7 @@ local function sip(player, most, risk, cause)
 	local drunk = sa_body.drink(player, math.min(F.SIP, most or F.SIP))
 	if drunk > 0 then
 		if risk > 0 then
-			sa_body.swallow(player, risk * drunk / F.SIP, cause)
+			sa_body.swallow(player, "infection", risk * drunk / F.SIP, cause)
 		end
 		minetest.sound_play("default_water_footstep", {to_player = player:get_player_name(), gain = 0.4}, true)
 		minetest.chat_send_player(player:get_player_name(), ("You drink %.2f L of water."):format(drunk))

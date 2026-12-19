@@ -1564,6 +1564,51 @@ no sound at all yet (Phase 6, "Sound").
   nothing once burnt (black, and says so), nothing from a bottle boiled dry. The thin
   smoke of roasting and the thick smoke of burning are gone. Three planted breaks,
   all caught.
+- *Spoiled food and food poisoning (built 2026-12-19; the user: "That all sounds pretty
+  good, and, importantly, doable (I mean the random rate rather than time)").* Exile has
+  no spoilage (its foods are raw, cooked or burned, each with fixed odds of poisoning,
+  `health/data_food.lua`). FM 21-76 gives only words: "Fish spoils quickly after death,
+  especially on a hot day"; "Cooking does not ensure that spoiled fish will be edible"
+  (p. 95); "Two days of continuous smoking will preserve the meat for 2 to 4 weeks" (p.
+  97).
+  Keeping times are in Emery's Encyclopedia of Country Living, whose text is only on the
+  USB drive, which was not attached: the rates are game choices until it can be read.
+  - *How*: fish and meat, raw or roasted, and whole rabbits, pigeons, quail and ducks
+    (`mods/sa_food/spoil.lua`), in three stages, fresh, going off, spoiled. A stack
+    moves on a stage by chance at each look (every 10 real seconds), at a rate set by
+    the air where it is carried (sa_body.air), not by its age. Each stage is memoryless,
+    so all items in a stage are alike whatever their past and may share a stack; only
+    the stage is kept (stack meta, a fresh item keeps nothing), never an age, which
+    would have kept two fish caught a minute apart from stacking. A stack moves on as
+    one. With two steps the time to spoil varies about its mean by some 70%.
+  - *How fast* (game choices): at 20 C, a raw fish spoiled in a game day on average,
+    raw meat and whole animals in two, roasted food in half as long again; slower by a
+    factor of 2.2 for each 10 C colder (a fifth as fast near 0 C); stopped at 0 C or
+    below. Roasting and cutting up keep the stage (the crafting mod's after_craft).
+  - *Where*: only in a player's inventory (the user asked: "will food in inventory spoil
+    as well?" It is the one place it does). Not on the ground, where Luanti removes
+    dropped things after 15 real minutes (item_entity_ttl 900); not in a trap, whose
+    catch is taken fresh (a fish in a trap is alive; a snared rabbit would in life start
+    to go off: a simplification); not on the fire while it cooks.
+  - *Food poisoning*: a second kind of illness beside the infection, one of each at a
+    time and both at once if it comes to that. It shows 1 to 6 body hours after eating
+    (FM 21-76, p. 95: "These symptoms appear suddenly, one to six hours after eating"),
+    not the infection's day, since it is the poison already in the food; lasts 8 to 16
+    (game choice); vomiting as it begins and about every three body hours after (game
+    choice), each emptying the stomach of its water and food; diarrhoea as the infection
+    has, no fever. Eaten going off, one in four poisons; spoiled, three in four; raw food
+    may also infect, as before. A state saved before there were two kinds loads as an
+    infection.
+  - *Checks*: the two kinds (onsets, courses, both at once, the vomit as poisoning
+    begins and after, old saves); spoiling (rates by temperature, frozen, stages by
+    chance, stacking, names and pictures, roasting and cutting keep the stage, what
+    eating risks, vomiting empties the stomach). Ten planted breaks, all caught (one
+    first missed: the vomit at onset could not be told from one an hour later until the
+    check compared the hours). Not checked: the timer that looks at each connected
+    player's inventory, four lines around the checked look, since the check server has
+    no players.
+  - *Not yet*: smoking and drying, salting; plants going off (FM 21-76, p. 100: "do not eat
+    any fruit that is starting to spoil"); food spoiling in a trap.
 - *Flaky checks, seen 2026-12-17*: in some 15 runs of the checks, two different
   stochastic checks failed once each and passed on rerun: the bait check (also seen
   on 2026-12-10, then put down to neighbouring blocks and fixed) and the fish trap's

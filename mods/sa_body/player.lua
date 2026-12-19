@@ -56,7 +56,7 @@ local function load(player)
 		if type(f) ~= "table" or type(f.deficit) ~= "number" or type(f.stomach) ~= "number" then
 			f = F.fresh()
 		end
-		local ill = type(data.ill) == "table" and data.ill or I.fresh()  -- a life from before illness: well
+		local ill = I.migrate(data.ill)  -- a life from before illness is well; from before kinds, an infection
 		return {state = data.state, water = data.water or 0, effort = e, fluids = f, ill = ill, clothing = data.clothing}
 	end
 	return fresh()
@@ -626,10 +626,28 @@ function M.advance(b, sit, real_seconds, game_minutes, climb, swim)
 		F.step(b.fluids, out.water_loss, game_minutes * energy_clock() / 60, loss)
 	end
 	if b.ill then  -- on the reserve's clock too
-		out.illness = I.step(b.ill, game_minutes * energy_clock() / 60)
+		out.illness = I.step(b.ill, game_minutes * energy_clock() / 60, math.random)
 	end
+	b.air = env.tdb
 	b.out = out
 	return env, out
+end
+
+-- What a player is told when an illness begins and ends.
+local ILL_BEGINS = {
+	infection = "Stomach cramps, diarrhoea and a fever coming on: something you swallowed about a day ago "
+		.. "was bad. It seems it was %s.",
+	poisoning = "Nausea and cramps: something you ate a few hours ago was spoiled. It seems it was %s.",
+}
+local ILL_ENDS = {
+	infection = "The diarrhoea and the fever have passed.",
+	poisoning = "The nausea has passed.",
+}
+
+-- Vomiting empties the stomach: the water and the food in it are lost.
+function M.vomit(b)
+	b.fluids.stomach = 0
+	b.effort.gut, b.effort.gut_kg = 0, 0
 end
 
 local function step_player(player, real_seconds)
@@ -647,11 +665,16 @@ local function step_player(player, real_seconds)
 	if sinking and not b.sinking then
 		minetest.chat_send_player(name, "You cannot keep your head above water.")
 	end
-	if out.illness == "began" then
-		minetest.chat_send_player(name, ("Stomach cramps, diarrhoea and a fever coming on: something you "
-			.. "swallowed about a day ago was bad. It seems it was %s."):format(b.ill.cause))
-	elseif out.illness == "ended" then
-		minetest.chat_send_player(name, "The diarrhoea and the fever have passed.")
+	for _, e in ipairs(out.illness or {}) do
+		local kind, what = e[1], e[2]
+		if what == "began" then
+			minetest.chat_send_player(name, (ILL_BEGINS[kind]):format(b.ill[kind].cause))
+		elseif what == "ended" then
+			minetest.chat_send_player(name, ILL_ENDS[kind])
+		elseif what == "vomit" then
+			M.vomit(b)
+			minetest.chat_send_player(name, "You vomit, and lose what was in your stomach.")
+		end
 	end
 	b.sinking = sinking
 end
@@ -704,15 +727,22 @@ function M.eat(player, kcal, kg)
 	return E.eat(b.effort, kcal, kg, room(b))
 end
 
--- Swallow something with `risk` (0 to 1) of making you ill, `cause` saying what it was
--- (illness.lua), whether it will is settled now. Returns whether it will; false outside
--- a life.
-function M.swallow(player, risk, cause)
+-- Swallow something with `risk` (0 to 1) of making you ill with `kind` ("infection" or
+-- "poisoning"), `cause` saying what it was (illness.lua); whether it will is settled
+-- now. Returns whether it will; false outside a life.
+function M.swallow(player, kind, risk, cause)
 	local b = bodies[player:get_player_name()]
 	if not (b and b.clothing and b.ill) then
 		return false
 	end
-	return I.swallow(b.ill, risk, cause, math.random)
+	return I.swallow(b.ill, kind, risk, cause, math.random)
+end
+
+-- The air temperature where a player is, C (as the body last felt it); nil outside a
+-- life. Food carried spoils by it (mods/sa_food, spoil.lua).
+function M.air(player)
+	local b = bodies[player:get_player_name()]
+	return b and b.clothing and b.air or nil
 end
 
 function M.in_life(player)

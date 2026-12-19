@@ -252,16 +252,33 @@ In the game:
   black and are no longer food. Not yet:
   hunger as a sign, soup, smoking and drying.
 - Illness (`mods/sa_body/illness.lua`). Whether something you swallow makes you ill is
-  settled as you swallow it; it shows 18 to 30 body hours later, about a game day, and
-  lasts 20 to 28 (game choices; dysentery takes 1 to 2 days to show and lasts 5 to 7,
-  Oxford Handbook of Clinical Medicine, 10th ed., 2017, p. 431). One illness at a time.
-  It acts through the body, not as a penalty laid on top: diarrhoea costs 1.5 L of water
-  a game day besides the usual, half of the food that leaves the stomach is wasted, and
-  the fever raises the core's set point 1.5 C, so in mild air the body runs hot (38.3 C)
-  while in the cold it cannot reach that and only shivers somewhat more. The weakness
-  the manuals describe follows from the water lost. Every illness keeps its cause, and
-  the message when it begins names it. Not yet: vomiting, wounds and their infections,
-  mushrooms eaten at a risk, the metabolic cost of a fever.
+  settled as you swallow it. Two kinds, one of each at a time, both at once if it comes
+  to that. An infection, from untreated water and raw food, shows 18 to 30 body hours
+  later, about a game day, and lasts 20 to 28 (game choices; dysentery takes 1 to 2 days
+  to show and lasts 5 to 7, Oxford Handbook of Clinical Medicine, 10th ed., 2017, p.
+  431): diarrhoea and fever. Food poisoning, from food gone off, shows 1 to 6 body hours
+  after eating (FM 21-76, p. 95) and lasts 8 to 16 (game choice): vomiting as it begins
+  and about every three body hours after, which empties the stomach of its water and
+  food, and diarrhoea, no fever. Both act through the body, not as a penalty laid on
+  top: diarrhoea costs 1.5 L of water a game day besides the usual, half of the food that
+  leaves the stomach is wasted, and the infection's fever raises the core's set point
+  1.5 C, so in mild air the body runs hot (38.3 C) while in the cold it cannot reach that
+  and only shivers somewhat more. The weakness the manuals describe follows from the
+  water lost. Every illness keeps its cause, and the message when it begins names it.
+  Not yet: wounds and their infections, mushrooms eaten at a risk, the metabolic cost of
+  a fever.
+- Food that goes off (`mods/sa_food/spoil.lua`). Fish and meat, raw or roasted, and whole
+  rabbits and birds, go off in three stages, fresh, going off, spoiled, which the name
+  and the picture show. A stack moves on a stage by chance, at a rate the air where it is
+  carried sets, rather than by its age, so like stages stack. Game choices, for want of
+  a source to hand: at 20 C a raw fish is spoiled in about a game day, raw meat and whole
+  animals in about two, roasted food in half as long again; a fifth as fast near 0 C;
+  not at all at 0 C or below. Roasting and cutting up keep the stage ("Cooking does not
+  ensure that spoiled fish will be edible", FM 21-76, p. 95). Eaten going off, one in
+  four poisons you; spoiled, three in four (game choices). Food spoils only in your
+  inventory: not on the ground (Luanti removes dropped things after 15 real minutes),
+  not in a trap, not on the fire. Not yet: smoking and drying to keep it ("Two days of
+  continuous smoking will preserve the meat for 2 to 4 weeks", FM 21-76, p. 97).
 - Fish (`mods/sa_animals`, on `mods/mobkit`): a few along the banks of still water two
   or more deep, the sea's included, not in caves (some 8 to 42 in a 480 m square of
   Carpathian land). Each place keeps a number (`numbers.lua`), which varies about what

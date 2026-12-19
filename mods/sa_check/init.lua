@@ -323,65 +323,98 @@ local function run()
 	end
 
 	-- Illness from what is swallowed (sa_body.illness): whether it comes is settled at
-	-- the swallowing, it shows about a game day later and lasts about a day; while it
-	-- shows it costs water, raises the core's set point and wastes half the food; one
-	-- at a time, and every illness has its cause.
+	-- the swallowing. An infection (water, raw food) shows about a game day later and
+	-- lasts about a day, with diarrhoea and fever; food poisoning (spoiled food) shows
+	-- within one to six hours and lasts half a day, vomiting as it begins and now and then
+	-- after, with diarrhoea and no fever. One of each kind at a time, both at once; while
+	-- one shows it costs water and wastes half the food; every illness has its cause; a
+	-- state saved before there were kinds is an infection.
 	do
 		local Il = sa_body.illness
 		local function always() return 0 end   -- always ill (random under any risk)
 		local function never() return 1 end    -- never ill
-		local s = Il.fresh()
-		local took = Il.swallow(s, 1 / 20, "still water", always)
-		local ill_at_once = Il.ill(s)
-		-- A second swallow while one is on the way adds nothing.
-		local again = Il.swallow(s, 1, "a fish, raw", always)
-		-- Count the hours to its onset and its end.
-		local onset, course = 0, 0
-		while not Il.ill(s) and onset < 100 do
-			Il.step(s, 1)
-			onset = onset + 1
+		local function hours_until(s, test)  -- body hours of 1 h steps until test(s)
+			local h = 0
+			while not test(s) and h < 200 do
+				Il.step(s, 1, never)
+				h = h + 1
+			end
+			return h
 		end
+		local s = Il.fresh()
+		local took = Il.swallow(s, "infection", 1 / 20, "still water", always)
+		local ill_at_once = Il.ill(s)
+		local again = Il.swallow(s, "infection", 1, "a fish, raw", always)  -- one of a kind at a time
+		local onset = hours_until(s, function(x) return Il.ill(x, "infection") end)
 		local note_ill = Il.note(s)
 		local loss, fever, absorbed = Il.effects(s)
-		while Il.ill(s) and course < 100 do
-			Il.step(s, 1)
-			course = course + 1
-		end
-		local well = Il.fresh()
-		local no_loss, no_fever, all_taken = Il.effects(well)
-		local missed = Il.swallow(Il.fresh(), 1 / 20, "still water", never)
-		local no_risk = Il.swallow(Il.fresh(), 0, "boiled water", always)
+		local course = hours_until(s, function(x) return not Il.ill(x, "infection") end)
+		local no_loss, no_fever, all_taken = Il.effects(Il.fresh())
+		local missed = Il.swallow(Il.fresh(), "infection", 1 / 20, "still water", never)
+		local no_risk = Il.swallow(Il.fresh(), "infection", 0, "boiled water", always)
 		local spread = {}
-		for i = 1, 200 do  -- the onset and the course vary
+		for i = 1, 200 do  -- the onset varies
 			local r = Il.fresh()
-			local k = 0
-			Il.swallow(r, 1, "a fish, raw", function() return (i - 0.5) / 200 end)
-			while not Il.ill(r) and k < 100 do
-				Il.step(r, 1)
-				k = k + 1
-			end
-			spread[k] = true
+			Il.swallow(r, "infection", 1, "a fish, raw", function() return (i - 0.5) / 200 end)
+			spread[hours_until(r, function(x) return Il.ill(x, "infection") end)] = true
 		end
 		local varies = 0
 		for _ in pairs(spread) do varies = varies + 1 end
 		local said = Il.note(Il.fresh()) == nil
-		local needs_cause = not pcall(Il.swallow, Il.fresh(), 1, "", always)
-		check("illness: settled when swallowed, shows about a game day later and lasts about a day; it costs water, "
-			.. "brings a fever and wastes half the food; one at a time; no cause, no illness",
+		local needs_cause = not pcall(Il.swallow, Il.fresh(), "infection", 1, "", always)
+		local needs_kind = not pcall(Il.swallow, Il.fresh(), "plague", 1, "a rat", always)
+		-- Food poisoning eaten while an infection shows: both run at once.
+		local both = Il.fresh()
+		Il.swallow(both, "infection", 1, "still water", always)
+		hours_until(both, function(x) return Il.ill(x, "infection") end)
+		Il.swallow(both, "poisoning", 1, "a fish, raw, spoiled", always)
+		local events, vomits, began_poisoning, p_onset, at_once, first_vomit = {}, 0, nil, nil, false, nil
+		for h = 1, 12 do
+			for _, e in ipairs(Il.step(both, 1, always)) do  -- always: vomits each hour it can
+				events[#events + 1] = e[1] .. " " .. e[2]
+				if e[2] == "vomit" then
+					vomits = vomits + 1
+					first_vomit = first_vomit or h
+				end
+				if e[1] == "poisoning" and e[2] == "began" then began_poisoning, p_onset = true, h end
+			end
+			at_once = at_once or (Il.ill(both, "infection") and Il.ill(both, "poisoning"))
+		end
+		local p_loss, p_fever = 0, 0
+		do
+			local q = Il.fresh()
+			Il.swallow(q, "poisoning", 1, "a fish, raw, spoiled", always)
+			Il.step(q, 1, never)
+			p_loss, p_fever = Il.effects(q)
+		end
+		local old = Il.migrate({cause = "still water", wait = 3, left = 20})
+		local migrated = old.infection ~= nil and old.infection.cause == "still water" and old.infection.wait == 3
+		check("illness: settled when swallowed; an infection shows about a game day later and lasts about a day, "
+			.. "with diarrhoea and fever; food poisoning shows within 1 to 6 hours, vomiting as it begins and now "
+			.. "and then after, with diarrhoea and no fever; one of each kind at a time, both at once; no cause or "
+			.. "no such kind, no illness; an old saved state is an infection",
 			took and not ill_at_once and not again and onset >= 18 and onset <= 31 and course >= 20 and course <= 29
 			and note_ill ~= nil and said and loss > 0 and fever > 0 and absorbed < 1
 			and no_loss == 0 and no_fever == 0 and all_taken == 1
-			and not missed and not no_risk and varies > 5 and needs_cause,
-			("took %s (at once %s, again %s), onset %d h, course %d h, note %s; ill: %.2f L/h, fever %.1f C, "
-				.. "absorbed %.2f; well: %.2f, %.1f, %.2f; missed %s, no risk %s, onsets %d, cause needed %s")
+			and not missed and not no_risk and varies > 5 and needs_cause and needs_kind
+			and began_poisoning and p_onset == 1 and first_vomit == p_onset and vomits >= 2 and at_once and p_loss > 0 and p_fever == 0
+			and migrated,
+			("infection: took %s (at once %s, again %s), onset %d h, course %d h, note %s; ill %.3f L/h, fever %.1f, "
+				.. "absorbed %.2f; well %.2f, %.1f, %.2f; missed %s, no risk %s, onsets %d, cause needed %s, kind "
+				.. "needed %s; poisoning: began %s at hour %s, first vomit at hour %s, %d vomits, both at once %s, "
+				.. "%.3f L/h, fever %.1f; "
+				.. "migrated %s; events: %s")
 				:format(tostring(took), tostring(ill_at_once), tostring(again), onset, course, tostring(note_ill),
 					loss, fever, absorbed, no_loss, no_fever, all_taken, tostring(missed), tostring(no_risk),
-					varies, tostring(needs_cause)))
+					varies, tostring(needs_cause), tostring(needs_kind), tostring(began_poisoning),
+					tostring(p_onset), tostring(first_vomit), vomits, tostring(at_once), p_loss, p_fever,
+					tostring(migrated),
+					table.concat(events, ", ")))
 		-- Through the body: the diarrhoea's water on top of the usual, and the food
 		-- half wasted; the fever makes a warm body shiver and sweat less.
 		local Fl, E = sa_body.fluids, sa_body.effort
 		local dry = Fl.step(Fl.fresh(), 46, 24)
-		local runs = Fl.step(Fl.fresh(), 46, 24, Il.LOSS)
+		local runs = Fl.step(Fl.fresh(), 46, 24, Il.KINDS.infection.loss)
 		local function fed_body(absorbed)
 			local e = E.fresh()
 			E.eat(e, 500, 0.1, 1)
@@ -390,7 +423,7 @@ local function run()
 			return before - (e.reserve + e.fat + e.gut), e.gut
 		end
 		local lost_well, gut_well = fed_body(nil)
-		local lost_ill, gut_ill = fed_body(Il.ABSORBED)
+		local lost_ill, gut_ill = fed_body(Il.KINDS.infection.absorbed)
 		local passed = 500 * 4184 - gut_well  -- J that left the stomach in the step
 		local wasted = lost_ill - lost_well   -- what the ill body did not take up
 		-- The fever: three hours at rest, dressed in 1 clo. In mild air the body holds
@@ -408,21 +441,99 @@ local function run()
 			return st.t_core, out.shivering, env.tdb
 		end
 		local mild_well = three_hours(95, 0)
-		local mild_ill, _, mild_c = three_hours(95, Il.FEVER)
+		local mild_ill, _, mild_c = three_hours(95, Il.KINDS.infection.fever)
 		local cold_well, shiver_well = three_hours(38, 0)
-		local cold_ill, shiver_ill, cold_c = three_hours(38, Il.FEVER)
+		local cold_ill, shiver_ill, cold_c = three_hours(38, Il.KINDS.infection.fever)
 		check("illness through the body: the diarrhoea costs water besides the usual, half the food is wasted, "
 			.. "and a fever holds a warmer core in mild air; in the cold the body cannot reach it and only "
 			.. "shivers a little more",
 			runs.deficit > dry.deficit + 1.4 and runs.deficit < dry.deficit + 1.6
-			and passed > 0 and math.abs(wasted - passed * (1 - Il.ABSORBED)) < 1 and gut_ill == gut_well
-			and mild_ill > mild_well + 1.0 and mild_ill < mild_well + Il.FEVER + 0.1
+			and passed > 0 and math.abs(wasted - passed * (1 - Il.KINDS.infection.absorbed)) < 1 and gut_ill == gut_well
+			and mild_ill > mild_well + 1.0 and mild_ill < mild_well + Il.KINDS.infection.fever + 0.1
 			and cold_ill > cold_well and cold_ill < cold_well + 0.8
 			and shiver_ill > shiver_well and shiver_ill < shiver_well + 20,
 			("a day: %.2f L well, %.2f L ill; of %.0f J that left the stomach, %.0f J wasted when ill (%.0f when "
 				.. "well); three hours at %.0f C: core %.2f C well, %.2f C in fever; at %.0f C: %.2f and %.2f C, "
 				.. "shivering %.0f and %.0f W"):format(dry.deficit, runs.deficit, passed, wasted, lost_well,
 				mild_c, mild_well, mild_ill, cold_c, cold_well, cold_ill, shiver_well, shiver_ill))
+	end
+
+	-- Food that goes off (mods/sa_food, spoil.lua): fish and meat, raw or roasted, and
+	-- whole animals, in three stages, by chance at a rate the air sets: a raw fish spoiled
+	-- in a game day at 20 C on average, meat in two, roasted half as long again; a fifth as
+	-- fast near 0 C, not at all frozen. Only the stage is kept, so like stages stack and a
+	-- fresh one is a plain item; the name and picture say how far gone it is. Roasting and
+	-- cutting up keep the stage. Eaten going off or spoiled, it may poison you, roasted or
+	-- not; raw, it may also infect. Vomiting empties the stomach.
+	do
+		local Sp = sa_food
+		local rate20, rate_near0 = Sp.spoil_rate("sa_animals:fish", 20), Sp.spoil_rate("sa_animals:fish", 0.5)
+		local rates = math.abs(rate20 - 2) < 1e-9 and Sp.spoil_rate("sa_animals:fish", 0) == 0
+			and Sp.spoil_rate("sa_animals:fish", -5) == 0 and rate_near0 > rate20 / 6 and rate_near0 < rate20 / 4
+			and math.abs(Sp.spoil_rate("sa_animals:fish_cooked", 20) - 2 / 1.5) < 1e-9
+			and math.abs(Sp.spoil_rate("sa_animals:rabbit_meat", 20) - 1) < 1e-9
+			and Sp.spoil_rate("sa_animals:pigeon", 20) > 0 and Sp.spoil_rate("sa_food:cattail_root", 20) == 0
+		-- An inventory of a fish, a roasted fish, an apple; looked at with chance always,
+		-- never, and frozen.
+		local list = {ItemStack("sa_animals:fish 3"), ItemStack("sa_animals:fish_cooked"), ItemStack("default:apple")}
+		local inv = {get_list = function() return list end, set_stack = function(_, _, i, st) list[i] = st end}
+		local function look(t, r) Sp.spoil_look(inv, "main", t, 0.01, function() return r end) end
+		look(20, 1)
+		local unmoved = Sp.stage(list[1]) == 0
+		look(-5, 0)
+		local frozen = Sp.stage(list[1]) == 0
+		look(20, 0)
+		local one = Sp.stage(list[1]) == 1 and Sp.stage(list[2]) == 1 and list[3]:get_meta():get_int("stage") == 0
+			and list[1]:get_count() == 3
+		look(20, 0)
+		look(20, 0)
+		local two = Sp.stage(list[1]) == 2 and Sp.stage(list[2]) == 2
+		local says = list[1]:get_description():find("(spoiled)", 1, true) ~= nil
+			and list[1]:get_meta():get_string("inventory_image"):find("sa_animals_fish_item.png", 1, true) ~= nil
+		-- Like stages stack; a fresh one is a plain item; going off and fresh do not stack.
+		local a = Sp.set_stage(ItemStack("sa_animals:fish"), 1)
+		local merged = a:add_item(Sp.set_stage(ItemStack("sa_animals:fish"), 1)):is_empty() and a:get_count() == 2
+		local fresh_plain = Sp.set_stage(Sp.set_stage(ItemStack("sa_animals:fish"), 2), 0):to_string()
+			== ItemStack("sa_animals:fish"):to_string()
+		local apart = not ItemStack("sa_animals:fish"):add_item(Sp.set_stage(ItemStack("sa_animals:fish"), 1)):is_empty()
+		-- Roasting and cutting up keep the stage.
+		local roasted = sa_fire.cooking["sa_animals:fish"].done(Sp.set_stage(ItemStack("sa_animals:fish"), 1))
+		local roast_keeps = roasted:get_name() == "sa_animals:fish_cooked" and Sp.stage(roasted) == 1
+		local meat = Sp.keep_stage(ItemStack("sa_animals:rabbit_meat 4"), {Sp.set_stage(ItemStack("sa_animals:rabbit"), 2)})
+		local cut_keeps = Sp.stage(meat) == 2 and meat:get_count() == 4
+		-- Eating: what the body is told it swallowed.
+		local swallowed, swallow, eat_body = {}, sa_body.swallow, sa_body.eat
+		sa_body.swallow = function(_, kind, risk, cause)
+			swallowed[#swallowed + 1] = ("%s %.2f %s"):format(kind, risk, cause)
+			return false
+		end
+		sa_body.eat = function() return true end
+		local eater = {is_player = function() return true end, get_player_name = function() return "sa_check" end}
+		local chat = minetest.chat_send_player
+		minetest.chat_send_player = function() end
+		sa_food.eat(Sp.set_stage(ItemStack("sa_animals:fish"), 1), eater)
+		sa_food.eat(Sp.set_stage(ItemStack("sa_animals:fish_cooked"), 2), eater)
+		sa_food.eat(ItemStack("sa_animals:fish_cooked"), eater)
+		sa_body.swallow, sa_body.eat, minetest.chat_send_player = swallow, eat_body, chat
+		local ate = table.concat(swallowed, " | ")
+		-- Vomiting empties the stomach.
+		local b = {fluids = {stomach = 0.6, deficit = 0}, effort = {gut = 9e5, gut_kg = 0.3}}
+		sa_body.vomit(b)
+		local emptied = b.fluids.stomach == 0 and b.effort.gut == 0 and b.effort.gut_kg == 0
+		check("food goes off: fish and meat, raw or roasted, and whole animals, by chance at the air's rate (a raw "
+			.. "fish in a day at 20 C, meat in two, roasted half as long again, a fifth as fast near 0 C, frozen not "
+			.. "at all); only the stage is kept, so like stages stack and fresh is a plain item; the name and picture "
+			.. "say so; roasting and cutting up keep the stage; eaten going off or spoiled it may poison, raw also "
+			.. "infect; vomiting empties the stomach",
+			rates and unmoved and frozen and one and two and says and merged and fresh_plain and apart
+			and roast_keeps and cut_keeps and emptied
+			and ate == "infection 0.10 a fish, raw | poisoning 0.25 a fish, raw, going off | poisoning 0.75 a fish, "
+				.. "roasted, spoiled",
+			("rates %s (20 C %.2f, 0.5 C %.2f a day); unmoved %s, frozen %s, one stage %s, two %s, says %s; merged %s, "
+				.. "fresh plain %s, apart %s; roast keeps %s, cut keeps %s; vomit empties %s; ate: %s")
+				:format(tostring(rates), rate20, rate_near0, tostring(unmoved), tostring(frozen), tostring(one),
+					tostring(two), tostring(says), tostring(merged), tostring(fresh_plain), tostring(apart),
+					tostring(roast_keeps), tostring(cut_keeps), tostring(emptied), ate))
 	end
 
 	-- Food and fat (sa_body.effort): fasting from full at rest, fat and reserve are
@@ -1705,8 +1816,8 @@ local function fire_in_world()
 		-- Drinking by hand passes the water's risk and its name to the body.
 		local swallowed = {}
 		local swallow = sa_body.swallow
-		sa_body.swallow = function(_, risk, cause)
-			swallowed[#swallowed + 1] = ("%.4f %s"):format(risk, cause)
+		sa_body.swallow = function(_, kind, risk, cause)
+			swallowed[#swallowed + 1] = ("%s %.4f %s"):format(kind, risk, cause)
 			return true
 		end
 		local drink = sa_body.drink
@@ -1736,7 +1847,7 @@ local function fire_in_world()
 			math.abs(r_still - 1 / 50) < 1e-9 and math.abs(r_stream - 1 / 200) < 1e-9
 			and math.abs(r_muddy - 2 / 50) < 1e-9 and what_still == "still water"
 			and what_muddy:find("muddy") ~= nil and math.abs(carried - 1 / 200) < 1e-9 and boiled_risk == 0
-			and says_boiled and said == "0.0200 still water | 0.0050 stream water",
+			and says_boiled and said == "infection 0.0200 still water | infection 0.0050 stream water",
 			("still %.4f (%s), stream %.4f, muddy %.4f (%s); bottle carries %.4f, boiled %.4f (says so %s); "
 				.. "swallowed: %s"):format(r_still, what_still, r_stream, r_muddy, what_muddy, carried,
 				boiled_risk, tostring(says_boiled), said))

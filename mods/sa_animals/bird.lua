@@ -55,6 +55,7 @@ minetest.register_craftitem("sa_animals:bird_meat", {
 	inventory_image = "sa_animals_bird_meat.png",
 })
 sa_food.register("sa_animals:bird_meat", {kg = 0.125, per_100g = 135, what = "a piece of bird, raw", raw = 1 / 10})
+sa_food.perishable("sa_animals:bird_meat", 2)  -- spoiled in two game days at 20 C (mods/sa_food, spoil.lua)
 sa_food.cookable("sa_animals:bird_meat", "sa_animals:bird_meat_cooked", 25, "Roasted Bird Meat",
 	"a piece of bird, roasted")
 for name, k in pairs(B.KINDS) do
@@ -69,7 +70,9 @@ for name, k in pairs(B.KINDS) do
 		items = {"sa_animals:" .. name},
 		tools = {"group:blade"},
 		always_known = true,
+		after_craft = sa_food.keep_stage,  -- as far gone as the bird was
 	})
+	sa_food.perishable("sa_animals:" .. name, 2)  -- whole, as its meat (mods/sa_food, spoil.lua)
 end
 
 local function tree(def)
