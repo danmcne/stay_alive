@@ -160,6 +160,17 @@ function sa_animals.punched(self, puncher)
 	return true
 end
 
+-- Offal: what is left when an animal is gutted or cut up (fish, rabbits, birds), only
+-- for bait (the user, 2026-12-19: "just consider meat and offal"; the manuals keep heart
+-- and liver too, and use "the entrails and feet for bait", FM 21-76, 1992, p. 178). Not
+-- food. It goes off fastest, spoiled in half a game day at 20 C (game choice), and as
+-- bait serves at any stage.
+minetest.register_craftitem("sa_animals:offal", {
+	description = "Offal",
+	inventory_image = "sa_animals_offal.png",
+})
+sa_food.perishable("sa_animals:offal", 0.5)
+
 dofile(path .. "/fish.lua")
 dofile(path .. "/rabbit.lua")
 dofile(path .. "/bird.lua")

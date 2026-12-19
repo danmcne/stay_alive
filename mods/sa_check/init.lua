@@ -506,7 +506,7 @@ local function run()
 			== ItemStack("sa_animals:fish"):to_string()
 		local apart = not ItemStack("sa_animals:fish"):add_item(Sp.set_stage(ItemStack("sa_animals:fish"), 1)):is_empty()
 		-- Roasting and cutting up keep the stage.
-		local roasted = sa_fire.cooking["sa_animals:fish"].done(Sp.set_stage(ItemStack("sa_animals:fish"), 1))
+		local roasted = sa_fire.cooking["sa_animals:fish_gutted"].done(Sp.set_stage(ItemStack("sa_animals:fish_gutted"), 1))
 		local roast_keeps = roasted:get_name() == "sa_animals:fish_cooked" and Sp.stage(roasted) == 1
 		local meat = Sp.keep_stage(ItemStack("sa_animals:rabbit_meat 4"), {Sp.set_stage(ItemStack("sa_animals:rabbit"), 2)})
 		local cut_keeps = Sp.stage(meat) == 2 and meat:get_count() == 4
@@ -520,11 +520,44 @@ local function run()
 		local eater = {is_player = function() return true end, get_player_name = function() return "sa_check" end}
 		local chat = minetest.chat_send_player
 		minetest.chat_send_player = function() end
-		sa_food.eat(Sp.set_stage(ItemStack("sa_animals:fish"), 1), eater)
+		sa_food.eat(Sp.set_stage(ItemStack("sa_animals:fish_gutted"), 1), eater)
 		sa_food.eat(Sp.set_stage(ItemStack("sa_animals:fish_cooked"), 2), eater)
 		sa_food.eat(ItemStack("sa_animals:fish_cooked"), eater)
 		sa_body.swallow, sa_body.eat, minetest.chat_send_player = swallow, eat_body, chat
 		local ate = table.concat(swallowed, " | ")
+		-- Gutting a fish, cutting up a rabbit or a bird, with a blade at a crafting spot: the
+		-- gutted fish or the meat, and offal, each as far gone as the animal was; a whole
+		-- fish is not eaten or used as bait, offal is bait and not food.
+		local gut_inv = minetest.create_detached_inventory("sa_check_gut", {})
+		gut_inv:set_size("main", 8)
+		gut_inv:add_item("main", "sa_start:knife")
+		gut_inv:add_item("main", Sp.set_stage(ItemStack("sa_animals:fish 2"), 1))
+		gut_inv:add_item("main", Sp.set_stage(ItemStack("sa_animals:rabbit"), 2))
+		gut_inv:add_item("main", ItemStack("sa_animals:quail"))
+		local function cut(from)  -- the crafting spot's recipe that uses `from`
+			for _, r in ipairs(crafting.recipes.crafting_spot) do
+				if r.items[1] == from then
+					return crafting.perform_craft("sa_check", gut_inv, "main", "main", r)
+				end
+			end
+			return false
+		end
+		local cuts = cut("sa_animals:fish") and cut("sa_animals:rabbit") and cut("sa_animals:quail")
+		local got = {}  -- name count:stage, in order
+		for _, st in ipairs(gut_inv:get_list("main")) do
+			if not st:is_empty() then
+				got[#got + 1] = ("%s %d:%d"):format(st:get_name(), st:get_count(), Sp.stage(st))
+			end
+		end
+		table.sort(got)
+		got = table.concat(got, ", ")
+		local gutted = got == "sa_animals:bird_meat 1:0, sa_animals:fish 1:1, sa_animals:fish_gutted 1:1, "
+			.. "sa_animals:offal 1:0, sa_animals:offal 1:1, sa_animals:offal 1:2, sa_animals:rabbit_meat 4:2, "
+			.. "sa_start:knife 1:0"
+		local fish_bait = sa_animals.traps.KINDS.fish_trap.bait
+		local offal_rules = fish_bait["sa_animals:offal"] and not fish_bait["sa_animals:fish"]
+			and sa_food.FOODS["sa_animals:offal"] == nil and sa_food.FOODS["sa_animals:fish"] == nil
+			and Sp.spoil_rate("sa_animals:offal", 20) > Sp.spoil_rate("sa_animals:fish_gutted", 20)
 		-- Vomiting empties the stomach.
 		local b = {fluids = {stomach = 0.6, deficit = 0}, effort = {gut = 9e5, gut_kg = 0.3}}
 		sa_body.vomit(b)
@@ -534,17 +567,20 @@ local function run()
 			.. "by chance at the air's rate (a raw fish in a day at 20 C, meat, grubs and worms in two, roasted half "
 			.. "as long again, a fifth as fast near 0 C, frozen not "
 			.. "at all); only the stage is kept, so like stages stack and fresh is a plain item; the name and picture "
-			.. "say so; roasting and cutting up keep the stage; eaten going off or spoiled it may poison, raw also "
-			.. "infect; vomiting empties the stomach",
+			.. "say so; roasting and cutting up keep the stage; a fish is gutted and rabbits and birds cut up into "
+			.. "meat and offal, which is bait, not food, as a whole fish is neither; eaten going off or spoiled it "
+			.. "may poison, raw also infect; vomiting empties the stomach",
 			rates and unmoved and frozen and one and two and says and merged and fresh_plain and apart
-			and roast_keeps and cut_keeps and emptied
-			and ate == "infection 0.10 a fish, raw | poisoning 0.25 a fish, raw, going off | poisoning 0.75 a fish, "
-				.. "roasted, spoiled",
+			and roast_keeps and cut_keeps and emptied and cuts and gutted and offal_rules
+			and ate == "infection 0.10 a gutted fish, raw | poisoning 0.25 a gutted fish, raw, going off | poisoning "
+				.. "0.75 a fish, roasted, spoiled",
 			("rates %s (20 C %.2f, 0.5 C %.2f a day); unmoved %s, frozen %s, one stage %s, two %s, says %s; merged %s, "
-				.. "fresh plain %s, apart %s; roast keeps %s, cut keeps %s; vomit empties %s; ate: %s")
+				.. "fresh plain %s, apart %s; roast keeps %s, cut keeps %s; vomit empties %s; cut %s, offal rules %s, "
+				.. "after cutting: %s; ate: %s")
 				:format(tostring(rates), rate20, rate_near0, tostring(unmoved), tostring(frozen), tostring(one),
 					tostring(two), tostring(says), tostring(merged), tostring(fresh_plain), tostring(apart),
-					tostring(roast_keeps), tostring(cut_keeps), tostring(emptied), ate))
+					tostring(roast_keeps), tostring(cut_keeps), tostring(emptied), tostring(cuts),
+					tostring(offal_rules), got, ate))
 	end
 
 	-- Food and fat (sa_body.effort): fasting from full at rest, fat and reserve are
@@ -1958,8 +1994,29 @@ local function fire_in_world()
 		e = on_top()
 		if e then e.on_rightclick(e, cook) end  -- the place key on it takes it too
 		local full_taken = cooking() == "" and took[#took] ~= nil and sa_water.contents(ItemStack(took[#took])) == 0
-		-- Food: a raw fish goes on, one at a time, smokes while it roasts, is roasted.
-		local left = place(ItemStack("sa_animals:fish 2"))
+		-- A whole fish is refused (gut it first); one already on from an older world, which
+		-- no longer cooks, is let go.
+		place(ItemStack("sa_animals:fish"))
+		local whole_refused = cooking() == ""
+		do
+			local m = minetest.get_meta(fire)
+			m:set_string("cooking", "sa_animals:fish")
+			m:set_string("kind", "sa_animals:fish")
+			m:set_float("need", 15)
+			m:set_float("cooked", 14.9)
+		end
+		sa_fire.burn(fire, 5)
+		local off_fire, whole_dropped = cooking() == "", false
+		for _, obj in ipairs(minetest.get_objects_inside_radius(fire, 1.5)) do
+			local ent = obj:get_luaentity()
+			if ent and ent.name == "__builtin:item" and ent.itemstring == "sa_animals:fish" then
+				whole_dropped = true
+				obj:remove()
+			end
+		end
+		local whole_let_go = off_fire and whole_dropped
+		-- Food: a gutted fish goes on, one at a time, smokes while it roasts, is roasted.
+		local left = place(ItemStack("sa_animals:fish_gutted 2"))
 		local fish_on = cooking()
 		local took_one = left:get_count() == 1
 		place(ItemStack("sa_animals:rabbit_meat"))
@@ -1977,20 +2034,20 @@ local function fire_in_world()
 		if e then e.on_punch(e, cook) end
 		local fish_taken = took[#took] and ItemStack(took[#took]):get_name() == "sa_animals:fish_cooked"
 		-- Another, left on: done at 15 minutes, still done at 40, burnt by 45 (three times).
-		place(ItemStack("sa_animals:fish"))
+		place(ItemStack("sa_animals:fish_gutted"))
 		sa_fire.burn(fire, 317)                                              -- 39.9
 		local still_done = cooking()
 		local while_burning = signs(function() sa_fire.burn(fire, 50) end)   -- 46.2
 		local burnt, burnt_says = cooking(), says()
 		e = on_top()
-		local looks_burnt = e ~= nil and e.object:get_properties().textures[1] == "sa_animals:fish_burnt"
+		local looks_burnt = e ~= nil and e.object:get_properties().textures[1] == "sa_animals:fish_gutted_burnt"
 		if e then e.on_punch(e, cook) end
-		local burnt_taken = took[#took] and ItemStack(took[#took]):get_name() == "sa_animals:fish_burnt"
-		local burnt_not_food = sa_food.FOODS["sa_animals:fish_burnt"] == nil
-		local raw, roast = sa_food.FOODS["sa_animals:fish"], sa_food.FOODS["sa_animals:fish_cooked"]
+		local burnt_taken = took[#took] and ItemStack(took[#took]):get_name() == "sa_animals:fish_gutted_burnt"
+		local burnt_not_food = sa_food.FOODS["sa_animals:fish_gutted_burnt"] == nil
+		local raw, roast = sa_food.FOODS["sa_animals:fish_gutted"], sa_food.FOODS["sa_animals:fish_cooked"]
 		-- A fire that burns out drops what was on it; one put out with earth lets go too.
 		light_fire(0.01)
-		place(ItemStack("sa_animals:fish"))
+		place(ItemStack("sa_animals:fish_gutted"))
 		local on_before_burnout = cooking() ~= ""
 		sa_fire.burn(fire, 600)
 		local burnt_out = minetest.get_node(fire).name ~= "sa_fire:fire" and cooking() == ""
@@ -2004,7 +2061,7 @@ local function fire_in_world()
 			end
 		end
 		light_fire(50)
-		place(ItemStack("sa_animals:fish"))
+		place(ItemStack("sa_animals:fish_gutted"))
 		local on_before_out = cooking() ~= ""
 		minetest.registered_nodes["sa_fire:fire"].on_punch(fire, minetest.get_node(fire), {
 			is_player = function() return true end,
@@ -2035,7 +2092,8 @@ local function fire_in_world()
 			and empty_refused and plastic_refused and full_on and full_taken
 			and dry_says:find("boiled dry", 1, true) ~= nil and when_dry == ""
 			and still_done:find("sa_animals:fish_cooked", 1, true) ~= nil
-			and burnt:find("sa_animals:fish_burnt", 1, true) ~= nil and burnt_says:find("burnt", 1, true) ~= nil
+			and burnt:find("sa_animals:fish_gutted_burnt", 1, true) ~= nil and burnt_says:find("burnt", 1, true) ~= nil
+			and whole_refused and whole_let_go
 			and while_burning == "" and looks_burnt and burnt_taken
 			and burnt_not_food
 			and fish_on:find("sa_animals:fish", 1, true) ~= nil and took_one and one_at_a_time
@@ -3767,9 +3825,10 @@ local function fish_in_world()
 	local hand_miss = thrust(0.06, "")
 	check("fish: frightened by a player near, not by one creeping until "
 		.. "close; a spear catches one at rest one time in two, a stick one in four, the hand one in twenty; a miss "
-		.. "frightens it; a fish is food",
+		.. "frightens it; a whole fish is not food, a gutted one is",
 		near_walk and not near_creep and speared and got and worn and missed == false
-		and frightened and by_spear and spear_miss == false and by_hand and hand_miss == false and sa_food.FOODS["sa_animals:fish"] ~= nil,
+		and frightened and by_spear and spear_miss == false and by_hand and hand_miss == false
+		and sa_food.FOODS["sa_animals:fish"] == nil and sa_food.FOODS["sa_animals:fish_gutted"] ~= nil,
 		("alarmed walking %s, creeping %s; speared %s, got %s, worn %s; "
 			.. "miss %s frightened %s; by hand %s, hand miss %s"):format(
 			tostring(near_walk), tostring(near_creep), tostring(speared), tostring(got), tostring(worn),

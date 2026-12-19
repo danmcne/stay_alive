@@ -304,6 +304,10 @@ local function cook(pos, body_min, seconds)
 		return
 	end
 	local def, stack = on_fire(meta)
+	if def and not def.done then  -- no longer cooks (a whole fish, since gutting): let go of it
+		take_cooking(pos)
+		return
+	end
 	local before = meta:get_float("cooked")
 	local cooked = before + body_min
 	local need, boils = meta:get_float("need"), meta:get_float("boils")

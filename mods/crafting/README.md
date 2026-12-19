@@ -47,6 +47,9 @@ be used twice: `default:wood, group:wood`.
 		* `after_craft` - Optional. `function(output, taken)` returning the output
 		             stack, to carry state (wear, meta) from the stacks used up
 		             (added for Stay Alive).
+		* `byproducts` - Optional. A list of other items the craft leaves, eg:
+		             `{"sa_animals:offal"}`, each passed through `after_craft` and
+		             given as the output is (added for Stay Alive).
 		* `level`  - level of station required.
 		* `always_known` - If true, this recipe will never need to be unlocked.
 

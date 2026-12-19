@@ -24,17 +24,51 @@ function sa_animals.alarmed(fish_pos, player_pos, sneaking)
 		<= (sneaking and sa_animals.NOTICE_SNEAK or sa_animals.NOTICE) * sa_animals.shyness()
 end
 
+-- A fish as caught, whole. "Gut fish that is more than 10 centimeters long" (FM 21-76,
+-- 1992, p. 95), as these all are: a whole fish is not eaten or roasted (the user,
+-- 2026-12-19: "Since our fish are big, force gutting"), nor used as bait ("why would I
+-- use a fish as bait to catch a fish"). Gutted with a blade at a crafting spot, it gives
+-- the gutted fish and offal (bait), each as far gone as the fish was. Whole, it goes
+-- off as the gutted fish does.
+local GUT_FIRST = "Gut it first, with a blade at a crafting spot."
 minetest.register_craftitem("sa_animals:fish", {
 	description = "Fish",
 	inventory_image = "sa_animals_fish_item.png",
+	on_use = function(stack, user)
+		if user and user:is_player() then
+			minetest.chat_send_player(user:get_player_name(), GUT_FIRST)
+		end
+	end,
 })
--- Brown trout, raw, about 112 kcal per 100 g (UK food tables, by way of sites that
--- copy them); a small one, some 180 g of flesh (game choice). "Cook all freshwater
--- fish to kill parasites" (FM 21-76, 1992, p. 75): raw, one in ten makes you ill
--- (game choice); roasted over a fire in 15 body minutes (game choice), it does not.
-sa_food.register("sa_animals:fish", {kg = 0.18, per_100g = 112, what = "a fish, raw", raw = 1 / 10})
 sa_food.perishable("sa_animals:fish", 1)  -- spoiled in a game day at 20 C (mods/sa_food, spoil.lua)
-sa_food.cookable("sa_animals:fish", "sa_animals:fish_cooked", 15, "Roasted Fish", "a fish, roasted")
+sa_fire.register_cooking("sa_animals:fish", {
+	minutes = function()
+		return nil, GUT_FIRST
+	end,
+})
+crafting.register_recipe({
+	type = "crafting_spot",
+	output = "sa_animals:fish_gutted",
+	items = {"sa_animals:fish"},
+	tools = {"group:blade"},
+	always_known = true,
+	after_craft = sa_food.keep_stage,
+	byproducts = {"sa_animals:offal"},
+})
+
+-- The gutted fish. Brown trout, raw, about 112 kcal per 100 g (UK food tables, by way of
+-- sites that copy them); a small one, some 180 g of flesh (game choice). "Cook all
+-- freshwater fish to kill parasites" (FM 21-76, p. 75): raw, one in ten makes you ill
+-- (game choice); roasted on a fire in 15 body minutes (game choice), it does not.
+minetest.register_craftitem("sa_animals:fish_gutted", {
+	description = "Gutted Fish",
+	inventory_image = "sa_animals_fish_item.png^[multiply:#f0d0c8",
+})
+sa_food.register("sa_animals:fish_gutted", {kg = 0.18, per_100g = 112, what = "a gutted fish, raw", raw = 1 / 10})
+sa_food.perishable("sa_animals:fish_gutted", 1)  -- spoiled in a game day at 20 C (mods/sa_food, spoil.lua)
+sa_food.cookable("sa_animals:fish_gutted", "sa_animals:fish_cooked", 15, "Roasted Fish", "a fish, roasted")
+-- A fish burnt before gutting was forced was "sa_animals:fish_burnt"; worlds keep it.
+minetest.register_alias("sa_animals:fish_burnt", "sa_animals:fish_gutted_burnt")
 
 local function still(p)
 	return STILL[minetest.get_node(p).name]

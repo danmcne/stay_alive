@@ -11,7 +11,16 @@ All notable changes to this project are recorded here. The format follows
   worms, in three stages (fresh, going off, spoiled) that the name and picture show, fast
   in warm air, slowly in the cold, not at all frozen; a stack goes off as one.
 - Raw grubs and worms carry a small risk of illness, one handful in 20. Grubs can be
-  roasted on a fire; worms cannot. Roasting does not freshen it. Eaten going off or
+  roasted on a fire; worms cannot.
+- Gutting: a fish must be gutted, with a blade at a crafting spot, before it is eaten
+  or roasted, giving a gutted fish and offal; cutting up a rabbit or bird gives offal
+  beside the meat. Offal is fish bait, not food, and goes off fastest. A whole fish is
+  no longer bait.
+
+### Fixed
+
+- A thing left on a fire that no longer cooks (a whole fish, from before gutting) is
+  let go of, rather than stopping the game when its time came. Roasting does not freshen it. Eaten going off or
   spoiled it may bring food poisoning within hours: vomiting, which empties the stomach,
   and diarrhoea, for half a day.
 

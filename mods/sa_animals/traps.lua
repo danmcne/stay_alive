@@ -39,7 +39,7 @@ sa_animals.traps = T
 -- 2002, para. 8-61, "If you are tending the fishing line when the fish bites").
 -- Each kind's node stands `node` squares above the square it takes in, and a snare or line
 -- holding a catch shows it (`full`).
-local FISH_BAIT = {["sa_food:worms"] = true, ["sa_food:grubs"] = true, ["sa_animals:fish"] = true,
+local FISH_BAIT = {["sa_food:worms"] = true, ["sa_food:grubs"] = true, ["sa_animals:offal"] = true,
 	["sa_animals:rabbit_meat"] = true, ["sa_animals:bird_meat"] = true}
 T.KINDS = {
 	snare = {takes = "sa_animals:rabbit", catch = {1 / 4, 1 / 2}, eats = 1 / 2, slips = 1, what = "snare",
@@ -413,7 +413,7 @@ end
 
 minetest.register_craftitem("sa_animals:fish_trap", {
 	description = "Fish Trap\n(set it on the bottom of still water, pointing through the water; the place key"
-		.. " with worms, grubs or meat baits it, with an empty hand takes a catch)",
+		.. " with worms, grubs, offal or meat baits it, with an empty hand takes a catch)",
 	inventory_image = "sa_animals_fish_trap.png",
 	on_place = set_in_water("fish_trap", function(pointed)
 		local on = ON[minetest.get_node(pointed.under).name]
@@ -458,7 +458,7 @@ pulled.node_box = {type = "fixed", fixed = {-0.06, -0.5, -0.06, 0.06, -0.46, 0.0
 minetest.register_node("sa_animals:float_under", pulled)
 minetest.register_craftitem("sa_animals:fishing_line", {
 	description = "Fishing Line\n(set it on still water from the bank, pointing at the surface; the place key with"
-		.. " worms, grubs or meat baits it, with an empty hand takes a catch)",
+		.. " worms, grubs, offal or meat baits it, with an empty hand takes a catch)",
 	inventory_image = "sa_animals_fishing_line.png",
 	liquids_pointable = true,
 	on_place = set_in_water("fishing_line", function(pointed)

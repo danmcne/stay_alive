@@ -352,12 +352,23 @@ function crafting.perform_craft(name, inv, listname, outlistname, recipe)
 		imeta:set_string('creator', name)
 	end
 	-- Add output
-	if inv:room_for_item("main", itemstack) then
-	   inv:add_item(outlistname, itemstack)
-	else
-	   local pos = minetest.get_player_by_name(name):get_pos()
-	   minetest.chat_send_player(name, "No room in inventory!")
-	   minetest.add_item(pos, itemstack)
+	local function give(stack)
+		if inv:room_for_item("main", stack) then
+		   inv:add_item(outlistname, stack)
+		else
+		   local pos = minetest.get_player_by_name(name):get_pos()
+		   minetest.chat_send_player(name, "No room in inventory!")
+		   minetest.add_item(pos, stack)
+		end
+	end
+	give(itemstack)
+	-- Stay Alive: what else the craft leaves (offal beside meat), through after_craft too
+	for _, b in ipairs(recipe.byproducts or {}) do
+		local stack = ItemStack(b)
+		if recipe.after_craft then
+			stack = recipe.after_craft(stack, taken) or stack
+		end
+		give(stack)
 	end
 	return true
 end

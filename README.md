@@ -297,14 +297,21 @@ In the game:
   within 6 m, or within 1.5 m of one creeping (the sneak key), and darts off. A
   spear takes a fish at rest one time in two, a fleeing one in eight; a stick struck at
   it (the digging stick) half as often; the hand one in twenty. Reach is short, so from
-  the bank most fish are out of it without a spear. A fish is some 200 kcal, eaten raw for now.
+  the bank most fish are out of it without a spear. A fish must be gutted before it is
+  eaten or roasted ("Gut fish that is more than 10 centimeters long", FM 21-76, p. 95;
+  the user, 2026-12-19: "Since our fish are big, force gutting"): at a crafting spot
+  with a blade, into a gutted fish, some 200 kcal raw or roasted, and offal. Offal is
+  not food (game choice: the manuals keep heart and liver, left out by the user's
+  choice, "just consider meat and offal"), but is bait for fish, and goes off fastest,
+  in half a game day at 20 C. A whole fish is not bait ("why would I use a fish as bait
+  to catch a fish"). The crafting mod gained `byproducts` for this (its README).
   For testing, the setting `stay_alive_test_hunting` makes ten times as many fish and
   rabbits, much less shy, counted apart from the game's own.
 - Rabbits (`mods/sa_animals`): on open ground, about two to a hectare of grass, fewer
   among conifers, in snow and in deserts, in numbers kept as the fish's are. One freezes at a player within 28 m and bolts within 14, or 7 if you
   creep, faster than you run: away, then at a right angle, and so on, and now and then the wrong
   way. At ease, the rabbits or fish of a place keep about one home, and come back to it when chased off. Cut up at a crafting spot with a blade: four pieces of
-  meat, some 170 kcal each, eaten raw for now. The model is a simple one of our own.
+  meat, some 170 kcal each, raw or roasted, and offal. The model is a simple one of our own.
 - Birds (`mods/sa_animals/bird.lua`), three kinds on one body, each standing in for
   the birds of a kind of place, as the rabbit does for hares: the pigeon of woodland
   (pigeons, doves, grouse), roosting in treetops, about two to a hectare of woodland;
@@ -321,7 +328,7 @@ In the game:
   ducks, they roost (treetop, ground, water) and fly off only from one within 2 m who
   does not creep: creep up, and a bird is taken by hand one try in two. Plucked and cut
   up at a crafting spot with a blade: pieces of meat of some 125 g, 170 kcal each, one
-  from a quail, two from a pigeon, three from a duck; eaten raw for now. Their wings
+  from a quail, two from a pigeon, three from a duck, raw or roasted, and offal. Their wings
   beat in flight. The model is our own, of boxes. In heavy rain rabbits go home and keep
   still; fish are unaffected.
 - The spear (two sticks and a blade) reaches 1.2 m further than the hand, and its punch
@@ -339,7 +346,7 @@ In the game:
   it holds one. One trap to a square. Near you, that is a
   rabbit or fish there in the world; away from you, it is worked out when you come back,
   from the animals about and how far their home is. Bait (fruit or trail food for
-  rabbits; worms, grubs or meat for fish) draws the animals whose home is within 16 m,
+  rabbits; worms, grubs, offal or meat for fish) draws the animals whose home is within 16 m,
   and is eaten by one that comes and is not caught. A rabbit left in a cord snare may
   slip free (half within a game day). The place key takes the catch or baits the trap;
   digging takes it up.

@@ -71,6 +71,7 @@ for name, k in pairs(B.KINDS) do
 		tools = {"group:blade"},
 		always_known = true,
 		after_craft = sa_food.keep_stage,  -- as far gone as the bird was
+		byproducts = {"sa_animals:offal"},  -- gutted as it is cut up
 	})
 	sa_food.perishable("sa_animals:" .. name, 2)  -- whole, as its meat (mods/sa_food, spoil.lua)
 end

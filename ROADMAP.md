@@ -1630,7 +1630,7 @@ no sound at all yet (Phase 6, "Sound").
     in 20 (game choice, as for water plants); grubs roast on a fire in five body minutes
     (game choice), into roasted grubs that carry no risk and go off half as slowly again;
     worms are not cooked. Two more planted breaks, both caught.
-- *Gutting and offal* (to build next; the user, 2026-12-10: when there is cooking,
+- *Gutting and offal* (built 2026-12-19, below; the user, 2026-12-10: when there is cooking,
   "offal (of fish, rabbit, birds) may be bait too"; 2026-12-19: "it seems like it should
   be very soon"). Now a whole rabbit or bird is cut up at a crafting spot with a blade
   into meat alone, and a fish is not gutted at all: it is eaten, roasted and used as
@@ -1644,6 +1644,21 @@ no sound at all yet (Phase 6, "Sound").
   as food, a refinement for later). To settle with the user: whether a whole fish can
   still be eaten or roasted without gutting (with a higher risk, say), or must be gutted
   first; and whether fish keep their place in the bait list whole, beside offal.
+  *Built 2026-12-19*, the user having settled both: "why would I use a fish as bait to
+  catch a fish ... I might use a *piece* of a rabbit or bird, but never a whole fish.
+  Don't worry about craw, heart, liver or feet, just consider meat and offal. Since our
+  fish are big, force gutting." A whole fish (as a trap, line or spear takes it) is
+  gutted at a crafting spot with a blade into a gutted fish, the food, raw or roasted,
+  and offal; a rabbit or bird cut up gives its meat and offal. Both keep how far gone
+  the animal was. A whole fish is not food (eating it says to gut it first), not roasted
+  (the fire refuses it with the same words), and not bait; offal is bait, not food, and
+  goes off in half a game day at 20 C (game choice). The crafting mod's recipes gained
+  `byproducts`, a list of other items a craft leaves, each passed through after_craft.
+  A fish burnt before this was `sa_animals:fish_burnt`, kept by an alias. A whole fish
+  already on a fire in a saved world would have stopped the game when it came due (its
+  cooking entry has no `done`); the fire now lets go of anything on it that no longer
+  cooks, as it does when it burns out. Nine planted breaks, all caught (the last by the
+  game stopping, which is that failure itself).
   - *A stack goes off as one* (the user, 2026-12-19, asked what happens to a spoiling
     fish with a full inventory; then: "Your choice to spoil a whole stack is fine, just
     make sure the choice is in the readme"). Nothing is split off, so no room is needed;
