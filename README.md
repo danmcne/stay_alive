@@ -238,7 +238,9 @@ In the game:
   the items: an apple 95 kcal, a handful of blueberries 57, a packet of the kit's trail
   food 500; a handful of grubs 37, of worms 13; a water lily's rhizome, peeled, 240, a
   cattail's, chewed, 60; a dandelion, leaves and root, 22; kelp 86. Digging a rotting log,
-  or the earth under one, finds grubs and worms now and then where the ground is not cold.
+  or the earth under one, finds grubs and worms now and then where the ground is not cold;
+  they are eaten raw, safely (Larsen ed., 2017, ch. 8: soft-shelled insects raw, worms
+  after purging, which the game takes as done).
   Cattails stand in water a square deep and water lilies float on water a square or two
   deep, each in patches (a pond ringed with them, the next bare); cattails not in the
   cold, nor at the shores of the deserts, only at their springs; a cattail dug gives its
@@ -268,11 +270,17 @@ In the game:
   Not yet: wounds and their infections, mushrooms eaten at a risk, the metabolic cost of
   a fever.
 - Food that goes off (`mods/sa_food/spoil.lua`). Fish and meat, raw or roasted, and whole
-  rabbits and birds, go off in three stages, fresh, going off, spoiled, which the name
-  and the picture show. A stack moves on a stage by chance, at a rate the air where it is
-  carried sets, rather than by its age, so like stages stack. Game choices, for want of
+  rabbits and birds, and grubs and worms, go off in three stages, fresh, going off,
+  spoiled, which the name and the picture show. A stack moves on a stage by chance, at a
+  rate the air where it is carried sets, rather than by its age, so like stages stack.
+  A whole stack goes off as one, all the fish in a slot together, in the slot where it
+  lies, so a full inventory never needs room for it (my choice, which the user accepted,
+  2026-12-19: one at a time would need a free slot, or a rule for when there is none).
+  On average each fish keeps as long as it would alone; splitting or joining stacks
+  changes only whether they go together or scattered. Game choices, for want of
   a source to hand: at 20 C a raw fish is spoiled in about a game day, raw meat and whole
-  animals in about two, roasted food in half as long again; a fifth as fast near 0 C;
+  animals, grubs and worms in about two, roasted food in half as long again; a fifth as
+  fast near 0 C;
   not at all at 0 C or below. Roasting and cutting up keep the stage ("Cooking does not
   ensure that spoiled fish will be edible", FM 21-76, p. 95). Eaten going off, one in
   four poisons you; spoiled, three in four (game choices). Food spoils only in your

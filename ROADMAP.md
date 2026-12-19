@@ -1609,6 +1609,23 @@ no sound at all yet (Phase 6, "Sound").
     no players.
   - *Not yet*: smoking and drying, salting; plants going off (FM 21-76, p. 100: "do not eat
     any fruit that is starting to spoil"); food spoiling in a trap.
+  - *Grubs and worms* (the user, 2026-12-19: "Grubs can't be cooked, I assume worms can't
+    either ... maybe grubs one could cook? Maybe not? Can eating raw grubs and worms give
+    illness? Do worms and grubs spoil?"). The manuals: "Insects that have a hard outer
+    shell such as beetles and grasshoppers will have parasites. Cook them before eating.
+    ... You can eat most soft-shelled insects raw" (Larsen ed., 2017, ch. 8): grubs are
+    soft beetle larvae, safe raw, so nothing to cook them for; worms, dropped "into clean,
+    potable water for about fifteen minutes ... will naturally purge or wash themselves
+    out, after which you can eat them raw" (same; FM 21-76, p. 73). So both stay
+    uncooked and carry no risk raw; purging is not done in the game, the worms counted
+    as purged (game simplification). They did not go off; now they do, as meat, spoiled
+    in two game days at 20 C (game choice: gathered, they die in a pocket and rot), and
+    going off or spoiled they may poison you as other food does. As bait they serve at
+    any stage, and bait set in a trap keeps. Two planted breaks, both caught.
+  - *A stack goes off as one* (the user, 2026-12-19, asked what happens to a spoiling
+    fish with a full inventory; then: "Your choice to spoil a whole stack is fine, just
+    make sure the choice is in the readme"). Nothing is split off, so no room is needed;
+    in the README, under food that goes off.
 - *Flaky checks, seen 2026-12-17*: in some 15 runs of the checks, two different
   stochastic checks failed once each and passed on rerun: the bait check (also seen
   on 2026-12-10, then put down to neighbouring blocks and fixed) and the fish trap's
@@ -1657,6 +1674,14 @@ stay as stumps, so cut the trunk above them); and the log lands as a falling tre
 does, the block k up landing k out, dropping from that height (a low rise or wall
 takes it on top; a wall higher than the falling trunk stops it). Felled logs are
 green wood (meta `green`, read by sa_fire). Not yet: it hurts nothing it lands on.
+To do (the user, 2026-12-19, not to be built now): "if a tree can't fall the direction
+it should (away from the player) because of an immediate obstruction there, then it
+should fall to one side, or if it can't, it should fall toward the player, injuring
+them". Now a tree falls away from the feller along the nearer axis, and something solid
+at the trunk's height stops it there, what would lie beyond dropping as items; with an
+obstruction right beside the stump, the whole tree drops as items. Planned: try away,
+then either side across it, then back toward the feller, who is hurt by it (Phase 5,
+injuries); a tree with no way to fall at all stays standing, or drops as now.
 The user's play: it mostly works, if the tree is felled where there is room; but
 the leaves turned straight into the sticks they drop (the user wanted them, for a
 lean-to), there was usually a single block floating near where the top had been

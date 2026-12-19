@@ -22,10 +22,14 @@ local FOODS = {
 	-- under it (below). Beetle larvae: 490 kcal per 100 g of dry matter (a review of
 	-- edible insects' composition, Coleoptera, known from a search summary), at some
 	-- 62% water (from memory), about 185 kcal fresh. Earthworms: no figure found;
-	-- about 65 kcal per 100 g fresh, an estimate (game choice). "You can eat most
-	-- soft-shelled insects raw"; worms, after purging in clean water, "you can eat
-	-- them raw" (The Official U.S. Army Survival Handbook, Larsen ed., 2017, ch. 8;
-	-- purging, and illness from not doing it, wait for Phase 5).
+	-- about 65 kcal per 100 g fresh, an estimate (game choice). Safe raw, and not
+	-- cooked: "Insects that have a hard outer shell such as beetles and grasshoppers will
+	-- have parasites. Cook them before eating. ... You can eat most soft-shelled insects
+	-- raw" (grubs are soft beetle larvae); worms, dropped "into clean, potable water for
+	-- about fifteen minutes. The worms will naturally purge or wash themselves out, after
+	-- which you can eat them raw" (The Official U.S. Army Survival Handbook, Larsen ed.,
+	-- 2017, ch. 8; FM 21-76, p. 73). Purging is not done in the game: worms count as
+	-- purged (game simplification). Gathered, they die and go off as meat does (below).
 	["sa_food:grubs"] = {kg = 0.02, per_100g = 185, what = "a handful of grubs"},
 	["sa_food:worms"] = {kg = 0.02, per_100g = 65, what = "a handful of worms"},
 	-- Wild plants that Minetest Game has, as the manuals' food plants they look like.
@@ -172,6 +176,11 @@ end
 
 -- Roasted over the fire (FM 21-76, p. 75: "You can impale a whole fish on a stick and
 -- cook it over an open fire"); the times are game choices.
+-- Grubs and worms go off as meat does, spoiled in two game days at 20 C (game choice;
+-- spoil.lua). As bait they serve at any stage.
+sa_food.perishable("sa_food:grubs", 2)
+sa_food.perishable("sa_food:worms", 2)
+
 sa_food.cookable("sa_food:water_lily_root", "sa_food:water_lily_root_cooked", 20, "Roasted Water Lily Rhizome",
 	"a water lily rhizome, roasted")
 sa_food.cookable("sa_food:cattail_root", "sa_food:cattail_root_cooked", 20, "Roasted Cattail Rhizome",
