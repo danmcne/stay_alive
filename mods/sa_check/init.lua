@@ -467,8 +467,8 @@ local function run()
 	-- not; raw, it may also infect. Vomiting empties the stomach.
 	do
 		local Sp = sa_food
-		local function FOODS_RAW_FREE(name)  -- eaten raw, no risk of infection
-			return Sp.FOODS[name] ~= nil and Sp.FOODS[name].raw == nil
+		local function raw_risk(name)  -- eaten raw, the risk of infection
+			return Sp.FOODS[name] and Sp.FOODS[name].raw or 0
 		end
 		local rate20, rate_near0 = Sp.spoil_rate("sa_animals:fish", 20), Sp.spoil_rate("sa_animals:fish", 0.5)
 		local rates = math.abs(rate20 - 2) < 1e-9 and Sp.spoil_rate("sa_animals:fish", 0) == 0
@@ -478,8 +478,10 @@ local function run()
 			and Sp.spoil_rate("sa_animals:pigeon", 20) > 0 and Sp.spoil_rate("sa_food:cattail_root", 20) == 0
 			and math.abs(Sp.spoil_rate("sa_food:grubs", 20) - 1) < 1e-9
 			and math.abs(Sp.spoil_rate("sa_food:worms", 20) - 1) < 1e-9
-			and FOODS_RAW_FREE("sa_food:grubs") and FOODS_RAW_FREE("sa_food:worms")
-			and sa_fire.cooking["sa_food:grubs"] == nil and sa_fire.cooking["sa_food:worms"] == nil
+			and raw_risk("sa_food:grubs") > 0 and raw_risk("sa_food:worms") > 0
+			and raw_risk("sa_food:grubs_cooked") == 0 and sa_fire.cooking["sa_food:grubs"] ~= nil
+			and sa_fire.cooking["sa_food:worms"] == nil
+			and math.abs(Sp.spoil_rate("sa_food:grubs_cooked", 20) - 1 / 1.5) < 1e-9
 		-- An inventory of a fish, a roasted fish, an apple; looked at with chance always,
 		-- never, and frozen.
 		local list = {ItemStack("sa_animals:fish 3"), ItemStack("sa_animals:fish_cooked"), ItemStack("default:apple")}
@@ -527,7 +529,8 @@ local function run()
 		local b = {fluids = {stomach = 0.6, deficit = 0}, effort = {gut = 9e5, gut_kg = 0.3}}
 		sa_body.vomit(b)
 		local emptied = b.fluids.stomach == 0 and b.effort.gut == 0 and b.effort.gut_kg == 0
-		check("food goes off: fish and meat, raw or roasted, whole animals, grubs and worms (safe raw, not cooked), "
+		check("food goes off: fish and meat, raw or roasted, whole animals, grubs and worms (raw, a risk; grubs "
+			.. "roast, worms not), "
 			.. "by chance at the air's rate (a raw fish in a day at 20 C, meat, grubs and worms in two, roasted half "
 			.. "as long again, a fifth as fast near 0 C, frozen not "
 			.. "at all); only the stage is kept, so like stages stack and fresh is a plain item; the name and picture "

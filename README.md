@@ -239,8 +239,9 @@ In the game:
   food 500; a handful of grubs 37, of worms 13; a water lily's rhizome, peeled, 240, a
   cattail's, chewed, 60; a dandelion, leaves and root, 22; kelp 86. Digging a rotting log,
   or the earth under one, finds grubs and worms now and then where the ground is not cold;
-  they are eaten raw, safely (Larsen ed., 2017, ch. 8: soft-shelled insects raw, worms
-  after purging, which the game takes as done).
+  raw, one handful in 20 makes you ill (game choice; "you should, if possible, thoroughly
+  cook all food sources whenever possible to avoid illness", Larsen ed., 2017, ch. 8);
+  grubs can be roasted on a fire, worms not.
   Cattails stand in water a square deep and water lilies float on water a square or two
   deep, each in patches (a pond ringed with them, the next bare); cattails not in the
   cold, nor at the shores of the deserts, only at their springs; a cattail dug gives its

@@ -1622,6 +1622,28 @@ no sound at all yet (Phase 6, "Sound").
     in two game days at 20 C (game choice: gathered, they die in a pocket and rot), and
     going off or spoiled they may poison you as other food does. As bait they serve at
     any stage, and bait set in a trap keeps. Two planted breaks, both caught.
+    Then the user: "I'm not sure I agree with 'no risk of eating raw worms and grubs' ...
+    let's give some risk, and allow cooking of grubs, if not worms." Larsen's same
+    section bears that out: "Some classes of animals and insects may be eaten raw if
+    necessary, but you should, if possible, thoroughly cook all food sources whenever
+    possible to avoid illness." Now raw grubs and raw worms each make you ill one handful
+    in 20 (game choice, as for water plants); grubs roast on a fire in five body minutes
+    (game choice), into roasted grubs that carry no risk and go off half as slowly again;
+    worms are not cooked. Two more planted breaks, both caught.
+- *Gutting and offal* (to build next; the user, 2026-12-10: when there is cooking,
+  "offal (of fish, rabbit, birds) may be bait too"; 2026-12-19: "it seems like it should
+  be very soon"). Now a whole rabbit or bird is cut up at a crafting spot with a blade
+  into meat alone, and a fish is not gutted at all: it is eaten, roasted and used as
+  bait whole. The manuals: "Gut fish that is more than 10 centimeters long" (FM 21-76,
+  p. 95; the game's fish, some 180 g of flesh, is well over that); "Remove the entrails
+  from smaller game by splitting the body open and pulling them out with the fingers"
+  (p. 96); birds, "Use the feathers for insulation, the entrails and feet for bait"
+  (p. 178). Proposed: gutting a fish at a crafting spot with a blade gives the fish,
+  gutted, and offal; cutting up a rabbit or bird gives its meat and offal; offal is fish
+  bait (and goes off, fast), not food (game choice: the manuals keep the heart and liver
+  as food, a refinement for later). To settle with the user: whether a whole fish can
+  still be eaten or roasted without gutting (with a higher risk, say), or must be gutted
+  first; and whether fish keep their place in the bait list whole, beside offal.
   - *A stack goes off as one* (the user, 2026-12-19, asked what happens to a spoiling
     fish with a full inventory; then: "Your choice to spoil a whole stack is fine, just
     make sure the choice is in the readme"). Nothing is split off, so no room is needed;

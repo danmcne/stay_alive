@@ -22,16 +22,19 @@ local FOODS = {
 	-- under it (below). Beetle larvae: 490 kcal per 100 g of dry matter (a review of
 	-- edible insects' composition, Coleoptera, known from a search summary), at some
 	-- 62% water (from memory), about 185 kcal fresh. Earthworms: no figure found;
-	-- about 65 kcal per 100 g fresh, an estimate (game choice). Safe raw, and not
-	-- cooked: "Insects that have a hard outer shell such as beetles and grasshoppers will
-	-- have parasites. Cook them before eating. ... You can eat most soft-shelled insects
-	-- raw" (grubs are soft beetle larvae); worms, dropped "into clean, potable water for
-	-- about fifteen minutes. The worms will naturally purge or wash themselves out, after
-	-- which you can eat them raw" (The Official U.S. Army Survival Handbook, Larsen ed.,
-	-- 2017, ch. 8; FM 21-76, p. 73). Purging is not done in the game: worms count as
-	-- purged (game simplification). Gathered, they die and go off as meat does (below).
-	["sa_food:grubs"] = {kg = 0.02, per_100g = 185, what = "a handful of grubs"},
-	["sa_food:worms"] = {kg = 0.02, per_100g = 65, what = "a handful of worms"},
+	-- about 65 kcal per 100 g fresh, an estimate (game choice). "You can eat most
+	-- soft-shelled insects raw" (grubs are soft beetle larvae), and worms, dropped "into
+	-- clean, potable water for about fifteen minutes ... will naturally purge or wash
+	-- themselves out, after which you can eat them raw"; but "Some classes of animals and
+	-- insects may be eaten raw if necessary, but you should, if possible, thoroughly cook
+	-- all food sources whenever possible to avoid illness" (The Official U.S. Army
+	-- Survival Handbook, Larsen ed., 2017, ch. 8; FM 21-76, p. 73). So raw, one handful
+	-- in 20 makes you ill (the user, 2026-12-19: "let's give some risk"; the rate a game
+	-- choice, as for water plants); grubs can be roasted, worms not ("allow cooking of
+	-- grubs, if not worms"). Purging is not done in the game. Gathered, they die and go
+	-- off as meat does (below).
+	["sa_food:grubs"] = {kg = 0.02, per_100g = 185, what = "a handful of grubs, raw", raw = 1 / 20},
+	["sa_food:worms"] = {kg = 0.02, per_100g = 65, what = "a handful of worms", raw = 1 / 20},
 	-- Wild plants that Minetest Game has, as the manuals' food plants they look like.
 	-- Dandelion: "All parts are edible. Eat the leaves raw or cooked. Boil the roots as
 	-- a vegetable" (FM 21-76, 1992, app. B, p. 400): a plant, leaves and root, some 50 g
@@ -180,6 +183,8 @@ end
 -- spoil.lua). As bait they serve at any stage.
 sa_food.perishable("sa_food:grubs", 2)
 sa_food.perishable("sa_food:worms", 2)
+-- Grubs roast in five body minutes, a handful being small (game choice).
+sa_food.cookable("sa_food:grubs", "sa_food:grubs_cooked", 5, "Roasted Grubs", "a handful of grubs, roasted")
 
 sa_food.cookable("sa_food:water_lily_root", "sa_food:water_lily_root_cooked", 20, "Roasted Water Lily Rhizome",
 	"a water lily rhizome, roasted")
