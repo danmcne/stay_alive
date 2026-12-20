@@ -3,8 +3,8 @@
 -- Pure Lua, no engine calls: mods/sa_body/player.lua runs it for each player, and
 -- mods/sa_check tests it directly. The state is {deficit, stomach}, litres: the
 -- body fluids lost and not yet made up, and what has been drunk and is not yet
--- taken up. It runs on the reserve's clock (body time as game time), so a game day
--- costs a day's water.
+-- taken up. It runs on its own clock, half of game time (minetest.conf,
+-- stay_alive_water_clock), so a game day costs half a day's water.
 
 local F = {}
 

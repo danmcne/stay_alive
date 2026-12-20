@@ -209,10 +209,13 @@ In the game:
   light on it. A log from a felled or living tree stays green wood when carried.
 - Water (`mods/sa_body/fluids.lua`, `mods/sa_water`). The body loses water in breath,
   through the skin and as sweat (the heat model's figures, more with work and heat)
-  and as urine, on the reserve's clock: some two litres a game day at rest in mild
-  air (FM 21-76, 1992: 2 to 3 litres a day at 20 C, p. 16). Thirsty at 2% of the body's
-  fluids, weak and slower from 5%, a crawl at 10%, dead at 15% (pp. 16-17); with nothing
-  to drink, some five game days at rest. Drink by hand (the place key at water, a
+  and as urine: some two litres a body day at rest in mild air (FM 21-76, 1992: 2 to 3
+  litres a day at 20 C, p. 16). Water runs on its own clock, half of game time, as heat
+  runs on one of its own (`stay_alive_water_clock`, 0.5), so a game day costs half a
+  day's water, about a litre at rest (the user, 2026-12-20, finding drinking came too
+  often: "maybe reduce water loss by about half?"). Thirsty at 2% of the body's fluids,
+  weak and slower from 5%, a crawl at 10%, dead at 15% (pp. 16-17); with nothing to
+  drink, some ten game days at rest. Drink by hand (the place key at water, a
   quarter litre a sip, thirsty or not, a litre at a time, as the stomach passes it on
   at a litre an hour) or from a bottle (the kit's, a litre, full at the start: the use
   key drinks, the place key at water fills it); each sip says how much, and the bottle shows

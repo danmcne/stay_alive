@@ -28,6 +28,12 @@ local function energy_clock()
 	return tonumber(minetest.settings:get("stay_alive_energy_clock")) or 1
 end
 
+-- The body's water runs slower than game time, as heat does: the sources' litres a
+-- day hold per body hour, and a game day is half a body day for water (minetest.conf).
+local function water_clock()
+	return tonumber(minetest.settings:get("stay_alive_water_clock")) or 0.5
+end
+
 -- A body runs only during a life, which begins with the clothes it is dressed in
 -- (M.begin_life, called by mods/sa_start); until then `clothing` is nil.
 local bodies = {}  -- by player name: {state, water (in the clothes), effort, fluids, ill, clothing, hud, out}
@@ -622,8 +628,8 @@ function M.advance(b, sit, real_seconds, game_minutes, climb, swim)
 	-- took long to dry, even by a fire, and should dry in time from body heat alone); on
 	-- the heat clock it took some five times as long.
 	b.water = W.cloth_water(b.water, sit, out, game_minutes, P.area_core, P.area_limbs, HEAD_SHARE)
-	if b.fluids then  -- on the reserve's clock
-		F.step(b.fluids, out.water_loss, game_minutes * energy_clock() / 60, loss)
+	if b.fluids then  -- on its own clock
+		F.step(b.fluids, out.water_loss, game_minutes * water_clock() / 60, loss)
 	end
 	if b.ill then  -- on the reserve's clock too
 		out.illness = I.step(b.ill, game_minutes * energy_clock() / 60, math.random)

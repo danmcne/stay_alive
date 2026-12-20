@@ -832,7 +832,8 @@ sources support.
 
 *Status: water begun (2026-12-03), at the user's "let's continue with the plan".*
 Body fluids (`mods/sa_body/fluids.lua`): a deficit and a stomach, in litres, on the
-reserve's clock. Losses: the heat model's water_loss (sweat, skin, breath; 46 g/h at
+reserve's clock (on a water clock of its own, half of game time, since 2026-12-20:
+below, Phase 5). Losses: the heat model's water_loss (sweat, skin, breath; 46 g/h at
 rest at 20 C, 148 walking) and 1.0 L a day of urine and faeces, falling to FM 21-76's
 0.5 L minimum (p. 17) as thirst sets in, so a day of some walking costs about 2.9 L
 against FM 21-76's "2 to 3 liters" at 20 C (p. 16). Stages as shares of body fluids,
@@ -1659,6 +1660,56 @@ no sound at all yet (Phase 6, "Sound").
   cooking entry has no `done`); the fire now lets go of anything on it that no longer
   cooks, as it does when it burns out. Nine planted breaks, all caught (the last by the
   game stopping, which is that failure itself).
+- *Play-test, 2026-12-19/20* (world `spoilfish`), and what came of it:
+  - *Water, too often* ("On longer play, I have to drink water quite a bit ... maybe
+    reduce water loss by about half?"). The log has a litre drunk every 11 to 16 real
+    minutes (18:25, 18:36, 18:52, 20:07), as the model gives: 2.9 L a day of some
+    walking, and more for a player moving most of the time, against a 40-minute day.
+    Built: water on its own clock, half of game time (`stay_alive_water_clock`, 0.5),
+    as heat has had one (0.21): the sources' litres a day hold per body hour, sweat,
+    urine, the stomach and the diarrhoea alike, and a game day costs half a day's
+    water. Food and illness keep the reserve's clock, so an infection still shows
+    about a game day on. Checked through M.advance; the planted break (water back on
+    game time) caught.
+  - *Overdressed*: the save had the player in the prepared kit's winter clothing (3.27
+    clo: a turtleneck, a down jacket, ski trousers, gloves, a poncho), which cannot yet
+    be taken off. Measured (three body hours, the heat model, a diagnostic since
+    removed): moving in it, some 177 g/h of sweat and breath even at 0.5 C, against 66
+    in 1 clo, and the core at 37.5 C at 0.5 C air, 38.3 at 6.8, 39.2 at 13.1, 40.3 at
+    19.4; still, 25 to 102 g/h. So the clothing tab (Phase 6, "to take off clothes that
+    are too warm") matters for water as much as for heat, and should come soon; and the
+    game shows no sign of overheating, which it should (FM 21-76's rule for clothing in
+    the cold, "O - Avoid overheating", p. 148).
+  - *Illness not seen* ("I'm not sure if I was able to induce any sickness ... there
+    was no indication of vomiting and the character didn't seem to move more slowly").
+    The log has three raw gutted fish eaten at 20:05, unboiled still water drunk at
+    20:07, and gutted fish at 12:15 and 12:21 next day, then the game left at 12:22.
+    The world has run some 3.5 hours unpaused in all (env_meta game_time 12797 s), so
+    it sat paused overnight, and an infection, some 30 to 50 real minutes of play
+    after, could not have shown; the save has nothing pending (`ill={}`), so no roll
+    took. Fresh, three raw fish miss an infection 73 times in 100; spoiled, two fish
+    miss poisoning 1 time in 16. The stage of what was eaten is not recorded (no fish
+    were left; the worms read "going off", so spoiling works in play). The wiring was
+    read again and found sound; the player loop that sends the messages is the one part
+    no check reaches (no players on the check server). Illness does not slow walking:
+    its effects are water lost, food wasted, fever and vomiting, and weakness only as
+    the water runs out. To settle with the user: a felt sign of illness (slower,
+    tiring sooner); a test setting to make every risk certain, for play-testing.
+  - *Hooks and gorges* ("Do fishhooks have a higher catch rate than carved gorges?"):
+    no, one fish in two either way, and the line does not keep which it has. The
+    manuals give no rates, but say a gorge holds only when swallowed deep ("Allow the
+    fish to swallow the bait to get the gorge as far down its throat before the gorge
+    sets itself", Larsen ed., 2017, ch. 8), where a barbed hook sets on the bite.
+    Proposed: a gorge takes fewer, say one in three against a hook's one in two (game
+    choice), the line keeping which it has.
+  - *Eggs* ("What about bird eggs? Maybe they are only available in certain
+    seasons?"). FM 21-76: "Nesting birds present another food source--eggs. Remove all
+    but two or three eggs from the clutch, marking the ones that you leave. The bird
+    will continue to lay more eggs to fill the clutch" (p. 77). The game has no seasons
+    (Exile's climate is not taken), and fruit stood in for its season by being rare
+    (sa_food, fewer fruiting trees). Proposed, the same way: nests, rare, where each
+    bird lives (quail on the ground in grass, pigeons in trees, ducks by still water),
+    a few eggs, refilling slowly if some are left. Not built.
   - *A stack goes off as one* (the user, 2026-12-19, asked what happens to a spoiling
     fish with a full inventory; then: "Your choice to spoil a whole stack is fine, just
     make sure the choice is in the readme"). Nothing is split off, so no room is needed;

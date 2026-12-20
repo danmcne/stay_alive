@@ -1336,7 +1336,8 @@ local function run()
 				100 * left, 100 * by_fire))
 	end
 	-- Water through M.advance, as in play: half a warm game day standing costs the body
-	-- fluids, and digging through it more (sweat).
+	-- fluids, and digging through it more (sweat); on the water's clock, half of game
+	-- time, it costs about half what it would on game time.
 	do
 		local function half_day(activity)
 			local b = {state = M.neutral_state(), water = 0, effort = E.fresh(), fluids = sa_body.fluids.fresh(),
@@ -1349,8 +1350,15 @@ local function run()
 			return b.fluids.deficit
 		end
 		local still, digging = half_day("still"), half_day("digging")
-		check("half a warm game day costs water, more when working", still > 0.5 and digging > still + 0.5,
-			("standing %.2f L, digging %.2f L"):format(still, digging))
+		local clock = minetest.settings:get("stay_alive_water_clock")
+		minetest.settings:set("stay_alive_water_clock", "1")
+		local still_game_time = half_day("still")
+		minetest.settings:set("stay_alive_water_clock", clock)
+		local share = still / still_game_time
+		check("half a warm game day costs water, more when working, about half what it would on game time",
+			still > 0.25 and digging > still + 0.25 and share > 0.45 and share < 0.6,
+			("standing %.2f L, digging %.2f L; standing on game time %.2f L (%.2f of it)"):format(still, digging,
+				still_game_time, share))
 	end
 	-- A dry grassland night, unprepared, lying on bedding, through M.advance: a clear
 	-- sky costs more of the reserve than an overcast one; a roof keeps the sky off

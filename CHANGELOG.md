@@ -17,6 +17,9 @@ All notable changes to this project are recorded here. The format follows
   beside the meat. Offal is fish bait, not food, and goes off fastest. A whole fish is
   no longer bait.
 
+- The body's water runs on its own clock, half of game time, so a game day costs half
+  a day's water and drinking comes half as often.
+
 ### Fixed
 
 - A thing left on a fire that no longer cooks (a whole fish, from before gutting) is
