@@ -13,8 +13,8 @@
 -- refills from it. Food eaten waits in the stomach, and as it is taken up it tops
 -- up the reserve first, the rest going to fat. Either store makes up what the other
 -- lacks; with both empty, the body has starved. Energy is conserved throughout.
--- Climbing is counted as an event, once in each stock, at the efficiencies of
--- positive and negative work. Every number gives its source or says it is a game choice.
+-- Climbing is counted as an event, once in each stock (as heat, on this one's clock), at
+-- the efficiencies of positive and negative work. Every number gives its source or says it is a game choice.
 
 local E = {}
 

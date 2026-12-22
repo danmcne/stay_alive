@@ -25,21 +25,26 @@ and flint.
 After two reviews (Codex; DeepSeek) and the user's answer: "let's modify the plan to
 build removable clothing and overheating next".
 
-1. **Removable clothing.** A tab for what you wear, as in Exile (Phase 6, "Inventory"):
-   the garments of each kit put on and taken off one by one, their insulation from the
-   measured sets (`tools/derive_clothing.py`). The body model already takes insulation
-   for the core and the limbs. Measured with the game's Lua, eight hours' walking a day:
-   the winter kit costs 3.1 L a game day at 4 to 14 C and 3.7 at 12 to 22, the jumper
-   and jeans 1.9 and 2.2.
-2. **Overheating.** Signs you can act on (sweating, then too hot), and a consequence:
-   now there is none. Walking in the winter kit at 21 to 31 C the core reached 42.4 C
-   and nothing happened. The stages and their effects from the manuals (FM 21-76), as
-   for cold.
-3. **The heat of work.** Climbing, running and hard work with the arms put their whole
-   heat into the body on the heat clock, where walking puts 0.21 of its: for the same
-   fuel they warm you some five times as much (`M.advance`). To be set right with
-   overheating, since it decides when you overheat, with a check that heat and fuel
-   agree.
+1. **Removable clothing** (built 2026-12-22; the user: "use the character style tab from
+   'inventory' similar to Exile"): `mods/sa_clothing`. Slots and a picture of the
+   character, as in Exile; garments one of a kind. Each garment's insulation, on each of
+   JOS-3's seventeen parts, is the difference between two measured ensembles, and the
+   kits' garments add up to their ensembles (core and limbs within 5%, the whole within
+   10%); that layers simply add is a simplification. The clothes' water stays one stock,
+   divided by how much cloth each garment is. Pictures drawn by `tools/draw_clothing.py`
+   on Minetest Game's character. A life saved before is dressed in the kit it began with.
+   Not yet: sweat soaking the clothes, wet clothes hung by a fire to dry, the hood up or
+   down, shoes off (cold feet, cuts), clothes made in the wild.
+2. **Overheating** (built 2026-12-22): from the core's temperature, overheating at 38.5
+   C, heat exhaustion at 39.5, heatstroke at 40.5 (FM 3-05.70, 4-106), which kills as
+   blacking out from cold does; full speed up to 39 C, half at 40.5. Walking at 20 C in
+   the winter kit: overheating after 6.3 game hours, heatstroke after 13.5; at 10 C,
+   overheating after 10.9 and no heatstroke in a day; standing at 20 C, never. Without
+   the jacket and gloves, never at 20 C; at 30 C, after 10.6.
+3. **The heat of work** (built 2026-12-22): climbing, running and hard work with the arms
+   had put their whole heat into the body on the heat clock, where walking puts 0.21 of
+   its, and so warmed some five times as much for the same fuel. Now by game time, as
+   the reserve burns it; a check that heat and fuel agree.
 4. **Play two starts past the first night**, one by a pond rich in lilies and one with
    little water or food near: do weather, supplies and the local catch still make you
    change plans?
@@ -1926,8 +1931,9 @@ energy and falls when it is heavy (Trade-offs, at the top). The trash slot moved
 the inventory up beside the recipe search, as Minetest Game's creative page and
 Exile's other pages have it (built 2026-12-04, `mods/crafting/stations.lua`, whose
 page replaces the one `mods/crafting/gui.lua` makes, Exile's, left unchanged).
-A tab for what you wear, as in Exile, to take off clothes that are too warm, and
-perhaps to see where and how you are hurt (Phase 5).
+A tab for what you wear, as in Exile, to take off clothes that are too warm (built
+2026-12-22, `mods/sa_clothing`: Next, at the top), and perhaps to see where and how you
+are hurt (Phase 5).
 
 ## Phase 7: Balance and release
 

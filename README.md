@@ -45,13 +45,13 @@ You choose at the start of each life.
 
 | Condition | What you wear | What you carry |
 |---|---|---|
-| Prepared | Turtleneck, hooded down jacket, ski trousers, gloves (3.3 clo), poncho | Steel axe, sheath knife, sharpening stone, flint and steel, lighter, tarp, sleeping pad, nylon cord, fish hooks, lantern, steel water bottle, a day's food, field guide, phone (charged), banknotes, shoelaces |
-| Partly prepared | T-shirt, long-sleeved shirt, jumper, jeans (1.1 clo) | Pocket knife, lighter, plastic water bottle, phone (60%), banknotes, shoelaces |
-| Unprepared | T-shirt and jeans (0.6 clo) | Lighter, phone (25%), banknotes, shoelaces |
+| Prepared | Turtleneck, hooded down jacket, ski trousers, gloves, sports shoes (3.4 clo), poncho | Steel axe, sheath knife, sharpening stone, flint and steel, lighter, tarp, sleeping pad, nylon cord, fish hooks, lantern, steel water bottle, a day's food, field guide, phone (charged), banknotes, shoelaces |
+| Partly prepared | T-shirt, long-sleeved shirt, jumper, jeans, trainers (1.0 clo) | Pocket knife, lighter, plastic water bottle, phone (60%), banknotes, shoelaces |
+| Unprepared | T-shirt, jeans, trainers (0.5 clo) | Lighter, phone (25%), banknotes, shoelaces |
 
 The clothing is insulation measured on a thermal manikin, part by part (Lee, Zhang
-and Arens, as tabulated in pythermalcomfort), combined for the model's core and limbs
-by `tools/derive_clothing.py`.
+and Arens, as tabulated in pythermalcomfort). `tools/derive_clothing.py` splits the
+measured outfits into garments, which add up to them again.
 
 ## What works now
 
@@ -142,6 +142,19 @@ In the game:
   temperatures, your core, limb and skin temperatures, and the heat lost by cause
   against the heat made. Limbs below 32 °C slow you down; at 28 °C they fail; a core
   below 30 °C is a blackout, and alone in the cold that kills you.
+- Clothes (`mods/sa_clothing`). The inventory's Character tab, after Exile's, has slots
+  for what you wear beside a picture of you wearing it: move a garment there to put it
+  on, out to take it off (shift-click does either). One of each kind is worn: undershirt,
+  shirt, jumper, jacket, trousers, gloves, shoes, poncho. The tab gives the insulation of
+  what you have on and how you are, in words. Taken off, a wet garment keeps its share
+  of the water, and brings it back; it does not dry while carried. Clothes come off into
+  the inventory, not straight to the ground.
+- Too hot: the display and the tab say when you sweat, and when you sweat hard; from a
+  core of 38.5 C you are overheating, from 39.5 weak and dizzy with heat exhaustion, and
+  slower from 39; above 40.5 C, heatstroke (FM 3-05.70, 2002, 4-106), you collapse, and
+  alone that kills you. A message says so at each step. Walking on in the winter kit at
+  20 C, you overheat after some six game hours and collapse after thirteen or so; with
+  the jacket off, never. Not yet: sweat soaking the clothes; the sun's heat.
 - Fire (`mods/sa_fire`): tinder (dead grass, cattail fluff, shavings carved from a stick, banknotes,
   which a fire stack takes only when the rest has run out),
   a fire stack of tinder and kindling, lit only by flint and steel, a lighter (which
@@ -421,7 +434,7 @@ python3 -m venv .venv
 .venv/bin/pip install pythermalcomfort lupa
 cd tools
 ../.venv/bin/python derive_params.py    # writes mods/sa_body/params.lua
-../.venv/bin/python derive_clothing.py  # writes mods/sa_start/clothing.lua
+../.venv/bin/python derive_clothing.py  # writes mods/sa_clothing/garments.lua
 ../.venv/bin/python validate_body.py    # cold-water figures and other checks
 ../.venv/bin/python test_body.py        # comparison with Gagge in mild conditions
 ```
@@ -479,5 +492,6 @@ of Physical Activities.
 
 ## Licence
 
-GPLv3 (see `LICENSE`), including Stay Alive's own textures. Copied mods and media keep
+GPLv3 (see `LICENSE`), including Stay Alive's own textures. The pictures in
+`mods/sa_clothing`, drawn on Minetest Game's character (Jordach), are CC BY-SA 3.0, as it is. Copied mods and media keep
 their own licences, given above and in their folders.

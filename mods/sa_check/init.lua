@@ -42,6 +42,98 @@ local function drops(node)
 	return set
 end
 
+-- Clothes (mods/sa_clothing), as the engine reports moves in the Character tab: each
+-- kit is as warm as tools/derive_clothing.py makes it; a garment off leaves you with
+-- less, takes its share of the clothes' water, and brings it back; one of a kind is
+-- worn, and only clothes; nothing worn is dropped; two of a kind change places.
+-- (A function of its own: run() is at Lua's limit of 200 local variables.)
+local function clothes_checks(fake, pinv, dress)
+	local M = sa_body
+	local C, same = sa_clothing, true
+	for id, kit in pairs(C.data.kits) do
+		for _, k in ipairs({"clo", "core", "limbs"}) do
+			same = same and math.abs(dress[id][k] - kit[k]) < 0.002
+		end
+	end
+	local n = "sa_clothing:"
+	local function move(from, i, to, j)  -- as the engine does, both ways if the two change places
+		local info = {from_list = from, from_index = i, to_list = to, to_index = j, count = 1}
+		if C.allow(fake, "move", pinv, info) == 0 then return false end
+		local a, b = pinv:get_stack(from, i), pinv:get_stack(to, j)
+		pinv:set_stack(from, i, b)
+		pinv:set_stack(to, j, a)
+		C.moved(fake, "move", pinv, info)
+		if not b:is_empty() then
+			C.moved(fake, "move", pinv, {from_list = to, from_index = j, to_list = from, to_index = i, count = 1})
+		end
+		return true
+	end
+	local wore = pinv:get_stack("worn", 2):get_name() == n .. "down_jacket" and M.clothing(fake).shell == 0.9
+	M.dress(fake, M.clothing(fake), 3000)  -- wet through
+	local warm = M.clothing(fake)
+	local off = move("worn", 2, "main", 30)
+	local jacket, cooler, left = pinv:get_stack("main", 30), M.clothing(fake), M.clothes_water(fake)
+	local carried = jacket:get_meta():get_float("water")
+	local wet_name = jacket:get_description()
+	pinv:set_stack("main", 31, n .. "jeans")
+	pinv:set_stack("main", 32, "default:apple")
+	local refused = not move("main", 31, "worn", 2) and not move("main", 32, "worn", 2)
+		and not move("worn", 3, "main", 32)
+		and C.allow(fake, "take", pinv, {listname = "worn", index = 1, stack = pinv:get_stack("worn", 1)}) == 0
+	local swapped = move("main", 31, "worn", 3) and pinv:get_stack("main", 31):get_name() == n .. "ski_trousers"
+		and move("worn", 3, "main", 31)  -- and back
+	local on = move("main", 30, "worn", 2)
+	-- The jeans, tried on, took some of the water with them.
+	local again = M.clothing(fake)
+	local water = M.clothes_water(fake) + pinv:get_stack("main", 31):get_meta():get_float("water")
+	check("clothes come off and go on in the Character tab: the kits as warm as measured, less on is less "
+		.. "warm, wet clothes keep their water; one of a kind, only clothes, none dropped",
+		same and wore and off and jacket:get_name() == n .. "down_jacket" and cooler.core < warm.core / 2
+		and cooler.shell == 0.9 and carried > 1000 and math.abs(left + carried - 3000) < 1
+		and wet_name == "Hooded Down Jacket (wet)" and refused and swapped and on and again.core == warm.core
+		and math.abs(water - 3000) < 1 and pinv:get_stack("worn", 2):get_description() == "Hooded Down Jacket",
+		("same %s, wore %s, off %s: core %.2f to %.2f clo, %.0f g left, %.0f carried (%s); refused %s, swapped "
+			.. "%s; on %s: %.2f clo, %.0f g"):format(tostring(same), tostring(wore), tostring(off), warm.core,
+			cooler.core, left, carried, wet_name, tostring(refused), tostring(swapped), tostring(on), again.core,
+			water))
+	-- A life saved before clothes were things: joining dresses it in its kit, as wet as it
+	-- was; joining again changes nothing, whatever has been taken off since.
+	pinv:set_list("worn", {})
+	pinv:set_size("worn", 0)
+	M.dress(fake, {clo = 3.27, core = 5.94, limbs = 2.60, shell = 0.9}, 1000)
+	C.join(fake)
+	local dressed, damp = pinv:get_list("worn"), M.clothes_water(fake)
+	local whole = M.clothing(fake).core
+	pinv:set_list("main", {})
+	move("worn", 2, "main", 1)
+	C.join(fake)
+	check("a life from before clothes could be taken off is dressed in its kit on joining, once",
+		#dressed == 8 and dressed[2]:get_name() == n .. "down_jacket" and dressed[6]:get_name() == n .. "poncho"
+		and damp == 1000 and math.abs(whole - dress.prepared.core) < 1e-9 and M.clothing(fake).core < 1
+		and pinv:get_stack("worn", 2):is_empty(),
+		("%d slots, %s, %.0f g, core %.2f clo, then %.2f"):format(#dressed, dressed[2] and dressed[2]:get_name() or "none",
+			damp, whole, M.clothing(fake).core))
+	pinv:set_list("main", {})
+	sa_start.begin(fake, "prepared")
+	M.step_player(fake, 1)
+	-- The look: every garment has its pictures, and the tab is made without error.
+	local drawn, missing = C.texture({n .. "down_jacket", n .. "jeans"}), {}
+	for _, g in pairs(C.garments) do
+		for _, t in ipairs({"sa_clothing_" .. g.id, "sa_clothing_worn_" .. g.id}) do
+			local f = io.open(minetest.get_modpath("sa_clothing") .. "/textures/" .. t .. ".png")
+			if f then f:close() else missing[#missing + 1] = t end
+		end
+	end
+	local made, page = pcall(function()
+		return sfinv.pages["sa_clothing:character"]:get(fake, {nav_titles = {}, nav_idx = 1})
+	end)
+	check("the Character tab shows what is worn, its warmth and how you are; the jacket is drawn over the jeans",
+		made and page:find("list[current_player;worn;", 1, true) and page:find("Insulation 3.4 clo", 1, true)
+		and page:find("- well", 1, true) and page:find("worn_down_jacket", 1, true) and #missing == 0
+		and drawn == "sa_clothing_body.png^sa_clothing_worn_jeans.png^sa_clothing_worn_down_jacket.png",
+		tostring(page):sub(1, 600) .. "; missing " .. table.concat(missing, ", "))
+end
+
 local function run()
 	local hand = minetest.registered_items[""].tool_capabilities
 	local function dig_time(node, caps)
@@ -1305,14 +1397,75 @@ local function run()
 	-- without stamina, or lying (the user's morning in a cave, 2026-12-09).
 	do
 		local spent = effort_with({reserve = 0})
-		local stiff = {t_limbs = 29.6, limbs_fail = false}
+		local stiff = {t_limbs = 29.6, t_core = 36.8, limbs_fail = false}
 		local speed, jump = M.movement(stiff, spent, false, false, false)
-		local _, failed = M.movement({t_limbs = 27.5, limbs_fail = true}, effort_with({}), false, false, false)
+		local _, failed = M.movement({t_limbs = 27.5, t_core = 36.8, limbs_fail = true}, effort_with({}), false, false, false)
 		local _, breathless = M.movement(stiff, effort_with({stamina = 0}), false, false, false)
 		local _, abed = M.movement(stiff, effort_with({}), true, false, false)
 		check("cold and tired you move slowly but climb a block, unless your limbs fail or you are out of breath",
 			speed < 0.3 and jump == M.JUMP and 6.5 ^ 2 * jump ^ 2 / (2 * 2 * 9.81) > 0.85 and failed == 0 and breathless == 0 and abed == 0,
 			("speed %.2f, jump %s; limbs failed %s, out of breath %s, lying %s"):format(speed, jump, failed, breathless, abed))
+	end
+	-- Too hot: walking at 20 C out of the sun in the winter kit, you overheat within half a
+	-- game day and, going on, get heatstroke; with the jacket and gloves off when you begin
+	-- to, the core comes back down, walking on. Heat exhaustion slows you.
+	do
+		local lo, hi = 0, 130  -- the biome heat that gives air at 20 C
+		for _ = 1, 30 do
+			local mid = (lo + hi) / 2
+			if W.mean_air(mid, 0) < 20 then lo = mid else hi = mid end
+		end
+		local function item(ids)
+			local list = {}
+			for i, id in ipairs(ids) do list[i] = "sa_clothing:" .. id end
+			return sa_clothing.outfit(list)
+		end
+		local light = item({"turtleneck", "ski_trousers", "sports_shoes"})
+		local function walk(undress)
+			local b = {state = M.neutral_state(), water = 0, effort = E.fresh(), clothing = dress.prepared}
+			local at, out = {}, nil
+			for t = 1, 200 do  -- steps of 10 real seconds, 20 game hours
+				local sit = {heat = lo, humidity = 50, y = 0, timeofday = 0.5, open_sky = false, exposure = 0.3,
+					activity = "moving", clothing = b.clothing, wet = 0, depth = 0}
+				_, out = M.advance(b, sit, 10, 10 * game_min, 0)
+				at[out.hot] = at[out.hot] or t * 10 * game_min / 60
+				if undress and out.hot > 0 then b.clothing = light end
+			end
+			return at, out
+		end
+		local on, off, cooled = walk(false), walk(true)
+		local function speed(t_core)
+			return (M.movement({t_limbs = 36, t_core = t_core, limbs_fail = false}, E.fresh(), false, false, false))
+		end
+		check("walking in the winter kit at 20 C you overheat, then get heatstroke; with the jacket and gloves "
+			.. "off in time you cool, walking on; the heat slows you",
+			on[1] and on[1] > 3 and on[1] < 12 and on[3] and on[3] > on[1] + 3 and not off[2] and cooled.t_core < 38
+			and speed(37.5) == 1 and speed(39.75) == 0.75 and speed(40.5) == 0.5,
+			("overheating after %s game h, heatstroke %s; jacket off, exhausted %s, core %.1f at the end; speed "
+				.. "%.2f, %.2f, %.2f"):format(tostring(on[1]), tostring(on[3]), tostring(off[2]), cooled.t_core,
+				speed(37.5), speed(39.75), speed(40.5)))
+	end
+	-- Heat and fuel agree, on game time: what the body burns, walking, running or climbing,
+	-- is what it makes as heat (until 2026-12-22 climbing warmed five times as much).
+	do
+		local function run_on(climb)
+			local b = {state = M.neutral_state(), water = 0, effort = E.fresh(), clothing = dress.partly}
+			local sit = {heat = 50, humidity = 50, y = 0, timeofday = 0.5, open_sky = false, exposure = 0,
+				activity = "moving", clothing = dress.partly, wet = 0, depth = 0}
+			local fuel, heat = b.effort.fat + b.effort.reserve, 0
+			for _ = 1, 30 do
+				local _, out = M.advance(b, sit, 1, game_min, climb)
+				heat = heat + (out.metabolic + out.shivering) * game_min * 60
+			end
+			return fuel - b.effort.fat - b.effort.reserve, heat
+		end
+		local walk_fuel, walk_heat = run_on(0)
+		local climb_fuel, climb_heat = run_on(E.climb(1, 0))
+		check("the heat a body makes is the fuel it burns, walking or climbing",
+			math.abs(walk_heat / walk_fuel - 1) < 0.001 and math.abs(climb_heat / climb_fuel - 1) < 0.001
+			and climb_fuel > 1.2 * walk_fuel,
+			("walking %.0f kcal burnt, %.0f of heat; climbing %.0f, %.0f"):format(walk_fuel / 4184, walk_heat / 4184,
+				climb_fuel / 4184, climb_heat / 4184))
 	end
 	-- Soaked clothes dry on game time, from the body's heat (the user, 2026-12-09):
 	-- partly dressed, under a roof in mild air, more than half dry in six game hours
@@ -1724,6 +1877,7 @@ local function run()
 		and pinv:contains_item("main", "sa_craft:sharpening_stone"), err)
 	check("the per-player loop runs and writes the HUD, with the net heat signed", ok and type(hud) == "string"
 		and hud:find("Core") and hud:find("Net [%+%-]%d+ W") and physics and physics.speed == 1, ok and hud or err)
+	clothes_checks(fake, pinv, dress)
 	do  -- Eating (mods/sa_food): the use key eats one portion, which digests (the HUD
 		-- shows fat and what is digesting); it shares the stomach's litre with water,
 		-- so a full stomach takes no apple. With fat and reserve gone, you die of hunger.

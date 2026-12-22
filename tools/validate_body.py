@@ -134,7 +134,7 @@ def main():
 
     print("\nStarting conditions in the same harsh air (reported; game hours at heat clock 0.21)")
     dress = LUA.eval(f"function(src) return assert(loadstring(src))() end")(
-        (body.MOD.parent / "sa_start" / "clothing.lua").read_text())
+        (body.MOD.parent / "sa_clothing" / "garments.lua").read_text())["kits"]
     print("   condition     clo   wet   wind      limbs fail             blackout")
     for key in ("prepared", "partly", "unprepared"):
         d = dress[key]

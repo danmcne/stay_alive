@@ -7,6 +7,11 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Clothes come off and go on: a Character tab in the inventory, with slots for what you
+  wear, its warmth, how you are, and a picture of you wearing it. Each garment has its own
+  measured insulation.
+- Overheating: signs (sweating, overheating, heat exhaustion, which slows you) and, above
+  40.5 C, heatstroke, which kills.
 - Food goes off: fish and meat, raw or roasted, whole rabbits and birds, and grubs and
   worms, in three stages (fresh, going off, spoiled) that the name and picture show, fast
   in warm air, slowly in the cold, not at all frozen; a stack goes off as one.
@@ -19,6 +24,11 @@ All notable changes to this project are recorded here. The format follows
 - Thirst kills before hunger: with neither, in comfortable air and walking four hours a
   day, in some 2.5 game days against 5.5. The body has less water in hand (what it loses
   and drinks is unchanged) and more fat, some 12,800 kcal.
+
+### Changed
+
+- Climbing, running and hard work warm the body as much as walking does for the same
+  energy; they had warmed it some five times as much.
 
 ### Fixed
 

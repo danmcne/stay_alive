@@ -1,10 +1,7 @@
 -- Stay Alive: starting conditions. Each life begins with a choice of what you
--- brought (README, "Starting conditions"): the clothes you wear, which the body
--- model uses from the first second, and your kit. The clothing's insulation is
--- measured (tools/derive_clothing.py writes clothing.lua); tool speeds and the
+-- brought (README, "Starting conditions"): the clothes you wear (mods/sa_clothing),
+-- which the body model uses from the first second, and your kit. Tool speeds and the
 -- amount of food are game choices.
-
-local clothing = dofile(minetest.get_modpath("sa_start") .. "/clothing.lua")
 
 -- Kit not otherwise in the game.
 minetest.register_tool("sa_start:knife", {
@@ -273,13 +270,6 @@ minetest.register_craftitem("sa_start:trail_food", {
 	inventory_image = "sa_start_trail_food.png",
 })
 
--- The prepared also wear a poncho, which keeps out most rain (nine tenths, game
--- choice). Its insulation is not counted: it was not part of the measured
--- ensemble.
-local prepared = table.copy(clothing.prepared)
-prepared.shell = 0.9
-prepared.worn = prepared.worn .. ", with a poncho over them"
-
 -- The three conditions, best prepared first. Everyone has a phone, a little cash
 -- and a lighter (the user, 2026-12-03, among things one might have; 2026-12-04, the
 -- lighter for the less prepared too: with the banknotes, a fire the first night
@@ -287,7 +277,9 @@ prepared.worn = prepared.worn .. ", with a poncho over them"
 -- choices); the prepared keep their lighter as a second way to fire (FM 21-76,
 -- p. 15; Fears keeps one "for backup", sec. 4) and carry a lantern.
 local conditions = {
-	{id = "prepared", title = "Prepared", clothing = prepared,
+	{id = "prepared", title = "Prepared",
+		wear = {"turtleneck", "down_jacket", "ski_trousers", "gloves", "sports_shoes", "poncho"},
+		worn = "a turtleneck, a hooded down jacket, ski trousers, gloves and sports shoes, with a poncho over them",
 		kit = {"default:axe_steel", "sa_start:knife", "sa_craft:sharpening_stone", "sa_fire:flint_and_steel",
 			"sa_start:lighter", "sa_start:tarp", "sa_start:sleeping_pad", "sa_start:cord 4", "sa_start:fish_hook 4", "sa_start:lantern",
 			"vessels:steel_bottle", "sa_start:trail_food 4", "sa_guide:field_guide", "sa_start:phone",
@@ -295,21 +287,28 @@ local conditions = {
 		carried = "a steel axe, a sheath knife, a sharpening stone, flint and steel, a lighter, a tarp, a "
 			.. "sleeping pad, cord, fish hooks, a lantern, a steel water bottle, a day's food (2,000 kcal), a field guide, "
 			.. "your phone (charged), some banknotes and your shoelaces"},
-	{id = "partly", title = "Partly prepared", clothing = clothing.partly,
+	{id = "partly", title = "Partly prepared", wear = {"tshirt", "long_shirt", "jumper", "jeans", "trainers"},
+		worn = "a T-shirt, a long-sleeved shirt, a jumper, jeans and trainers",
 		kit = {"sa_start:pocket_knife", "sa_start:lighter", "sa_start:plastic_bottle",
 			sa_light.charged("sa_start:phone", 0.6), "sa_start:cash 3", "sa_start:shoelace 2"},
 		carried = "a pocket knife, a lighter, a plastic water bottle, your phone (60% charged), some banknotes "
 			.. "and your shoelaces"},
-	{id = "unprepared", title = "Unprepared", clothing = clothing.unprepared,
+	{id = "unprepared", title = "Unprepared", wear = {"tshirt", "jeans", "trainers"},
+		worn = "a T-shirt, jeans and trainers",
 		kit = {"sa_start:lighter", sa_light.charged("sa_start:phone", 0.25), "sa_start:cash 3",
 			"sa_start:shoelace 2"},
 		carried = "a lighter, your phone (a quarter charged), some banknotes and your shoelaces"},
 }
 
+for _, c in ipairs(conditions) do
+	for i, id in ipairs(c.wear) do c.wear[i] = "sa_clothing:" .. id end
+	c.clothing = sa_clothing.outfit(c.wear)
+end
+
 sa_start = {conditions = conditions, tarp_squares = tarp_squares}
 
 local function describe(c)
-	return ("You wear %s (%.1f clo). You carry %s."):format(c.clothing.worn, c.clothing.clo, c.carried)
+	return ("You wear %s (%.1f clo). You carry %s."):format(c.worn, c.clothing.clo, c.carried)
 end
 
 -- Begin a life in condition `id`: dress the body and hand over the kit.
@@ -318,7 +317,7 @@ function sa_start.begin(player, id)
 	for _, x in ipairs(conditions) do
 		if x.id == id then c = x end
 	end
-	sa_body.begin_life(player, c.clothing)
+	sa_body.begin_life(player, sa_clothing.wear(player, c.wear))
 	local inv = player:get_inventory()
 	for _, item in ipairs(c.kit) do
 		local left = inv:add_item("main", item)

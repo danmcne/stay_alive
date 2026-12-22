@@ -65,6 +65,13 @@ local S = {
   -- lost below 28 C in the Swiss staging.
   limb_muscle = 28,
   blackout_core = 30,
+  -- Too hot, by core temperature. Heatstroke, "the breakdown of the body's heat
+  -- regulatory system (body temperature more than 40.5 degrees C ...)", brings
+  -- "unconsciousness or delirium" (FM 3-05.70, 2002, 4-106); heat exhaustion comes
+  -- below 40 C (Oxford Handbook of Emergency Medicine, 4th ed., 2012, p. 264): from
+  -- 39.5 here, and the first sign from 38.5, above the 36-38 C the body normally keeps
+  -- (same page; both game choices).
+  hot = {38.5, 39.5, 40.5},
   -- Longest step, minutes.
   max_step = 1.0,
 }
@@ -89,6 +96,15 @@ function M.stage(t_core)
   if t_core >= 35 then return 0 elseif t_core >= 32 then return 1
   elseif t_core >= 28 then return 2 elseif t_core >= 24 then return 3 end
   return 4
+end
+
+-- Too hot: 0 no, 1 overheating, 2 heat exhaustion, 3 heatstroke.
+function M.hot(t_core)
+  local n = 0
+  for i, t in ipairs(S.hot) do
+    if t_core >= t then n = i end
+  end
+  return n
 end
 
 local function clamp(x, lo, hi)
@@ -308,6 +324,7 @@ local function substep(s, env, h)
     -- end points
     limbs_fail = s.t_limbs < S.limb_muscle,
     blackout = s.t_core < S.blackout_core,
+    hot = M.hot(s.t_core),
     -- heat leaving, by cause, W
     q_conv = sum("conv"), q_rad = sum("rad"), q_wet = sum("wet"),
     q_water = sum("water"), q_ground = sum("ground"), e_skin = sweat,
