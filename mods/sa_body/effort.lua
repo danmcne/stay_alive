@@ -82,15 +82,16 @@ E.FADE = 0.17                       -- per hour
 E.ENDURE_REST = 2                   -- hours
 -- Fat. "Although you can live several weeks without food ... Without food your
 -- mental and physical capabilities will deteriorate rapidly" (The Official U.S.
--- Army Survival Handbook, Larsen ed., 2017, ch. 4, "Food"): the time plan's three
--- weeks, on its scale through air and water, are 5.4 game days (ROADMAP, "Time").
--- So fasting from full at rest (1 met), fat and reserve are both gone in 5.4 days:
--- fat is some 10,000 kcal, an eighth of what a man of the model's 74 kg carries at
+-- Army Survival Handbook, Larsen ed., 2017, ch. 4, "Food"): the user's
+-- target (2026-12-21) is 5 to 7 game days in comfortable air. Fasting from full at
+-- rest (1 met), fat and reserve are both gone in 6.6 days, and in 5.5 with four hours'
+-- walking a day (mods/sa_check runs that body, with fluids.lua's STORE):
+-- fat is some 12,800 kcal, a seventh of what a man of the model's 74 kg carries at
 -- 15% body fat (11 kg at about 7,700 kcal a kg; game choice), while food
 -- and work keep their real values, so that a game day's food is a day's food. At
 -- rest a day costs some 2,250 kcal ("The average person needs 2,000 calories per
 -- day to function at a minimum level", same chapter).
-E.FAST_DAYS = 5.4
+E.FAST_DAYS = 6.6
 -- Food eaten waits in the stomach, which it shares with water (1 L; sa_body.fluids),
 -- and passes on at 2.5 kcal a minute ("gastric emptying of liquid nutrient is
 -- regulated at approximately 2-3 kcal/min"; a review, known from search summaries,

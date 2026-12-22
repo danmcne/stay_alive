@@ -20,6 +20,51 @@ choice); the rest 16 (`mods/sa_world/stacks.lua`). Tried first the same day: 1, 
 99, with leaves 6 and a layer of snow 4; the user found 24 too many for hafts, stones
 and flint.
 
+## Next (2026-12-21)
+
+After two reviews (Codex; DeepSeek) and the user's answer: "let's modify the plan to
+build removable clothing and overheating next".
+
+1. **Removable clothing.** A tab for what you wear, as in Exile (Phase 6, "Inventory"):
+   the garments of each kit put on and taken off one by one, their insulation from the
+   measured sets (`tools/derive_clothing.py`). The body model already takes insulation
+   for the core and the limbs. Measured with the game's Lua, eight hours' walking a day:
+   the winter kit costs 3.1 L a game day at 4 to 14 C and 3.7 at 12 to 22, the jumper
+   and jeans 1.9 and 2.2.
+2. **Overheating.** Signs you can act on (sweating, then too hot), and a consequence:
+   now there is none. Walking in the winter kit at 21 to 31 C the core reached 42.4 C
+   and nothing happened. The stages and their effects from the manuals (FM 21-76), as
+   for cold.
+3. **The heat of work.** Climbing, running and hard work with the arms put their whole
+   heat into the body on the heat clock, where walking puts 0.21 of its: for the same
+   fuel they warm you some five times as much (`M.advance`). To be set right with
+   overheating, since it decides when you overheat, with a check that heat and fuel
+   agree.
+4. **Play two starts past the first night**, one by a pond rich in lilies and one with
+   little water or food near: do weather, supplies and the local catch still make you
+   change plans?
+
+*The order of needs* (the user, 2026-12-21: "air to breathe, temperature control, water,
+food"; then "The water target is 2-3 game days. The fasting target is 5-7 game days").
+Built the same day. Even with water back on game time, thirst took 3.5 game days where
+hunger took 4.5, and in the cold hunger came first. Losing water faster would have meant
+drinking more often, so instead the body's store of water is 0.6 of the real one
+(`F.STORE`), as its fat already was a fraction, and the fat is some 12,800 kcal
+(`E.FAST_DAYS` 6.6, from 5.4). Litres and kcal lost, drunk and eaten keep their real
+values. Game days to death with neither, in jumper and jeans, sleeping eight hours:
+
+| | Thirst | Hunger |
+|---|---|---|
+| 22 C (comfortable), four hours' walking | 2.5 | 5.5 |
+| 22 C, none | 3.9 | 6.9 |
+| 22 C, eight hours | 1.8 | 4.6 |
+| 8 C, none (shivering) | 3.4 | 3.9 |
+| 8 C, eight hours | 3.2 | 3.6 |
+
+The targets are met by the four-hour day; the others are the spread about it. The price:
+the stages of thirst come sooner too: on the four-hour day, with nothing to drink, thirsty
+after 0.4 of a game day (some 16 real minutes), weak after 0.7 (30), a crawl after 1.6.
+
 ## Phase 0: Skeleton
 
 A game folder on Minetest Game's world. All Minetest Game crafting recipes cleared;
@@ -127,6 +172,8 @@ day), and the stocks need different compressions to be playable, so each stock a
 up its rates on its own clock. Rates within a stock keep their physical proportions.
 The user's targets (2026-11-27):
 
+These were the first targets; what is built now is at the end of this section.
+
 | Stock | Real world | In the game | Body time per game minute |
 |---|---|---|---|
 | Heat (harsh exposure) | about 3 h | about 12 game hours | about 0.25 |
@@ -152,6 +199,12 @@ with the limbs failing at 4.7; drowning once the limbs fail in deep water would 
 fires burning and clothes drying faster in game time is fine, since logs are easy to
 get): the heat clock is 0.21, so a log keeps a fire about seven game hours, and out
 of your depth you drown when you cannot keep your head up (end of Phase 2).
+
+Built now (2026-12-21), in body minutes per game minute: heat 0.21; water, the
+reserve, fat, digestion and illness 1; wet clothes dry on game time; stamina and breath
+run in real time. Heat and fuel agree on game time: over 12 game hours standing in the
+cold, the fuel burnt equals the heat made, so the heat clock is the same as a body that
+warms and cools 1/0.21 times as slowly.
 
 ## Phase 2: The body in the game
 
@@ -832,8 +885,8 @@ sources support.
 
 *Status: water begun (2026-12-03), at the user's "let's continue with the plan".*
 Body fluids (`mods/sa_body/fluids.lua`): a deficit and a stomach, in litres, on the
-reserve's clock (on a water clock of its own, half of game time, since 2026-12-20:
-below, Phase 5). Losses: the heat model's water_loss (sweat, skin, breath; 46 g/h at
+reserve's clock (on a clock of its own, half of game time, 2026-12-20 to 21: Phase 5,
+play-test). Losses: the heat model's water_loss (sweat, skin, breath; 46 g/h at
 rest at 20 C, 148 walking) and 1.0 L a day of urine and faeces, falling to FM 21-76's
 0.5 L minimum (p. 17) as thirst sets in, so a day of some walking costs about 2.9 L
 against FM 21-76's "2 to 3 liters" at 20 C (p. 16). Stages as shares of body fluids,
@@ -910,7 +963,8 @@ stock, fat (`mods/sa_body/effort.lua`), and a stomach for food:
   (an empty reserve leaves you tired, working on fat; gone fat leaves you living on
   the reserve, and starving); with both gone you die of hunger. Energy is conserved
   throughout (checked).
-- Fasting from full at rest, both are gone in 5.4 game days: the time plan's three
+- (Since 2026-12-21, 6.6 game days and some 12,800 kcal: Next, at the top.)
+  Fasting from full at rest, both are gone in 5.4 game days: the time plan's three
   weeks on its scale through air and water ("Time"; the table's "about 1 game week"
   is the earlier target). "Although you can live several weeks without food"; "The
   average person needs 2,000 calories per day to function at a minimum level" (The
@@ -1670,7 +1724,9 @@ no sound at all yet (Phase 6, "Sound").
     urine, the stomach and the diarrhoea alike, and a game day costs half a day's
     water. Food and illness keep the reserve's clock, so an infection still shows
     about a game day on. Checked through M.advance; the planted break (water back on
-    game time) caught.
+    game time) caught. *Undone 2026-12-21* (the user: "reverse the halving of water
+    loss"): most of the thirst came of the winter clothing (below), and at half loss
+    water outlasted food by far (Next, at the top). Water is on game time again.
   - *Overdressed*: the save had the player in the prepared kit's winter clothing (3.27
     clo: a turtleneck, a down jacket, ski trousers, gloves, a poncho), which cannot yet
     be taken off. Measured (three body hours, the heat model, a diagnostic since

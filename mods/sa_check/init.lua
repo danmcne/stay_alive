@@ -584,7 +584,7 @@ local function run()
 	end
 
 	-- Food and fat (sa_body.effort): fasting from full at rest, fat and reserve are
-	-- gone in 5.4 game days (the time plan's three weeks); energy is conserved
+	-- gone in 6.6 game days; energy is conserved
 	-- through work, shivering, climbing, rest and eating; food eaten is taken up at
 	-- 2.5 kcal a minute, into the reserve until it is full, then into fat; the
 	-- stomach takes no more than it has room for.
@@ -617,9 +617,9 @@ local function run()
 		end
 		local full, fat_gain = r.reserve / E.RESERVE, (r.fat - E.FAT) / KCAL
 		local no_room = not E.eat(E.fresh(), 95, 0.182, 0.1)
-		check("food and fat: fasting at rest, fat and reserve gone in 5.4 game days; energy conserved; food "
+		check("food and fat: fasting at rest, fat and reserve gone in 6.6 game days; energy conserved; food "
 			.. "taken up at 2.5 kcal a minute, the reserve first, then fat; no eating without room",
-			hours >= 129 and hours <= 131 and math.abs(drift) < 10 and ate and math.abs(hour - 150) < 1
+			hours >= 158 and hours <= 160 and math.abs(drift) < 10 and ate and math.abs(hour - 150) < 1
 			and math.abs(fat_hour) < 1e-6 and math.abs(full - 1) < 1e-9 and math.abs(fat_gain - 500) < 1
 			and r.gut == 0 and r.gut_kg == 0 and no_room,
 			("starved after %d h; drift %.3f J; first hour %.1f kcal to the reserve, %.3f to fat; then reserve "
@@ -1336,8 +1336,7 @@ local function run()
 				100 * left, 100 * by_fire))
 	end
 	-- Water through M.advance, as in play: half a warm game day standing costs the body
-	-- fluids, and digging through it more (sweat); on the water's clock, half of game
-	-- time, it costs about half what it would on game time.
+	-- fluids, and digging through it more (sweat).
 	do
 		local function half_day(activity)
 			local b = {state = M.neutral_state(), water = 0, effort = E.fresh(), fluids = sa_body.fluids.fresh(),
@@ -1350,15 +1349,50 @@ local function run()
 			return b.fluids.deficit
 		end
 		local still, digging = half_day("still"), half_day("digging")
-		local clock = minetest.settings:get("stay_alive_water_clock")
-		minetest.settings:set("stay_alive_water_clock", "1")
-		local still_game_time = half_day("still")
-		minetest.settings:set("stay_alive_water_clock", clock)
-		local share = still / still_game_time
-		check("half a warm game day costs water, more when working, about half what it would on game time",
-			still > 0.25 and digging > still + 0.25 and share > 0.45 and share < 0.6,
-			("standing %.2f L, digging %.2f L; standing on game time %.2f L (%.2f of it)"):format(still, digging,
-				still_game_time, share))
+		check("half a warm game day costs water, more when working", still > 0.5 and digging > still + 0.5,
+			("standing %.2f L, digging %.2f L"):format(still, digging))
+	end
+	-- The order of needs (the user, 2026-12-21: "air to breathe, temperature control,
+	-- water, food"), through M.advance, with neither food nor water, under a roof out of
+	-- the wind, in a jumper and jeans, sleeping eight hours and walking `walk`, else
+	-- standing. In comfortable air, walking four, thirst kills in 2 to 3 game days and
+	-- hunger in 5 to 7; thirst comes first too on a quiet day, a hard one, and in the cold.
+	do
+		local SECONDS = 40  -- real, a step
+		local minutes = SECONDS * game_min
+		local function dies(air, walk)
+			local lo, hi = 0, 130  -- the biome heat that gives this air
+			for _ = 1, 30 do
+				local mid = (lo + hi) / 2
+				if W.mean_air(mid, 0) < air then lo = mid else hi = mid end
+			end
+			local b = {state = M.neutral_state(), water = 0, effort = E.fresh(), fluids = sa_body.fluids.fresh(),
+				clothing = dress.partly}
+			local sit = {heat = lo, humidity = 50, y = 0, open_sky = false, exposure = 0,
+				clothing = dress.partly, wet = 0, depth = 0, timeofday = 0.5, r_bed = 0.3}
+			local thirst, hunger, shiver, t = nil, nil, 0, 0
+			while not (thirst and hunger) and t < 20 * 1440 do
+				local h = (t / 60) % 24
+				sit.activity = (h >= 22 or h < 6) and "lying" or (h >= 8 and h < 8 + walk) and "moving" or "still"
+				local _, out = M.advance(b, sit, SECONDS, minutes, 0)
+				t, shiver = t + minutes, math.max(shiver, out.shivering)
+				thirst = thirst or sa_body.fluids.dead(b.fluids) and t / 1440
+				hunger = hunger or E.starved(b.effort) and t / 1440
+			end
+			return thirst or math.huge, hunger or math.huge, shiver
+		end
+		local thirst, hunger, shiver = dies(22, 4)
+		local said, ordered = {}, true
+		for _, case in ipairs({{22, 0}, {22, 8}, {8, 0}, {8, 8}}) do
+			local th, hu = dies(case[1], case[2])
+			ordered = ordered and th < hu
+			said[#said + 1] = ("%d C, %d h: %.1f, %.1f"):format(case[1], case[2], th, hu)
+		end
+		check("with neither food nor water, comfortable, thirst kills in 2 to 3 game days and hunger in 5 to 7; "
+			.. "thirst first too on quiet and hard days and in the cold",
+			shiver < 1 and thirst >= 2 and thirst <= 3 and hunger >= 5 and hunger <= 7 and ordered,
+			("thirst %.2f, hunger %.2f days, shivering %.0f W; %s"):format(thirst, hunger, shiver,
+				table.concat(said, "; ")))
 	end
 	-- A dry grassland night, unprepared, lying on bedding, through M.advance: a clear
 	-- sky costs more of the reserve than an overcast one; a roof keeps the sky off

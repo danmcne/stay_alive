@@ -3,14 +3,20 @@
 -- Pure Lua, no engine calls: mods/sa_body/player.lua runs it for each player, and
 -- mods/sa_check tests it directly. The state is {deficit, stomach}, litres: the
 -- body fluids lost and not yet made up, and what has been drunk and is not yet
--- taken up. It runs on its own clock, half of game time (minetest.conf,
--- stay_alive_water_clock), so a game day costs half a day's water.
+-- taken up. It runs on the reserve's clock (body time as game time), so a game day
+-- costs a day's water.
 
 local F = {}
 
 -- "More than three-fourths of your body is composed of fluids" (FM 21-76, 1992,
 -- p. 53): three quarters of the body's weight, in litres.
 F.SHARE = 0.75
+-- The share of them the game's body can draw on, as its fat is less than a man's
+-- (effort.lua, FAST_DAYS): what is lost and drunk keeps its real litres, and the
+-- stages below come sooner. Set so that a day of eight hours' sleep, four of walking
+-- and the rest standing, in comfortable air, kills by thirst in 2 to 3 game days (the
+-- user, 2026-12-21); mods/sa_check runs that body.
+F.STORE = 0.6
 -- The stages of loss, as shares of the body fluids (FM 21-76, pp. 16-17): you are
 -- "already 2 percent dehydrated by the time you crave fluids"; "a 5 percent loss of
 -- body fluids results in thirst, irritability, nausea, and weakness"; 10 percent,
@@ -34,7 +40,7 @@ F.OTHER, F.OTHER_MIN = 1.0 / 24, 0.5 / 24  -- L per body hour
 F.STOMACH, F.EMPTYING, F.SIP = 1.0, 1.0, 0.25
 
 function F.setup(P)
-	F.FLUIDS = F.SHARE * P.weight
+	F.FLUIDS = F.STORE * F.SHARE * P.weight
 	return F
 end
 

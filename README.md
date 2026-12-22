@@ -209,13 +209,12 @@ In the game:
   light on it. A log from a felled or living tree stays green wood when carried.
 - Water (`mods/sa_body/fluids.lua`, `mods/sa_water`). The body loses water in breath,
   through the skin and as sweat (the heat model's figures, more with work and heat)
-  and as urine: some two litres a body day at rest in mild air (FM 21-76, 1992: 2 to 3
-  litres a day at 20 C, p. 16). Water runs on its own clock, half of game time, as heat
-  runs on one of its own (`stay_alive_water_clock`, 0.5), so a game day costs half a
-  day's water, about a litre at rest (the user, 2026-12-20, finding drinking came too
-  often: "maybe reduce water loss by about half?"). Thirsty at 2% of the body's fluids,
-  weak and slower from 5%, a crawl at 10%, dead at 15% (pp. 16-17); with nothing to
-  drink, some ten game days at rest. Drink by hand (the place key at water, a
+  and as urine, on the reserve's clock: some two litres a game day at rest in mild
+  air (FM 21-76, 1992: 2 to 3 litres a day at 20 C, p. 16). Thirsty at 2% of the body's
+  fluids, weak and slower from 5%, a crawl at 10%, dead at 15% (pp. 16-17); with nothing
+  to drink, in comfortable air, some two and a half game days with four hours' walking a
+  day, about four standing and sleeping (the body's store of water, like its fat, is less
+  than a man's, a game choice; what it loses and drinks is not). Drink by hand (the place key at water, a
   quarter litre a sip, thirsty or not, a litre at a time, as the stomach passes it on
   at a litre an hour) or from a bottle (the kit's, a litre, full at the start: the use
   key drinks, the place key at water fills it); each sip says how much, and the bottle shows
@@ -233,9 +232,9 @@ In the game:
   other water, sinks into a hole or reaches a size limit. Rare for now: about one in
   a square 500 m a side (the setting `stay_alive_springs`).
 - Food and fat (`mods/sa_body/effort.lua`, `mods/sa_food`). Metabolism up to resting
-  draws on the body's fat (some 10,000 kcal; even at rest a day costs some 2,250), work
+  draws on the body's fat (some 12,800 kcal; even at rest a day costs some 2,250), work
   above it on the reserve, which rest refills from fat. Fasting at rest, fat and reserve
-  last 5.4 game days; with both gone you die of hunger. The use key eats: food shares
+  last 6.6 game days, some five and a half with four hours' walking a day; with both gone you die of hunger. The use key eats: food shares
   the stomach's litre with water and passes on at 2.5 kcal a minute, filling the reserve
   first, then fat. Foods carry their real energy, which the guide and this file give, not
   the items: an apple 95 kcal, a handful of blueberries 57, a packet of the kit's trail

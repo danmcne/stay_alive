@@ -16,9 +16,9 @@ All notable changes to this project are recorded here. The format follows
   or roasted, giving a gutted fish and offal; cutting up a rabbit or bird gives offal
   beside the meat. Offal is fish bait, not food, and goes off fastest. A whole fish is
   no longer bait.
-
-- The body's water runs on its own clock, half of game time, so a game day costs half
-  a day's water and drinking comes half as often.
+- Thirst kills before hunger: with neither, in comfortable air and walking four hours a
+  day, in some 2.5 game days against 5.5. The body has less water in hand (what it loses
+  and drinks is unchanged) and more fat, some 12,800 kcal.
 
 ### Fixed
 
