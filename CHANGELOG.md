@@ -21,7 +21,9 @@ All notable changes to this project are recorded here. The format follows
   40.5 C, heatstroke, which kills.
 - Food goes off: fish and meat, raw or roasted, whole rabbits and birds, and grubs and
   worms, in three stages (fresh, going off, spoiled) that the name and picture show, fast
-  in warm air, slowly in the cold, not at all frozen; a stack goes off as one.
+  in warm air, slowly in the cold, not at all frozen; a stack goes off as one. Roasting
+  does not freshen it. Eaten going off or spoiled it may bring food poisoning within
+  hours: vomiting, which empties the stomach, and diarrhoea, for half a day.
 - Raw grubs and worms carry a small risk of illness, one handful in 20. Grubs can be
   roasted on a fire; worms cannot.
 - Gutting: a fish must be gutted, with a blade at a crafting spot, before it is eaten
@@ -31,24 +33,6 @@ All notable changes to this project are recorded here. The format follows
 - Thirst kills before hunger: with neither, in comfortable air and walking four hours a
   day, in some 2.5 game days against 5.5. The body has less water in hand (what it loses
   and drinks is unchanged) and more fat, some 12,800 kcal.
-
-### Changed
-
-- The display says what you feel, in words, instead of numbers; `/numbers` shows them.
-  Mild thirst comes first, at 1% of the body's water. Numbness warns before cold limbs
-  slow you.
-- The lighter has its own wetness: water over your head wets it, whatever you wear, and it
-  dries in some six game hours. It used to follow the wetness of the clothes you had on.
-- Climbing, running and hard work warm the body as much as walking does for the same
-  energy; they had warmed it some five times as much.
-
-### Fixed
-
-- A thing left on a fire that no longer cooks (a whole fish, from before gutting) is
-  let go of, rather than stopping the game when its time came. Roasting does not freshen it. Eaten going off or
-  spoiled it may bring food poisoning within hours: vomiting, which empties the stomach,
-  and diarrhoea, for half a day.
-
 - Illness from untreated water and raw food. Whether it will make you ill is settled
   when you swallow it; it shows about a game day later and lasts about a day. It costs
   water, brings a fever and wastes half of what you eat. Still water is riskier than a
@@ -69,6 +53,13 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- The display says what you feel, in words, instead of numbers; `/numbers` shows them.
+  Mild thirst comes first, at 1% of the body's water. Numbness warns before cold limbs
+  slow you.
+- The lighter has its own wetness: water over your head wets it, whatever you wear, and it
+  dries in some six game hours. It used to follow the wetness of the clothes you had on.
+- Climbing, running and hard work warm the body as much as walking does for the same
+  energy; they had warmed it some five times as much.
 - Bird meat baits fish traps. One trap to a square of water: a fish trap is not set
   under a fishing line's float, nor a line over a fish trap in water one deep.
 - Cattails no longer grow at the shores of the deserts, hot or cold, only at their
@@ -458,6 +449,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- A thing left on a fire that no longer cooks (a whole fish, from before gutting) is
+  let go of, rather than stopping the game when its time came.
 - Shivering, skin blood flow and sweating flipped between two values from one real
   second to the next in moderate cold (shivering between about 50 and 420 W): they
   were taken from the last step's skin temperature, and the skins hold no heat. Now
