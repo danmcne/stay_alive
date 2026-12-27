@@ -333,22 +333,30 @@ end
 -- 16 MJ/kg); a fire with less than SMALL kg left in rain goes out, wet.
 local SMALL = 0.3
 
+-- Ash on the ground where a fire was (nothing, if nothing is under it).
+local function leave_ash(pos)
+	local below = minetest.registered_nodes[minetest.get_node(vector.offset(pos, 0, -1, 0)).name]
+	minetest.set_node(pos, {name = (below and below.walkable) and "sa_fire:ash" or "air"})
+	minetest.check_for_falling(pos)  -- what the burnt wood held up
+end
+
 -- Burn `real_seconds` of play from the fire at pos, and let it spread; when the
--- fuel is gone, it leaves ash on the ground (nothing, if nothing is under it).
+-- fuel is gone, it leaves ash. Of its fuel, what is cloth (`cloth`, kg; the rest is
+-- wood) burns first.
 local function burn(pos, real_seconds)
 	local meta = minetest.get_meta(pos)
 	local game_minutes = real_seconds * (tonumber(minetest.settings:get("time_speed")) or 72) / 60
 	local body_h = game_minutes * heat_clock() / 60
 	local rain = rain_on(pos)
-	local fuel = meta:get_float("fuel") - (RATE + 2.26 / 16 * rain) * body_h
+	local burnt = (RATE + 2.26 / 16 * rain) * body_h
+	local fuel = meta:get_float("fuel") - burnt
 	if fuel <= 0 then
 		take_cooking(pos)
-		local below = minetest.registered_nodes[minetest.get_node(vector.offset(pos, 0, -1, 0)).name]
-		minetest.set_node(pos, {name = (below and below.walkable) and "sa_fire:ash" or "air"})
-		minetest.check_for_falling(pos)  -- what the burnt wood held up
+		leave_ash(pos)
 		return false
 	end
 	meta:set_float("fuel", fuel)
+	meta:set_float("cloth", math.max(meta:get_float("cloth") - burnt, 0))
 	if rain > 0 and fuel < SMALL then
 		put_out(pos, true)
 		return false
@@ -363,18 +371,28 @@ end
 -- crumbly nodes: soil, sand, gravel, clay, snow), a fire goes out and keeps its
 -- unburnt wood, to be relit or carried, as in Exile (tech/fires.lua). Nothing
 -- else puts it out; a bare hand is burned. Water that flows onto it drowns it.
+-- Cloth on fire keeps nothing: put out, it is ash (the user, 2026-12-27: burning
+-- clothes put out left an extinguished wood fire).
 local function smothers(item)
 	return minetest.get_item_group(item, "crumbly") > 0
 end
 
 function put_out(pos, wetted)
 	take_cooking(pos)
-	minetest.swap_node(pos, {name = "sa_fire:fire_out"})  -- keeps the fuel
-	minetest.check_for_falling(pos)  -- a fire put out in the air drops
-	if wetted then
-		minetest.get_meta(pos):set_int("wet_until", minetest.get_gametime() + dry_s())
+	local meta = minetest.get_meta(pos)
+	local cloth = meta:get_float("cloth")
+	if cloth > 0 and cloth >= meta:get_float("fuel") then
+		leave_ash(pos)
+	else
+		meta:set_float("fuel", meta:get_float("fuel") - cloth)
+		meta:set_float("cloth", 0)
+		minetest.swap_node(pos, {name = "sa_fire:fire_out"})  -- keeps the wood
+		minetest.check_for_falling(pos)  -- a fire put out in the air drops
+		if wetted then
+			meta:set_int("wet_until", minetest.get_gametime() + dry_s())
+		end
+		minetest.get_node_timer(pos):stop()
 	end
-	minetest.get_node_timer(pos):stop()
 	minetest.sound_play("default_cool_lava", {pos = pos, gain = 0.25, max_hear_distance = 16}, true)
 end
 
@@ -690,8 +708,12 @@ local function ignite(pos, node)
 	if LIGHTS[node.name] then
 		return light(pos)
 	end
+	local fuel = fuel_mass(ItemStack(node.name)) or 0.5
 	minetest.set_node(pos, {name = "sa_fire:fire"})
-	minetest.get_meta(pos):set_float("fuel", fuel_mass(ItemStack(node.name)) or 0.5)
+	minetest.get_meta(pos):set_float("fuel", fuel)
+	if minetest.get_item_group(node.name, "cloth") > 0 then
+		minetest.get_meta(pos):set_float("cloth", fuel)
+	end
 	minetest.get_node_timer(pos):start(STEP)
 	if minetest.get_item_group(node.name, "tree") > 0 then
 		sa_world.fell(pos)
@@ -810,9 +832,11 @@ local function lighter(name, def)
 				end
 				return
 			end
-			local why = def.fails and user and def.fails(user)
+			local why = def.fails and def.fails(itemstack)
 			if why then
-				minetest.chat_send_player(user:get_player_name(), why)
+				if user then
+					minetest.chat_send_player(user:get_player_name(), why)
+				end
 				return
 			end
 			if def.effort > 0 and user and not sa_body.exert(user, def.effort) then
@@ -894,6 +918,6 @@ crafting.register_recipe({
 })
 
 for k, v in pairs({RATE = RATE, light = light, burn = burn, fuel_mass = fuel_mass, put_out = put_out,
-		flammability = flammability, wet = wet, lighter = lighter}) do
+		flammability = flammability, wet = wet, rain_on = rain_on, lighter = lighter}) do
 	sa_fire[k] = v
 end

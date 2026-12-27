@@ -88,11 +88,14 @@ function F.dead(f)
 	return F.share(f) >= F.DEATH
 end
 
--- What the display says, or nil.
+-- The thirst felt, or nil. The manual puts the first craving at 2 percent; a mild thirst
+-- comes sooner, at 1 (the user, 2026-12-22: "We need mild thirst to show up earlier"), and
+-- "very thirsty" before the weakness that slows you (game choices).
+F.MILD, F.VERY = 0.01, 0.035
 function F.note(f)
 	local s = F.share(f)
-	return s >= F.LAME and "dizzy with thirst, cannot walk" or s >= F.WEAK and "weak with thirst"
-		or s >= F.THIRSTY and "thirsty" or nil
+	return s >= F.LAME and "dizzy with thirst, can hardly walk" or s >= F.WEAK and "parched and weak"
+		or s >= F.VERY and "very thirsty" or s >= F.THIRSTY and "thirsty" or s >= F.MILD and "mild" or nil
 end
 
 return F

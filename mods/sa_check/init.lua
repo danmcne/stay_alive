@@ -69,7 +69,7 @@ local function clothes_checks(fake, pinv, dress)
 		return true
 	end
 	local wore = pinv:get_stack("worn", 2):get_name() == n .. "down_jacket" and M.clothing(fake).shell == 0.9
-	M.dress(fake, M.clothing(fake), 3000)  -- wet through
+	M.dress(fake, M.clothing(fake), 2000)  -- wet, not soaked
 	local warm = M.clothing(fake)
 	local off = move("worn", 2, "main", 30)
 	local jacket, cooler, left = pinv:get_stack("main", 30), M.clothing(fake), M.clothes_water(fake)
@@ -89,13 +89,35 @@ local function clothes_checks(fake, pinv, dress)
 	check("clothes come off and go on in the Character tab: the kits as warm as measured, less on is less "
 		.. "warm, wet clothes keep their water; one of a kind, only clothes, none dropped",
 		same and wore and off and jacket:get_name() == n .. "down_jacket" and cooler.core < warm.core / 2
-		and cooler.shell == 0.9 and carried > 1000 and math.abs(left + carried - 3000) < 1
+		and cooler.shell == 0.9 and carried > 1000 and math.abs(left + carried - 2000) < 1
 		and wet_name == "Hooded Down Jacket (wet)" and refused and swapped and on and again.core == warm.core
-		and math.abs(water - 3000) < 1 and pinv:get_stack("worn", 2):get_description() == "Hooded Down Jacket",
+		and math.abs(water - 2000) < 1 and pinv:get_stack("worn", 2):get_description() == "Hooded Down Jacket",
 		("same %s, wore %s, off %s: core %.2f to %.2f clo, %.0f g left, %.0f carried (%s); refused %s, swapped "
 			.. "%s; on %s: %.2f clo, %.0f g"):format(tostring(same), tostring(wore), tostring(off), warm.core,
 			cooler.core, left, carried, wet_name, tostring(refused), tostring(swapped), tostring(on), again.core,
 			water))
+	-- Soaked through: on you clothes stay so; each garment off is wrung out, the rest of its
+	-- water gone (what is left is the underwear's); all of them put on again, the clothes are wet, no longer soaked.
+	pinv:set_list("main", {})
+	M.dress(fake, M.clothing(fake), math.huge)
+	local soaked = M.clothes_water(fake)
+	local function how() return M.felt.wet(M.clothes_water(fake) / M.situation.holds(M.clothing(fake))) end
+	local worn_how, names = how(), {}
+	for i = 1, 6 do move("worn", i, "main", i) end
+	local none = M.clothes_water(fake)
+	for i = 1, 5 do names[i] = pinv:get_stack("main", i):get_description() end
+	for i = 1, 6 do move("main", i, "worn", i) end
+	local back, back_how = M.clothes_water(fake), how()
+	for _ = 1, 10 do  -- and again and again
+		for i = 1, 6 do move("worn", i, "main", i) end
+		for i = 1, 6 do move("main", i, "worn", i) end
+	end
+	names = table.concat(names, ", ")
+	check("soaked clothes are wrung out as they come off, to wet and no drier however often; put on again they are wet",
+		worn_how == "soaked" and none < 0.02 * soaked and select(2, names:gsub("%(wet%)", "")) == 5 and back_how == "wet"
+		and back < 0.5 * soaked and M.clothes_water(fake) > 0.4 * soaked - 1 and M.clothes_water(fake) <= back,
+		("%s, %.0f g; off: %s, %.0f g left; on again %s, %.0f g; ten times more, %.0f g"):format(tostring(worn_how), soaked, names,
+			none, tostring(back_how), back, M.clothes_water(fake)))
 	-- A life saved before clothes were things: joining dresses it in its kit, as wet as it
 	-- was; joining again changes nothing, whatever has been taken off since.
 	pinv:set_list("worn", {})
@@ -128,10 +150,245 @@ local function clothes_checks(fake, pinv, dress)
 		return sfinv.pages["sa_clothing:character"]:get(fake, {nav_titles = {}, nav_idx = 1})
 	end)
 	check("the Character tab shows what is worn, its warmth and how you are; the jacket is drawn over the jeans",
-		made and page:find("list[current_player;worn;", 1, true) and page:find("Insulation 3.4 clo", 1, true)
-		and page:find("- well", 1, true) and page:find("worn_down_jacket", 1, true) and #missing == 0
+		made and page:find("list[current_player;worn;", 1, true) and page:find("very warmly", 1, true) and not page:find("clo;", 1, true)
+		and page:find("You feel ", 1, true) and page:find("worn_down_jacket", 1, true) and #missing == 0
 		and drawn == "sa_clothing_body.png^sa_clothing_worn_jeans.png^sa_clothing_worn_down_jacket.png",
 		tostring(page):sub(1, 600) .. "; missing " .. table.concat(missing, ", "))
+end
+
+-- What is felt (sa_body/felt.lua) warns: each sign comes before the effect it warns of, on
+-- the way into the cold, into the heat and into thirst; and a body nearly dead of cold
+-- feels warm, having been very cold.
+local function felt_checks()
+	local M, W = sa_body, sa_body.situation
+	local E, Fl, T = M.effort, M.fluids, M.felt
+	local game_min = tonumber(minetest.settings:get("time_speed")) / 60
+	local function heat_for(t_air)
+		local lo, hi = -200, 200
+		for _ = 1, 40 do
+			local mid = (lo + hi) / 2
+			if W.mean_air(mid, 0) < t_air then lo = mid else hi = mid end
+		end
+		return lo
+	end
+	-- When, in seconds, words and effects first came.
+	local function live(t_air, activity, ids, wet, hours)
+		local list, first = {}, {}
+		for i, id in ipairs(ids) do list[i] = "sa_clothing:" .. id end
+		local b = {state = M.neutral_state(), effort = E.fresh(), water = 0}
+		local sit = {heat = heat_for(t_air), humidity = 50, y = 0, timeofday = 9 / 24, exposure = 1, open_sky = false,
+			activity = activity, clothing = sa_clothing.outfit(list), wet = wet, depth = 0}
+		for s = 10, hours * 3600 / (60 * game_min), 10 do
+			local _, out = M.advance(b, sit, 10, 10 * game_min, 0)
+			local now = {[T.limbs(out) or "-"] = true}
+			for _, w in ipairs(T.warmth(out)) do now[w] = true end
+			now.slow = M.movement(out, effort_with({}), false, false, false) < 1
+			now.blackout = out.blackout
+			for k, v in pairs(now) do
+				if v and not first[k] then first[k] = s end
+			end
+			if out.blackout then break end
+		end
+		return first
+	end
+	local function said(first)
+		local parts = {}
+		for k, s in pairs(first) do parts[#parts + 1] = k .. " " .. s end
+		table.sort(parts)
+		return table.concat(parts, ", ")
+	end
+	local function order(first, ...)
+		local last = -1
+		for _, k in ipairs({...}) do
+			if not first[k] or first[k] < last then return false end
+			last = first[k]
+		end
+		return true
+	end
+	local cold = live(0, "still", {"tshirt", "jeans", "trainers"}, 1, 48)
+	check("soaked at freezing: cold, shivering hard, numb before stiff and slow; then a false warmth, then blackout",
+		order(cold, "cold", "shivering hard", "warm", "blackout")
+		and order(cold, "hands and feet numb", "slow") and cold["hands and feet numb"] < cold.slow
+		and cold.warm < cold.blackout and cold["very cold"] < cold.warm, said(cold))
+	local hot = live(15, "moving", {"turtleneck", "jumper", "down_jacket", "ski_trousers", "gloves", "sports_shoes"}, 0, 24)
+	check("into the heat: warm, sweating, far too hot, all before it slows you",
+		order(hot, "warm", "sweating", "far too hot", "slow") and hot["far too hot"] < hot.slow, said(hot))
+	local mild = live(20, "still", {"tshirt", "long_shirt", "jumper", "jeans", "trainers"}, 0, 12)
+	local cool = live(16, "still", {"tshirt", "jeans", "trainers"}, 0, 2)
+	check("at rest in mild air, comfortable and nothing else; in a T-shirt at 16 C, cool", cool.cool and mild.comfortable and not mild.cold and not mild.warm
+		and not mild.sweating and not mild.shivering and not mild.slow, said(mild) .. "; " .. said(cool))
+	local function thirst(share) return {deficit = share * Fl.FLUIDS, stomach = 0} end
+	local function effort(t) return effort_with(t) end
+	local dry = Fl.note(thirst(Fl.WEAK - 0.005))
+	local calm = T.effort(effort({})) == nil and T.tired(effort({})) == nil and T.hunger(effort({})) == nil
+	local winded = T.effort(effort({stamina = E.W0 * 0.4}))
+	local stop = T.effort(effort({stamina = 0}))
+	local tiring = effort({reserve = E.RESERVE * (E.TIRED + 0.1)})
+	local hungry, fed = effort({fat = E.FAT * 0.1}), effort({fat = E.FAT * 0.1})
+	fed.gut = 1e6
+	check("thirst, hunger, breath and strength warn before they weaken you, and are silent when all is well",
+		dry == "very thirsty" and Fl.speed(thirst(Fl.WEAK - 0.005)) == 1 and calm and winded == "breathing hard"
+		and stop == "out of breath" and T.tired(tiring) == "tiring" and E.speed(tiring) == 1
+		and T.hunger(hungry) == "famished" and T.hunger(fed) == nil and T.hunger(effort({fat = 0})) == "starving",
+		("%s, %s, %s, %s, %s, %s"):format(tostring(dry), tostring(calm), tostring(winded), tostring(stop),
+			tostring(T.tired(tiring)), tostring(T.hunger(hungry))))
+end
+
+-- Laid on the ground (sa_world/laid.lua): a thing stays, dries or gets wet there, and is
+-- taken up as it was.
+local function laid_checks()
+	local C = sa_clothing
+	local base = vector.new(-10, 43, 14)
+	local at = vector.offset(base, 0, 1, 0)
+	local function on(p) return {type = "node", under = p, above = vector.offset(p, 0, 1, 0)} end
+	minetest.set_node(base, {name = "default:stone"})
+	minetest.set_node(at, {name = "air"})
+	local jeans = ItemStack("sa_clothing:jeans")
+	jeans:get_meta():set_float("water", 180)
+	jeans:get_meta():set_string("description", "Jeans (wet)")
+	local left = minetest.registered_items["sa_clothing:jeans"].on_place(ItemStack(jeans), nil, on(base))
+	local lies = minetest.get_node(at).name == "sa_world:laid_sa_clothing_jeans" and left:is_empty()
+	local def = minetest.registered_nodes["sa_world:laid_sa_clothing_jeans"]
+	local hour = 3600 / tonumber(minetest.settings:get("time_speed"))
+	local function taken()
+		local drops = {ItemStack("sa_clothing:jeans")}
+		def.preserve_metadata(at, minetest.get_node(at), minetest.get_meta(at):to_table().fields, drops)
+		return drops[1]
+	end
+	local same = taken():equals(jeans)
+	-- Pointed at, it says how wet it is as it dries.
+	local said = {minetest.get_meta(at):get_string("infotext")}
+	def.on_timer(at, hour)
+	local after = taken():get_meta():get_float("water")
+	for _ = 1, 600 do
+		local now = minetest.get_meta(at):get_string("infotext")
+		if said[#said] ~= now then said[#said + 1] = now end
+		def.on_timer(at, hour / 10)
+	end
+	said = table.concat(said, ", ")
+	local dry = taken()
+	local rain_on = sa_fire.rain_on
+	sa_fire.rain_on = function() return 5 end
+	def.on_timer(at, hour)
+	-- Soaked, and wrung out as it is taken up.
+	local in_rain, rained = minetest.get_meta(at):get_string("infotext"), taken()
+	local full = ItemStack(minetest.get_meta(at):get_string("item")):get_meta():get_float("water")
+	local wrung = rained:get_meta():get_float("water")
+	-- The lighter, set down: used, then rained on.
+	minetest.remove_node(at)
+	local lighter = ItemStack("sa_start:lighter")
+	lighter:set_wear(1000)
+	local L = minetest.registered_items["sa_start:lighter"]
+	local gone = L.on_drop(ItemStack(lighter), nil, vector.offset(at, 0, -0.5, 0)):is_empty()
+	local ldef = minetest.registered_nodes["sa_world:laid_sa_start_lighter"]
+	ldef.on_timer(at, 10)
+	sa_fire.rain_on = rain_on
+	local up = ItemStack(minetest.get_meta(at):get_string("item"))
+	local lighter_ok = gone and up:get_wear() == 1000 and up:get_description() == "Lighter (wet)"
+	minetest.remove_node(at)
+	minetest.remove_node(base)
+	local by_air, by_fire, cold = C.drying(20, 60, 1, 0), C.drying(20, 60, 1, 300), C.drying(5, 60, 1, 0)
+	check("clothes and the lighter lie where they are put, for good, and are taken up as they were; clothes dry in "
+		.. "the air, faster by a fire, slower in the cold, and rain wets both",
+		lies and same and after < 180 and after > 0 and dry:get_meta():get_float("water") == 0
+		and dry:get_description() == "Jeans" and in_rain == "Jeans (soaked)"
+		and rained:get_description() == "Jeans (wet)" and math.abs(wrung - 0.4 * full) < 0.1 and lighter_ok
+		and said:find("Jeans (wet), Jeans (damp), Jeans", 1, true) and not said:find("damp.*wet") and by_fire > 1.5 * by_air and cold < by_air
+		and C.drying(20, 100, 1, 0) == 0,
+		("said " .. said .. "; lies %s, same %s, 180 g then %.0f after an hour, %.0f; rained on %.0f g; lighter %s (%s); drying %.0f, by a "
+			.. "fire %.0f, cold %.0f g/h m2"):format(tostring(lies), tostring(same), after,
+			dry:get_meta():get_float("water"), rained:get_meta():get_float("water"), tostring(lighter_ok),
+			up:to_string(), by_air, by_fire, cold))
+end
+
+-- Wet clothes by a real fire, with the likeliest draw (what can catch, does at once): laid
+-- soaked between two fires a jacket does not catch until it has dried, and dries sooner
+-- than with a square clear between, and there sooner than with no fire. A square off it
+-- never catches. Clothes and a sleeping pad on fire leave ash when put out, not wood,
+-- but wood fed to them is kept.
+local function clothes_by_fire()
+	local base = vector.new(40, 43, 14)
+	local at = vector.offset(base, 0, 1, 0)
+	local full = sa_body.situation.WATER_PER_CLO * sa_clothing.garments["sa_clothing:down_jacket"].bulk
+	local random = math.random
+	local function fire(p)
+		minetest.set_node(vector.offset(p, 0, -1, 0), {name = "default:stone"})
+		minetest.set_node(p, {name = "sa_fire:fire"})
+		minetest.get_meta(p):set_float("fuel", 100)
+	end
+	local function lay(item, water)
+		for x = -3, 3 do for z = -1, 1 do
+			minetest.set_node(vector.offset(base, x, 0, z), {name = "default:stone"})
+			minetest.set_node(vector.offset(at, x, 0, z), {name = "air"})
+		end end
+		local stack = ItemStack(item)
+		if water then
+			stack:get_meta():set_float("water", water)
+		end
+		minetest.registered_items[item].on_place(stack, nil, {type = "node", under = base, above = at})
+		return minetest.get_node(at).name
+	end
+	-- Lies there, its timer and the fires' run in turn, until it is dry or on fire. Returns
+	-- the seconds it took, whether it caught, and the water it last held.
+	local function dry(fires)
+		local lying = lay("sa_clothing:down_jacket", full)
+		for _, f in ipairs(fires) do fire(vector.add(at, f)) end
+		local def, water = minetest.registered_nodes[lying], full
+		math.random = function() return 0.9999 end
+		for s = 0, 20000, 10 do
+			for _ = 1, 2 do
+				for _, f in ipairs(fires) do sa_fire.burn(vector.add(at, f), 5) end
+			end
+			if minetest.get_node(at).name ~= lying then
+				math.random = random
+				return s, true, water
+			end
+			def.on_timer(at, 10)
+			water = ItemStack(minetest.get_meta(at):get_string("item")):get_meta():get_float("water")
+			if water == 0 and #fires < 2 then
+				for _, f in ipairs(fires) do sa_fire.burn(vector.add(at, f), 600) end
+				math.random = random
+				return s, minetest.get_node(at).name ~= lying, water
+			end
+		end
+		math.random = random
+		return math.huge, false, water
+	end
+	local side, far = vector.new(1, 0, 0), vector.new(2, 0, 0)
+	local by_s, by_caught, by_water = dry({side, vector.new(-1, 0, 0)})
+	local off_s, off_caught = dry({far})
+	local air_s = dry({})
+	-- On fire, then put out with earth, as a player does it.
+	local function burnt(item, fed)
+		lay(item)
+		fire(vector.offset(at, 1, 0, 0))
+		math.random = function() return 0.9999 end
+		sa_fire.burn(vector.offset(at, 1, 0, 0), 5)
+		math.random = random
+		local caught = minetest.get_node(at).name == "sa_fire:fire"
+		sa_fire.burn(at, 5)
+		local def = minetest.registered_nodes["sa_fire:fire"]
+		if fed then
+			def.on_rightclick(at, minetest.get_node(at), nil, ItemStack("default:tree"))
+		end
+		def.on_punch(at, minetest.get_node(at), {is_player = function() return true end,
+			get_wielded_item = function() return ItemStack("default:dirt") end})
+		return caught and minetest.get_node(at).name, minetest.get_meta(at):get_float("fuel")
+	end
+	local jacket, pad = burnt("sa_clothing:down_jacket"), burnt("sa_start:sleeping_pad")
+	local fed, wood = burnt("sa_clothing:down_jacket", true)
+	for x = -3, 3 do for z = -1, 1 do
+		minetest.remove_node(vector.offset(at, x, 0, z))
+		minetest.remove_node(vector.offset(base, x, 0, z))
+	end end
+	check("soaked clothes dry by a fire, and do not catch until they have; a square off they dry safely, sooner than "
+		.. "with no fire", by_caught and by_water <= 0.1 * full and not off_caught and by_s < off_s and off_s < air_s
+		and air_s < math.huge, ("of %.0f g: beside, %s after %.0f s holding %.0f g; a square off, %s after %.0f s; no fire, "
+			.. "%.0f s"):format(full, by_caught and "caught" or "not caught", by_s, by_water,
+			off_caught and "caught" or "dry", off_s, air_s))
+	check("clothes and a sleeping pad on fire leave ash when put out; wood fed to them is kept",
+		jacket == "sa_fire:ash" and pad == "sa_fire:ash" and fed == "sa_fire:fire_out" and math.abs(wood - 5) < 0.001,
+		("jacket %s, pad %s, fed %s with %.3f kg"):format(tostring(jacket), tostring(pad), tostring(fed), wood))
 end
 
 local function run()
@@ -391,7 +648,7 @@ local function run()
 		local function at(share)
 			return {deficit = share * Fl.FLUIDS + 1e-9, stomach = 0}
 		end
-		local stages = Fl.note(at(0.01)) == nil and Fl.note(at(Fl.THIRSTY)) == "thirsty"
+		local stages = Fl.note(at(0.005)) == nil and Fl.note(at(Fl.MILD)) == "mild" and Fl.note(at(Fl.THIRSTY)) == "thirsty"
 			and Fl.speed(at(Fl.WEAK)) > 0.99 and Fl.speed(at((Fl.WEAK + Fl.LAME) / 2)) < 0.99
 			and math.abs(Fl.speed(at(Fl.LAME)) - 0.2) < 0.01 and Fl.can_jump(at(0.09)) and not Fl.can_jump(at(Fl.LAME))
 			and not Fl.dead(at(0.14)) and Fl.dead(at(Fl.DEATH))
@@ -1234,7 +1491,7 @@ local function run()
 	local w = W.cloth_water(0, wading, {cloth_dry = 0}, 1, M.P.area_core, M.P.area_limbs, head)
 	local after = W.cloth_water(w, base, {cloth_dry = 300}, 60, M.P.area_core, M.P.area_limbs, head)
 	check("wading wets the clothes in part; they dry in the air",
-		w > 0 and w < W.WATER_PER_CLO * base.clothing.clo and after < w)
+		w > 0 and w < W.holds(base.clothing) and after < w)
 
 	-- Starting conditions: warmer clothes the better prepared, and in a soaked
 	-- night in the taiga (midnight, -5 C, 1 m/s wind, standing) the better
@@ -1473,7 +1730,7 @@ local function run()
 	do
 		local function drying(irradiance)
 			local cl = dress.partly
-			local full = W.WATER_PER_CLO * cl.clo
+			local full = W.holds(cl)
 			local b = {state = M.neutral_state(), water = full, effort = E.fresh(), clothing = cl}
 			local sit = {heat = 50, humidity = 50, y = 0, open_sky = false, exposure = 0.5, activity = "still",
 				clothing = cl, wet = 1, depth = 0, irradiance = irradiance, timeofday = 0.5}
@@ -1694,9 +1951,9 @@ local function run()
 	rained.rain = calm
 	local hour_rain = W.cloth_water(0, rained, {cloth_dry = 0}, 60, M.P.area_core, M.P.area_limbs, head)
 	check("an hour of moderate rain wets the clothes; under a roof it does not",
-		hour_rain > 0.2 * W.WATER_PER_CLO * base.clothing.clo
+		hour_rain > 0.2 * W.holds(base.clothing)
 		and W.cloth_water(0, base, {cloth_dry = 0}, 60, M.P.area_core, M.P.area_limbs, head) == 0,
-		("%.0f g of %.0f"):format(hour_rain, W.WATER_PER_CLO * base.clothing.clo))
+		("%.0f g of %.0f"):format(hour_rain, W.holds(base.clothing)))
 	check("the prepared wear a poncho", (sa_start.conditions[1].clothing.shell or 0) > 0.5
 		and not sa_start.conditions[3].clothing.shell)
 
@@ -1862,6 +2119,7 @@ local function run()
 		get_hp = function() return 20 end,
 		set_hp = function() end,
 	}
+	M.show_numbers(fake, true)
 	local ok, err = pcall(function()
 		M.join_player(fake)
 		M.step_player(fake, 1)
@@ -1877,7 +2135,13 @@ local function run()
 		and pinv:contains_item("main", "sa_craft:sharpening_stone"), err)
 	check("the per-player loop runs and writes the HUD, with the net heat signed", ok and type(hud) == "string"
 		and hud:find("Core") and hud:find("Net [%+%-]%d+ W") and physics and physics.speed == 1, ok and hud or err)
+	M.show_numbers(fake, false)
+	M.step_player(fake, 1)
+	check("without the numbers the display says only what is felt", hud:find("^You feel comfortable")
+		and not hud:find("%d"), hud)
+	M.show_numbers(fake, true)
 	clothes_checks(fake, pinv, dress)
+	felt_checks()
 	do  -- Eating (mods/sa_food): the use key eats one portion, which digests (the HUD
 		-- shows fat and what is digesting); it shares the stomach's litre with water,
 		-- so a full stomach takes no apple. With fat and reserve gone, you die of hunger.
@@ -1919,7 +2183,7 @@ local function run()
 		M.step_player(fake, 1)
 	end)
 	check("out of breath you cannot jump; exhausted you are slow", ok and physics and physics.jump == 0
-		and physics.speed < 0.5 and hud:find("out of breath") and hud:find("tired"),
+		and physics.speed < 0.5 and hud:find("out of breath") and hud:find("exhausted"),
 		ok and ("jump %s, speed %s"):format(tostring(physics and physics.jump), tostring(physics and physics.speed)) or err)
 	local spent = not M.exert(fake, 4000)
 	-- The pace as play sets it, each step: out of breath, E walks.
@@ -2483,7 +2747,7 @@ local function fire_in_world()
 		check("out of breath, a chop does nothing", refused, ("returned %s %s"):format(tostring(ok), tostring(dug)))
 	end
 	do  -- The lighter (sa_start): it lights a fire stack, nine tries in ten, but not
-		-- while your clothes are wet. A lamp in hand (mods/sa_light) lights the square
+		-- while it is wet itself, whatever you wear. A lamp in hand (mods/sa_light) lights the square
 		-- at the head and follows it; its battery runs down on game time (the phone's in
 		-- eight game hours), in its wear, not its meta, so the client does not lower and
 		-- raise it in hand at every step; flat, or put away, it gives no light; two are
@@ -2498,25 +2762,24 @@ local function fire_in_world()
 			minetest.set_node(vector.offset(p, 0, -1, 0), {name = "default:stone"})
 			minetest.set_node(p, {name = "sa_fire:fire_stack"})
 		end
-		local flick, wet_now = minetest.registered_items["sa_start:lighter"].on_use, sa_body.clothes_wet
-		sa_body.clothes_wet = function() return 0.5 end
+		local flick = minetest.registered_items["sa_start:lighter"].on_use
+		local dripping = ItemStack("sa_start:lighter")
+		dripping:get_meta():set_int("wet_until", minetest.get_gametime() + 60)
 		for _ = 1, 30 do
-			flick(ItemStack("sa_start:lighter"), user, on(wet_at))
+			flick(ItemStack(dripping), user, on(wet_at))
 		end
-		sa_body.clothes_wet = function() return 0 end
 		local flicks = 0
 		repeat
 			flicks = flicks + 1
 			flick(ItemStack("sa_start:lighter"), user, on(lit_at))
 		until minetest.get_node(lit_at).name ~= "sa_fire:fire_stack" or flicks >= 30
-		sa_body.clothes_wet = wet_now
 		local lit, wet_unlit = minetest.get_node(lit_at).name == "sa_fire:fire",
 			minetest.get_node(wet_at).name == "sa_fire:fire_stack"
 		for _, p in ipairs({lit_at, wet_at}) do
 			minetest.remove_node(p)
 			minetest.remove_node(vector.offset(p, 0, -1, 0))
 		end
-		check("a lighter lights a fire stack, but not while your clothes are wet", lit and wet_unlit,
+		check("a lighter lights a fire stack, but not while it is wet", lit and wet_unlit,
 			("%d flicks: lit %s; wet, unlit %s"):format(flicks, tostring(lit), tostring(wet_unlit)))
 
 		local hour = 3600 / (tonumber(minetest.settings:get("time_speed")) or 72)  -- real seconds
@@ -3265,7 +3528,15 @@ end
 -- Through the per-player loop, with a stand-in player in a pool.
 local function water_in_world()
 	local E, meta, physics, at, keys = sa_body.effort, {}, nil, nil, {}
+	local pack = minetest.create_detached_inventory("sa_check_swimmer", {})
+	pack:set_size("main", 4)
+	local function carry()  -- what the lighter and the jeans carried say they are
+		return pack:get_stack("main", 2):get_description(), pack:get_stack("main", 3):get_description()
+	end
+	pack:set_stack("main", 2, "sa_start:lighter")
+	pack:set_stack("main", 3, "sa_clothing:jeans")
 	local swimmer = {
+		get_inventory = function() return pack end,
 		get_player_name = function() return "sa_check_swimmer" end,
 		get_pos = function() return at end,
 		get_velocity = function() return vector.new(0, 0, 0) end,
@@ -3311,7 +3582,12 @@ local function water_in_world()
 	local afloat = vector.offset(deep, 0, 0.8, 0)    -- water under the feet and over the head
 	local bobbing = vector.offset(deep, 0, 3.8, 0)   -- the feet above the surface (jump held)
 	local wading = vector.offset(shallow, 0, -0.5, 0)  -- on the bottom, the water at the waist
+	speed(wading, E.W0)
+	local waded = carry()
 	local fresh, spent = speed(afloat, E.W0), speed(afloat, 0)
+	local swum, jeans = carry()
+	check("deep water wets the lighter you carry, wading does not; clothes carried stay dry",
+		waded == "Lighter" and swum == "Lighter (wet)" and jeans == "Jeans", waded .. ", " .. swum .. ", " .. jeans)
 	local numb, waist, bobbed = speed(afloat, E.W0, 27), speed(wading, 0), speed(bobbing, 0)
 	check("out of your depth, even bobbing above the surface, without stamina or with failing limbs you sink; "
 		.. "waist deep you do not",
@@ -4976,6 +5252,8 @@ local function generated(finish)
 		spread_in_world()
 		shelter_in_world()
 		water_in_world()
+		laid_checks()
+		clothes_by_fire()
 		felling_in_world()
 		food_in_world()
 		animal_numbers()

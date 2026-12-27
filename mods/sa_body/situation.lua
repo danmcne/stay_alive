@@ -238,8 +238,13 @@ W.SWIM_SPEED = 2 / 3
 -- shares, and the ground at the place's mean air temperature, are game choices.
 W.GROUND = {core = 0.25, limbs = 0.2}
 
--- Clothing that holds water: 2 kg of water per clo when soaked (game choice).
-W.WATER_PER_CLO = 2000
+-- Clothing that holds water: soaked, 1.5 kg for each clo of its cloth (game choice), so
+-- that what is worn holds what its garments hold. `clothing.cloth` is their clo summed
+-- (mods/sa_clothing, insulation.lua); clothing given by its insulation alone holds by that.
+W.WATER_PER_CLO = 1500
+function W.holds(clothing)
+	return W.WATER_PER_CLO * (clothing.cloth or clothing.clo)
+end
 
 -- The model's environment from a situation:
 --   heat, humidity      biome values at the player
@@ -250,7 +255,8 @@ W.WATER_PER_CLO = 2000
 --   activity            "still", "moving", "running", "sneaking", "swimming", "digging" or "lying"
 --   pace                swimming, a share of the fast pace (W.pace)
 --   r_bed              bedding under a body lying down, m2 K/W (none if absent)
---   clothing            dry insulation, clo: {clo = the whole ensemble, core, limbs}
+--   clothing            dry insulation, clo: {clo = the whole ensemble, core, limbs}, and
+--                       cloth, for the water it holds (W.holds)
 --   wet                 wetness of the clothing, 0-1
 --   irradiance          radiant heat from fires at the body, W/m2 (none if absent)
 --   rain                rain reaching the clothes, g/h (W.rain_on_body; none if absent)
@@ -282,7 +288,7 @@ end
 -- Clothing water after `minutes` of body time: water soaks the parts under it at
 -- once; rain adds to it; it dries at the rate the model reports (g/h).
 function W.cloth_water(water, sit, out, minutes, area_core, area_limbs, head_share)
-	local full = W.WATER_PER_CLO * sit.clothing.clo
+	local full = W.holds(sit.clothing)
 	local imm_limbs, imm_core = W.immersion(sit.depth, head_share)
 	local soaked = full * (imm_core * area_core + imm_limbs * area_limbs) / (area_core + area_limbs)
 	water = math.max(water - (out.cloth_dry or 0) * minutes / 60, 0) + (sit.rain or 0) * minutes / 60

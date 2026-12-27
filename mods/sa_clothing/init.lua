@@ -10,15 +10,17 @@
 --
 -- The clothes' water is one stock in the body (sa_body). A garment taken off takes its
 -- share along, by how much cloth it is, and brings it back when put on: it does not dry
--- while carried.
+-- while carried. Taken off, or up from the ground, it is wrung out (WRUNG). Laid on the ground (sa_world.register_laid) it dries in the air, faster
+-- by a fire, and gets wet in the rain.
 
 local path = minetest.get_modpath("sa_clothing")
 local D = dofile(path .. "/garments.lua")
-local insulation, bulk = assert(loadfile(path .. "/insulation.lua"))(D)
+local insulation, bulk, cover = assert(loadfile(path .. "/insulation.lua"))(D)
 
 -- In the order they are drawn, the innermost first. `kind`: one of each is worn.
 local GARMENTS = {
-	{"sports_shoes", "Sports Shoes", "shoes"},
+	-- Measured as sports shoes with sports socks (tools/derive_clothing.py).
+	{"sports_shoes", "Hiking Shoes", "shoes"},
 	{"trainers", "Trainers", "shoes"},
 	{"tshirt", "T-shirt", "undershirt"},
 	{"turtleneck", "Turtleneck", "undershirt"},
@@ -40,12 +42,19 @@ sa_clothing = C
 for order, g in ipairs(GARMENTS) do
 	local id, title, kind = g[1], g[2], g[3]
 	local item = "sa_clothing:" .. id
-	C.garments[item] = {id = id, title = title, kind = kind, order = order, shell = g.shell, bulk = bulk(id)}
+	C.garments[item] = {id = id, title = title, kind = kind, order = order, shell = g.shell, bulk = bulk(id),
+		area = cover(id)}
 	minetest.register_craftitem(item, {
 		description = title,
 		inventory_image = "sa_clothing_" .. id .. ".png",
 		stack_max = 1,
 		groups = {clothing = 1},
+	})
+	sa_world.register_laid(item, {
+		image = "sa_clothing_" .. id .. ".png",
+		groups = {flammable = 1, cloth = 1},
+		weather = function(...) return C.weather(...) end,
+		taken = function(stack) return C.wring(stack) end,
 	})
 end
 
@@ -60,7 +69,7 @@ function C.outfit(items)
 		end
 	end
 	local o = insulation(ids)
-	o.shell, o.garments = shell, true
+	o.shell, o.garments = shell, #ids  -- (garments: none are worn, or how many)
 	return o
 end
 
@@ -114,14 +123,66 @@ function C.wear(player, items)
 	return C.outfit(items)
 end
 
+-- The water a garment holds when soaked, g.
+local function full_of(g)
+	return sa_body.situation.WATER_PER_CLO * g.bulk
+end
+
 local function set_water(stack, water)
 	local meta, g = stack:get_meta(), C.garments[stack:get_name()]
 	meta:set_float("water", water)
-	-- Carried, its name says that it is wet (over a tenth of what it holds; the clothes
-	-- of a body hold sa_body.situation.WATER_PER_CLO a clo).
-	local full = sa_body.situation.WATER_PER_CLO * g.bulk / sa_body.P.area
-	meta:set_string("description", full > 0 and water > 0.1 * full and g.title .. " (wet)" or "")
+	-- Carried, or pointed at where it lies, its name says how wet it is, in the words for
+	-- worn clothes (sa_body.felt): soaked, wet, damp, or nothing when dry.
+	local full = full_of(g)
+	local how = full > 0 and sa_body.felt.wet(water / full)
+	meta:set_string("description", how and g.title .. " (" .. how .. ")" or "")
 	return stack
+end
+
+-- Whatever comes into your hands you wring out (the user, 2026-12-27): of the water a
+-- garment can hold no more than this share stays in it, the middle of what is called wet
+-- (game choice). Wringing makes nothing drier than that, and what you keep on stays as it is.
+local WRUNG = 0.4
+function C.wring(stack)
+	local g = C.garments[stack:get_name()]
+	return set_water(stack, math.min(stack:get_meta():get_float("water"), WRUNG * full_of(g)))
+end
+
+-- How fast something wet dries lying in the air, g of water per game hour and m2: the
+-- balance of a wet surface that takes the heat to evaporate from the air and from a fire
+-- (Penman's combination), with the body model's coefficients for the air (model.lua) and
+-- a linear 4.7 W/(m2 K) of radiation. `irradiance`, W/m2, seven tenths taken in (game
+-- choice).
+function C.drying(t_air, rh, v, irradiance)
+	local psat = sa_body.p_sat_torr
+	local h = math.max(3, 8.6 * v ^ 0.53)
+	local slope = psat(t_air + 0.5) - psat(t_air - 0.5)  -- torr/K
+	local dry_air = psat(t_air) * (1 - rh / 100)
+	local all = h + 4.7
+	local w = 2.2 * h * (dry_air + slope * 0.7 * irradiance / all) / (1 + 2.2 * h * slope / all)
+	return w / 0.68  -- W h per g of water
+end
+
+-- What lying at pos for `seconds` real seconds does to a garment.
+function C.weather(stack, pos, seconds)
+	local g, W = C.garments[stack:get_name()], sa_body.situation
+	local hours = seconds * (tonumber(minetest.settings:get("time_speed")) or 72) / 3600
+	local water = stack:get_meta():get_float("water")
+	local rain = sa_fire.rain_on(pos)
+	if rain > 0 then
+		water = water + 1000 * rain * g.area * hours
+	elseif water > 0 then
+		local exposure = sa_body.exposure(pos, true)
+		water = water - g.area * hours * C.drying(
+			W.air(minetest.get_heat(pos) or 50, pos.y, minetest.get_timeofday(), exposure),
+			W.rh(minetest.get_humidity(pos) or 50), W.wind(pos.y, exposure), sa_body.irradiance(pos, true))
+	end
+	water = math.max(math.min(water, full_of(g)), 0)
+	set_water(stack, water)
+	-- Wet, it does not catch fire (mods/sa_fire), until a look finds it dry: its own water
+	-- says when, not the clock that a fire hurries for other wet things.
+	minetest.get_meta(pos):set_int("wet_until",
+		water > 0.1 * full_of(g) and minetest.get_gametime() + 2 ^ 30 or 0)
 end
 
 -- What changed in slot `i`: a garment taken off lies in `list` at `at`, if given.
@@ -132,12 +193,9 @@ function C.changed(player, i, list, at)
 	local was, is = old[i] or "", now[i] or ""
 	local off = list and inv:get_stack(list, at)
 	if was ~= "" and off and off:get_name() == was then
-		local all = 0
-		for _, item in pairs(old) do
-			all = all + (C.garments[item] and C.garments[item].bulk or 0)
-		end
-		local share = all > 0 and water * C.garments[was].bulk / all or 0
-		inv:set_stack(list, at, set_water(off, share))
+		local before = sa_body.clothing(player)
+		local share = before and water * full_of(C.garments[was]) / sa_body.situation.holds(before) or 0
+		inv:set_stack(list, at, C.wring(set_water(off, share)))
 		water = water - share
 	end
 	if is ~= "" and is ~= was then
@@ -243,17 +301,27 @@ minetest.register_on_leaveplayer(function(player)
 	worn[player:get_player_name()] = nil
 end)
 
--- The tab: what is worn, how warm it is, how you are, and how you look.
+-- How warm an outfit is, in words, by its insulation, clo: a T-shirt and jeans 0.5, with a
+-- jumper 1.0, the winter kit 3.4 (game choices).
+function C.warmth(clo)
+	return clo < 0.2 and "in your underwear" or clo < 0.7 and "lightly" or clo < 1.5 and "fairly warmly"
+		or clo < 2.5 and "warmly" or "very warmly"
+end
+
+-- The tab: how warmly you are dressed, how you are, and how you look.
 local function text(player)
 	local c = sa_body.clothing(player)
 	if not c then
 		return ""
 	end
-	local lines = {("Insulation %.1f clo"):format(c.clo), ("trunk and head %.1f"):format(c.core),
-		("arms and legs %.1f"):format(c.limbs), "", "How you are:"}
-	local signs = sa_body.signs(player)
-	for _, sign in ipairs(#signs > 0 and signs or {"well"}) do
-		lines[#lines + 1] = "- " .. sign
+	local lines = {"Dressed " .. C.warmth(c.clo)}
+	if sa_body.numbers(player) then
+		lines[#lines + 1] = ("%.1f clo; trunk %.1f, limbs %.1f"):format(c.clo, c.core, c.limbs)
+	end
+	lines[#lines + 1] = ""
+	for _, sign in ipairs(sa_body.signs(player)) do
+		-- Long lines would run under the picture.
+		lines[#lines + 1] = minetest.wrap_text(sign, 30)
 	end
 	return table.concat(lines, "\n")
 end

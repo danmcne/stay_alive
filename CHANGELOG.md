@@ -7,6 +7,13 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Clothes and the lighter can be laid on the ground, with the place key or by dropping
+  them. They stay for good; clothes dry there, faster by a fire, and rain wets them.
+  Pointed at, clothes say whether they are soaked, wet or damp. Touching a fire they
+  catch, but only once almost dry; put out, they leave ash.
+- Soaked clothes are wrung out when you take them off or pick them up: they come to wet,
+  never drier. What you keep on stays as it is.
+- A false feeling of warmth when the core is below 33 C, close to blackout.
 - Clothes come off and go on: a Character tab in the inventory, with slots for what you
   wear, its warmth, how you are, and a picture of you wearing it. Each garment has its own
   measured insulation.
@@ -27,6 +34,11 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- The display says what you feel, in words, instead of numbers; `/numbers` shows them.
+  Mild thirst comes first, at 1% of the body's water. Numbness warns before cold limbs
+  slow you.
+- The lighter has its own wetness: water over your head wets it, whatever you wear, and it
+  dries in some six game hours. It used to follow the wetness of the clothes you had on.
 - Climbing, running and hard work warm the body as much as walking does for the same
   energy; they had warmed it some five times as much.
 

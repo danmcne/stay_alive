@@ -33,7 +33,7 @@ build removable clothing and overheating next".
    10%); that layers simply add is a simplification. The clothes' water stays one stock,
    divided by how much cloth each garment is. Pictures drawn by `tools/draw_clothing.py`
    on Minetest Game's character. A life saved before is dressed in the kit it began with.
-   Not yet: sweat soaking the clothes, wet clothes hung by a fire to dry, the hood up or
+   Not yet: sweat soaking the clothes, the hood up or
    down, shoes off (cold feet, cuts), clothes made in the wild.
 2. **Overheating** (built 2026-12-22): from the core's temperature, overheating at 38.5
    C, heat exhaustion at 39.5, heatstroke at 40.5 (FM 3-05.70, 4-106), which kills as
@@ -45,9 +45,33 @@ build removable clothing and overheating next".
    had put their whole heat into the body on the heat clock, where walking puts 0.21 of
    its, and so warmed some five times as much for the same fuel. Now by game time, as
    the reserve burns it; a check that heat and fuel agree.
-4. **Play two starts past the first night**, one by a pond rich in lilies and one with
+4. **Wet things and laying them down** (built 2026-12-22; the user: "Deep water should
+   wet the lighter"). The lighter had gone by the wetness of the clothes worn, so that dry
+   clothes put on after a swim made it work. Now it is wet or dry itself; clothes carried
+   stay dry until there is a pack, waterproof or not (the user: "Eventually, we'll make the
+   inventory a backpack"). Laid down, things are nodes (`mods/sa_world/laid.lua`) and do
+   not vanish. How fast clothes dry there is a wet surface's heat balance (Penman), with
+   the body model's coefficients. Measured in the game on 2026-12-27 (9 C, fair weather,
+   soaked): jeans dry in 7 game hours a square off a fire, in 3 beside it, where they then
+   catch, in some 12 without one; a down jacket, which could hold 6.7 kg of water, would have taken
+   some 55 a square off and 95 without a fire (from its first 8 hours). The user's playtest found clothes burning like wood: they leave ash now,
+   and no longer catch while wet. The user, the same day: soaked clothes stay soaked while
+   worn, and are wrung out to wet, no drier, whenever they come into the inventory. Wrung
+   to two fifths of what it can hold (game choice; no figure found), the jacket takes some
+   16 game hours a square off and 29 without a fire. Clothes had held water by the warmth of
+   the whole outfit, which is not the sum of its garments', so that putting them on one by
+   one lost water; now by their cloth, 1.5 kg a clo, about what each kit held before. What a
+   garment holds still goes by its insulation, not its material, as the user would rather.
+5. **What is felt, not numbers** (built 2026-12-22; `mods/sa_body/felt.lua`). The user:
+   mild thirst earlier than the manual's 2%, and no mention of urine; the false feeling of
+   warmth. Numbers on request (`/numbers`), to compare in a playtest. Later, perhaps:
+   breathing heard rather than read.
+6. **Play two starts past the first night** by the signs alone, one by a pond rich in lilies and one with
    little water or food near: do weather, supplies and the local catch still make you
    change plans?
+7. Then carrying weight (Trade-offs, above), and after it choosing your own kit at the
+   start, with the biome in view (the user, 2026-12-22): while weight costs nothing, the
+   best choice is everything.
 
 *The order of needs* (the user, 2026-12-21: "air to breathe, temperature control, water,
 food"; then "The water target is 2-3 game days. The fasting target is 5-7 game days").

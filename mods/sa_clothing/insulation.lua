@@ -30,7 +30,18 @@ local function combined(local_clo, from, to)
 	return (lo + hi) / 2
 end
 
--- {clo (all of it), core, limbs} of underwear and the garments named.
+-- How much cloth there is, for the water it holds: clo on each part, averaged over the
+-- skin. (Of garments worn together it is the sum of each one's, as `clo`, what they keep
+-- in, is not: a jacket on bare legs keeps in little of the heat.)
+local function cloth(local_clo)
+	local b, area = 0, 0
+	for p, a in ipairs(D.area) do
+		b, area = b + (local_clo[p] or 0) * a, area + a
+	end
+	return b / area
+end
+
+-- {clo (all of it), core, limbs, cloth} of underwear and the garments named.
 local function insulation(names)
 	local sum = table.copy(D.underwear)
 	for _, name in ipairs(names) do
@@ -39,16 +50,22 @@ local function insulation(names)
 		end
 	end
 	return {clo = combined(sum, 1, #sum), core = combined(sum, 1, D.core_parts),
-		limbs = combined(sum, D.core_parts + 1, #sum)}
+		limbs = combined(sum, D.core_parts + 1, #sum), cloth = cloth(sum)}
 end
 
--- How much cloth a garment is, for its share of the water the clothes hold: clo m2.
+-- How much cloth a garment is.
 local function bulk(name)
-	local b = 0
-	for p, clo in ipairs(D.garments[name] or {}) do
-		b = b + clo * D.area[p]
-	end
-	return b
+	return cloth(D.garments[name] or {})
 end
 
-return insulation, bulk
+-- The skin a garment covers, m2; the poncho, which has no measured insulation, a square
+-- metre and a half (game choice).
+local function cover(name)
+	local a = 0
+	for p, clo in ipairs(D.garments[name] or {}) do
+		a = a + (clo > 0 and D.area[p] or 0)
+	end
+	return a > 0 and a or 1.5
+end
+
+return insulation, bulk, cover

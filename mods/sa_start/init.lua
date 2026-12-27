@@ -73,7 +73,7 @@ sa_shelter.register_mat("sa_start:sleeping_pad", {
 	surface = -0.48,  -- 2 cm thick
 	tiles = {"sa_start_sleeping_pad.png"},
 	image = "sa_start_sleeping_pad_item.png",
-	groups = {flammable = 1},
+	groups = {flammable = 1, cloth = 1},  -- not cloth, but no more wood than cloth is (sa_fire)
 	sounds = default.node_sound_defaults(),
 })
 
@@ -199,15 +199,67 @@ minetest.register_craftitem("sa_start:plastic_bottle", {
 -- 200 (game choices). "If the lighter itself is below 32°F, it will not light.
 -- Keeping one close to the body in a pocket is the best way to avoid this issue":
 -- carried, it is in a pocket. "If for some reason the lighter gets wet, it will not
--- light until it is dry again" (same): it is wet while your clothes are.
+-- light until it is dry again" (same): out of your depth it gets wet, carried in a
+-- pocket, and so it does lying in the rain; it dries by itself in six game hours, as
+-- tinder does (game choice), whatever you wear. Left on the bank it stays dry.
+local LIGHTER_DRY_H = 6
+local function wet_lighter(stack)
+	local meta, now = stack:get_meta(), minetest.get_gametime()
+	local dry_s = LIGHTER_DRY_H * 3600 / (tonumber(minetest.settings:get("time_speed")) or 72)
+	if meta:get_int("wet_until") > now + dry_s - 30 then
+		return false  -- as wet as can be: leave it, a held item bobs when its meta changes
+	end
+	meta:set_int("wet_until", now + dry_s)
+	meta:set_string("description", "Lighter (wet)")
+	return true
+end
+-- Its name says it is dry again. Returns whether it changed.
+local function dry_lighter(stack)
+	local meta = stack:get_meta()
+	if meta:get_string("description") == "" or meta:get_int("wet_until") > minetest.get_gametime() then
+		return false
+	end
+	meta:set_string("description", "")
+	meta:set_string("wet_until", "")
+	return true
+end
+local function each_lighter(player, change)
+	local inv = player:get_inventory()
+	for i, stack in ipairs(inv:get_list("main") or {}) do
+		if stack:get_name() == "sa_start:lighter" and change(stack) then
+			inv:set_stack("main", i, stack)
+		end
+	end
+end
+table.insert(sa_body.on_deep, function(player)
+	each_lighter(player, wet_lighter)
+end)
+local function look_at_lighters()
+	for _, player in ipairs(minetest.get_connected_players()) do
+		each_lighter(player, dry_lighter)
+	end
+	minetest.after(10, look_at_lighters)
+end
+minetest.after(10, look_at_lighters)
+
 sa_fire.lighter("sa_start:lighter", {
 	description = "Lighter",
 	image = "sa_start_lighter.png",
 	sound = "fire_flint_and_steel",
 	chance = 0.9, effort = 0, uses = 200,
-	fails = function(user)
-		if sa_body.clothes_wet(user) > 0.2 then
-			return "The lighter is wet, as your clothes are. It will not light until it dries."
+	fails = function(stack)
+		if stack:get_meta():get_int("wet_until") > minetest.get_gametime() then
+			return "The lighter is wet. It will not light until it dries."
+		end
+	end,
+})
+sa_world.register_laid("sa_start:lighter", {
+	image = "sa_start_lighter.png",
+	weather = function(stack, pos)
+		if sa_fire.rain_on(pos) > 0 then
+			wet_lighter(stack)
+		else
+			dry_lighter(stack)
 		end
 	end,
 })
@@ -279,7 +331,7 @@ minetest.register_craftitem("sa_start:trail_food", {
 local conditions = {
 	{id = "prepared", title = "Prepared",
 		wear = {"turtleneck", "down_jacket", "ski_trousers", "gloves", "sports_shoes", "poncho"},
-		worn = "a turtleneck, a hooded down jacket, ski trousers, gloves and sports shoes, with a poncho over them",
+		worn = "a turtleneck, a hooded down jacket, ski trousers, gloves and hiking shoes, with a poncho over them",
 		kit = {"default:axe_steel", "sa_start:knife", "sa_craft:sharpening_stone", "sa_fire:flint_and_steel",
 			"sa_start:lighter", "sa_start:tarp", "sa_start:sleeping_pad", "sa_start:cord 4", "sa_start:fish_hook 4", "sa_start:lantern",
 			"vessels:steel_bottle", "sa_start:trail_food 4", "sa_guide:field_guide", "sa_start:phone",
@@ -308,7 +360,7 @@ end
 sa_start = {conditions = conditions, tarp_squares = tarp_squares}
 
 local function describe(c)
-	return ("You wear %s (%.1f clo). You carry %s."):format(c.worn, c.clothing.clo, c.carried)
+	return ("You wear %s. You carry %s."):format(c.worn, c.carried)
 end
 
 -- Begin a life in condition `id`: dress the body and hand over the kit.

@@ -5,7 +5,7 @@ built from survival manuals.
 
 > **Status:** unreleased, playable for testing. You choose how prepared you are; keep
 > warm with clothes, fire and shelter (the body model runs for each player, and the
-> display shows where your heat goes); find water; gather plants, dig for grubs and
+> display says how you feel); find water; gather plants, dig for grubs and
 > worms, and hunt and trap fish, rabbits and birds; make tools from sticks, stone and
 > flint, and fell trees; boil water and cook over a fire, or risk illness from what
 > you swallow. Not yet: injuries, and sound. See
@@ -45,7 +45,7 @@ You choose at the start of each life.
 
 | Condition | What you wear | What you carry |
 |---|---|---|
-| Prepared | Turtleneck, hooded down jacket, ski trousers, gloves, sports shoes (3.4 clo), poncho | Steel axe, sheath knife, sharpening stone, flint and steel, lighter, tarp, sleeping pad, nylon cord, fish hooks, lantern, steel water bottle, a day's food, field guide, phone (charged), banknotes, shoelaces |
+| Prepared | Turtleneck, hooded down jacket, ski trousers, gloves, hiking shoes (3.4 clo), poncho | Steel axe, sheath knife, sharpening stone, flint and steel, lighter, tarp, sleeping pad, nylon cord, fish hooks, lantern, steel water bottle, a day's food, field guide, phone (charged), banknotes, shoelaces |
 | Partly prepared | T-shirt, long-sleeved shirt, jumper, jeans, trainers (1.0 clo) | Pocket knife, lighter, plastic water bottle, phone (60%), banknotes, shoelaces |
 | Unprepared | T-shirt, jeans, trainers (0.5 clo) | Lighter, phone (25%), banknotes, shoelaces |
 
@@ -138,17 +138,21 @@ In the game:
   depth the jump key keeps your head up, each push costing what a jump does on land;
   without stamina, or with failing limbs, you sink and drown. Keeping still costs no
   more than standing, so you can rest between pushes. The
-  display, top right, shows air, wind and water
-  temperatures, your core, limb and skin temperatures, and the heat lost by cause
-  against the heat made. Limbs below 32 °C slow you down; at 28 °C they fail; a core
+  display, top right, says what you feel and no numbers: always how warm (cool, cold,
+  shivering hard, warm, sweating), and, when there is any, numbness, thirst, hunger,
+  short breath, tiredness and illness. Each sign comes before the effect it warns of. One
+  is false: below a core of 33 °C you feel warm. `/numbers` in the chat shows the
+  temperatures, heat, energy and water behind it, for testing, or hides them again. Limbs below 32 °C slow you down; at 28 °C they fail; a core
   below 30 °C is a blackout, and alone in the cold that kills you.
 - Clothes (`mods/sa_clothing`). The inventory's Character tab, after Exile's, has slots
   for what you wear beside a picture of you wearing it: move a garment there to put it
   on, out to take it off (shift-click does either). One of each kind is worn: undershirt,
-  shirt, jumper, jacket, trousers, gloves, shoes, poncho. The tab gives the insulation of
-  what you have on and how you are, in words. Taken off, a wet garment keeps its share
-  of the water, and brings it back; it does not dry while carried. Clothes come off into
-  the inventory, not straight to the ground.
+  shirt, jumper, jacket, trousers, gloves, shoes, poncho. The tab says how warmly you
+  are dressed and how you are. Taken off, a wet garment keeps its share
+  of the water, wrung out if it was soaked, and brings it back; it does not dry while carried. Clothes come off into
+  the inventory; from there the place key (or dropping) lays them on the ground, where
+  they stay, dry in the air, faster by a fire, and get wet in the rain. The lighter can
+  be laid down too.
 - Too hot: the display and the tab say when you sweat, and when you sweat hard; from a
   core of 38.5 C you are overheating, from 39.5 weak and dizzy with heat exhaustion, and
   slower from 39; above 40.5 C, heatstroke (FM 3-05.70, 2002, 4-106), you collapse, and
@@ -158,10 +162,11 @@ In the game:
 - Fire (`mods/sa_fire`): tinder (dead grass, cattail fluff, shavings carved from a stick, banknotes,
   which a fire stack takes only when the rest has run out),
   a fire stack of tinder and kindling, lit only by flint and steel, a lighter (which
-  will not light while your clothes are wet) or a hand or bow drill (hard work, which
+  gets wet out of your depth, or lying in the rain, and will not light for some six
+  game hours) or a hand or bow drill (hard work, which
   takes stamina); these also light dry grass and shrubs where they grow, but tinder
   alone burns out in seconds unless fed sticks; the fire burns the wood it
-  is fed and warms anyone near it, and the display shows by how much. Blocks around
+  is fed and warms anyone near it, and `/numbers` shows by how much. Blocks around
   the fire and around you (behind the fire, at your back, a roof) give back part of
   its heat. Earth (soil,
   sand, gravel, snow) puts it out and it keeps its unburnt wood, to be relit or carried;
@@ -261,7 +266,7 @@ In the game:
   deep, each in patches (a pond ringed with them, the next bare); cattails not in the
   cold, nor at the shores of the deserts, only at their springs; a cattail dug gives its
   rhizome, leaves (fibre) and fluff (tinder); a lily's rhizome is dug standing in the
-  water, as earth is (hard work, quicker with a digging stick). Mushrooms are not eaten. The display shows
+  water, as earth is (hard work, quicker with a digging stick). Mushrooms are not eaten. `/numbers` shows
   fat and what is digesting. Wild fruit is rare: one tree in ten bears apples, and picked
   fruit does not grow back. Raw fish and meat (one portion in ten) and the rhizomes of
   water plants (one in 20) can make you ill (game choices; FM 21-76, pp. 37, 75, app. B
@@ -414,7 +419,7 @@ square pointed at and the one to its right, open towards you. Rest lying down re
 ground draws your heat, bedding keeps it. Walls of leaves or other blocks keep the
 wind off; a roof keeps off the night sky. A log splits into sticks at the crafting spot with
 an axe, or a sheath knife and a stick as a baton. To make a ramp, shape a block into a
-slope at the crafting spot, place it, and turn it with a lever. The display's heat line
+slope at the crafting spot, place it, and turn it with a lever. The heat line of `/numbers`
 starts with the net: plus, you are warming; minus, cooling. To try things out without gathering,
 grant yourself creative in a test
 world: `/grant singleplayer creative`.

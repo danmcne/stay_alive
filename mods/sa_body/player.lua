@@ -3,14 +3,15 @@
 -- Once a real second, each player's situation is read from the world, turned
 -- into the model's environment (situation.lua) and the body is advanced by the
 -- heat clock: body minutes per game minute (ROADMAP, "Time"); stamina and the
--- reserve (effort.lua) follow on their own clocks. The HUD shows the
--- temperatures, where the heat goes, and stamina and reserve. Failing limbs and
+-- reserve (effort.lua) follow on their own clocks. The HUD
+-- shows what the body feels (felt.lua) and, on request, the numbers. Failing limbs and
 -- tiredness slow you down, and without stamina you cannot jump; the Special key
 -- hurries (a run, a fast swim; W.pace); out of your depth,
 -- without stamina or with failing limbs you sink and drown; blackout kills you, as
 -- it would alone in the cold.
 
 local M, W, E, F, I = sa_body, sa_body.situation, sa_body.effort, sa_body.fluids, sa_body.illness
+local Felt = sa_body.felt
 local P = M.P
 local HEAD_SHARE = P.area_head_neck / P.area_core
 
@@ -411,15 +412,8 @@ end
 
 -- How soaked the clothes are, 0 (dry) to 1.
 local function cloth_wet(b)
-	local full = W.WATER_PER_CLO * b.clothing.clo
+	local full = W.holds(b.clothing)
 	return full > 0 and b.water / full or 0
-end
-
--- How soaked a player's clothes are, 0 to 1 (the display calls them wet above a
--- fifth); 0 outside a life.
-function M.clothes_wet(player)
-	local b = bodies[player:get_player_name()]
-	return (b and b.clothing) and cloth_wet(b) or 0
 end
 
 -- Whether the sky is open above a body at pos (its feet, or the surface it lies
@@ -480,52 +474,8 @@ local function heat_factor(t_core)
 	return math.min(math.max(1 - 0.5 * (t_core - 39) / (40.5 - 39), 0.5), 1)
 end
 
-local HOT = {"overheating", "heat exhaustion: weak and dizzy", "heatstroke"}
--- Water leaving by skin and breath, g/h: in a jumper and jeans some 30 standing at 20 C,
--- 105 walking at 10 C and 210 at 20 C; in the winter kit, walking, over 140 whatever the
--- air, hours before it is too hot (the model). Above these the body is seen to sweat
--- (game choices).
-local SWEATING, SWEATING_HARD = 120, 230
-
--- What the body feels, in words: warmth and illness (the display's second line).
-local function body_signs(out, b)
-	local notes = {}
-	if STAGE[out.stage] ~= "" then notes[#notes + 1] = STAGE[out.stage] end
-	if out.limbs_fail then
-		notes[#notes + 1] = "limbs failing"
-	elseif out.t_limbs < 32 then
-		notes[#notes + 1] = "limbs stiff with cold"
-	end
-	if out.shivering > E.SHIVERING then notes[#notes + 1] = "shivering" end  -- and not resting
-	notes[#notes + 1] = HOT[out.hot]
-	notes[#notes + 1] = out.water_loss > SWEATING_HARD and "sweating hard"
-		or out.water_loss > SWEATING and "sweating" or nil
-	notes[#notes + 1] = b.ill and I.note(b.ill) or nil
-	return notes
-end
-
--- And effort, food and water (the last line).
-local function effort_signs(e, fl)
-	local tired = {}
-	if not E.can_jump(e) then
-		tired[#tired + 1] = "out of breath"
-	end
-	if E.tired(e) then
-		tired[#tired + 1] = "tired"
-	end
-	if e.fat <= 0 then
-		tired[#tired + 1] = "starving"
-	end
-	tired[#tired + 1] = fl and F.note(fl) or nil
-	return tired
-end
-
-local function clothes_word(wet)
-	return wet > 0.66 and "soaked" or wet > 0.2 and "wet" or wet > 0.02 and "damp" or "dry"
-end
-
-local function hud_text(sit, env, out, b, e)
-	local clothes = clothes_word(sit.wet)
+-- The numbers behind what is felt, for testing (/numbers).
+local function numbers_text(sit, env, out, b, e)
 	local lines = {}
 	local where = ("Air %.0f °C, wind %.0f m/s"):format(env.tdb, env.v)
 	if sit.depth > 0 then
@@ -539,11 +489,9 @@ local function hud_text(sit, env, out, b, e)
 		local c = sit.cover or 0
 		where = where .. (c < 0.2 and ", clear sky" or c < 0.8 and ", some cloud" or ", overcast")
 	end
-	lines[1] = where .. ". Clothes " .. clothes .. "."
+	lines[1] = where .. (". Clothes %.0f%% wet, %.1f clo."):format(100 * sit.wet, b.clothing.clo)
 	local state = ("Core %.1f °C, limbs %.1f °C, skin %.0f °C"):format(out.t_core, out.t_limbs, out.t_skin)
-	local notes = body_signs(out, b)
-	if #notes > 0 then state = state .. ": " .. table.concat(notes, ", ") end
-	lines[2] = state
+	lines[2] = state .. (STAGE[out.stage] ~= "" and ": " .. STAGE[out.stage] or "")
 	-- A fire's heat and the night sky's cold are in the radiation term; shown apart:
 	-- the air as if all around were at its temperature, the sky as a loss, the fire as
 	-- the heat it puts on you.
@@ -573,14 +521,46 @@ local function hud_text(sit, env, out, b, e)
 		effort = effort .. (" (%.0f kcal eaten, digesting)"):format(e.gut / 4184)
 	end
 	local fl = b.fluids
-	local tired = effort_signs(e, fl)
 	if fl and fl.deficit >= 0.05 then
 		effort = effort .. (", %.1f L of water short"):format(fl.deficit)
 	end
-	if #tired > 0 then effort = effort .. ": " .. table.concat(tired, ", ") end
 	lines[4] = effort
 	return table.concat(lines, "\n")
 end
+
+local function felt(b)
+	return Felt.lines(b.out, b.effort, b.fluids, b.ill, cloth_wet(b), b.clothing.garments == 0)
+end
+
+local function hud_text(sit, env, out, b)
+	local text = table.concat(felt(b), "\n")
+	return b.numbers and text .. "\n\n" .. numbers_text(sit, env, out, b, b.effort) or text
+end
+
+-- Show a player the numbers, or only what is felt. Kept with the player.
+function M.show_numbers(player, on)
+	player:get_meta():set_string("sa_numbers", on and "1" or "")
+	local b = bodies[player:get_player_name()]
+	if b then
+		b.numbers = on
+	end
+end
+
+function M.numbers(player)
+	return player:get_meta():get_string("sa_numbers") == "1"
+end
+
+minetest.register_chatcommand("numbers", {
+	description = "Show or hide the numbers behind what you feel (for testing)",
+	func = function(name)
+		local player = minetest.get_player_by_name(name)
+		if not player then
+			return false, "You are not in the game."
+		end
+		M.show_numbers(player, not M.numbers(player))
+		return true, M.numbers(player) and "Numbers shown." or "Numbers hidden."
+	end,
+})
 
 -- Cold limbs and tiredness slow you, and so does water to the neck. You can climb
 -- (jump) a block with the stamina for it, unless your limbs have failed or you are too
@@ -689,7 +669,7 @@ end
 
 -- What a player is told on becoming too hot, once until the core is down to 38 C.
 local HOT_SAYS = {
-	"You are overheating. Take off a layer (the inventory's Character tab), slow down or rest in the shade.",
+	"You are far too hot. Take off a layer (the inventory's Character tab), slow down or rest in the shade.",
 	"The heat is making you weak and dizzy. Stop, take clothes off, get into shade or water, and drink.",
 }
 
@@ -703,7 +683,7 @@ local function step_player(player, real_seconds)
 	local sit = situation(player, b)
 	local climb, swim = take_events(name)
 	local env, out = M.advance(b, sit, real_seconds, game_minutes, climb, swim)
-	player:hud_change(b.hud, "text", hud_text(sit, env, out, b, b.effort))
+	player:hud_change(b.hud, "text", hud_text(sit, env, out, b))
 	local sinking = apply_effects(player, out, b.effort, b.lying ~= nil, sit.depth >= 3, sit.deep, b.fluids)
 	if sinking and not b.sinking then
 		minetest.chat_send_player(name, "You cannot keep your head above water.")
@@ -720,6 +700,9 @@ local function step_player(player, real_seconds)
 		end
 	end
 	b.sinking = sinking
+	if sit.deep then
+		for _, f in ipairs(M.on_deep) do f(player) end
+	end
 	if HOT_SAYS[out.hot] and out.hot > (b.hot or 0) then
 		minetest.chat_send_player(name, HOT_SAYS[out.hot])
 		b.hot = out.hot
@@ -730,6 +713,7 @@ end
 
 local function join_player(player)
 	local b = load(player)
+	b.numbers = M.numbers(player)
 	b.hud = player:hud_add({
 		type = "text",
 		position = {x = 0.99, y = 0.02},
@@ -809,26 +793,18 @@ end
 function M.dress(player, clothing, water)
 	local b = bodies[player:get_player_name()]
 	if b and b.clothing then
-		b.clothing, b.water = clothing, math.min(water, W.WATER_PER_CLO * clothing.clo)
+		b.clothing, b.water = clothing, math.min(water, W.holds(clothing))
 	end
 end
 
--- How a player is, in words, as on the display: a list, empty if well.
+-- What a player feels, as on the display: a list of lines, empty outside a life.
 function M.signs(player)
 	local b = bodies[player:get_player_name()]
-	if not (b and b.clothing and b.out) then
-		return {}
-	end
-	local signs = body_signs(b.out, b)
-	for _, s in ipairs(effort_signs(b.effort, b.fluids)) do
-		signs[#signs + 1] = s
-	end
-	local clothes = clothes_word(cloth_wet(b))
-	if clothes ~= "dry" then
-		signs[#signs + 1] = "clothes " .. clothes
-	end
-	return signs
+	return b and b.clothing and b.out and felt(b) or {}
 end
+
+-- Called with the player at every step out of their depth: what is carried gets wet.
+M.on_deep = {}
 
 function M.in_life(player)
 	local b = bodies[player:get_player_name()]

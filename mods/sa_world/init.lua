@@ -165,6 +165,7 @@ end
 dofile(minetest.get_modpath("sa_world") .. "/felling.lua")
 dofile(minetest.get_modpath("sa_world") .. "/falling.lua")
 dofile(minetest.get_modpath("sa_world") .. "/wet.lua")
+dofile(minetest.get_modpath("sa_world") .. "/laid.lua")
 dofile(minetest.get_modpath("sa_world") .. "/stacks.lua")
 
 -- Soil under water is bare (the user, 2026-12-10: "soil 1 meter below the water
